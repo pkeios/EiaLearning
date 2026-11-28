@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es" data-curso="cat-vida">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biblioteca de ejercicios</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="icon" href="../icono-192.png">
+  <meta name="theme-color" content="#0b1020">
+  <script>document.documentElement.style.fontSize = Math.round((Number(localStorage.getItem('letra')) || 1) * 100) + '%'; document.documentElement.dataset.tema = localStorage.getItem('tema') || (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro');</script>
+  <style>
+    .guia { max-width: 820px; margin: 0 auto; padding: 1rem 16px 3rem; }
+    .guia-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; margin: 1rem 0; }
+    .guia-filtros label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; color: var(--suave); }
+    .guia-filtros select, .guia-filtros input[type=search] { font: inherit; padding: .5rem; border-radius: 8px; border: 1px solid var(--borde); background: var(--card); color: var(--texto); }
+    .guia-filtros .check { flex-direction: row; align-items: center; }
+    .guia details.ejercicio { border: 1px solid var(--borde); border-radius: 10px; margin: .4rem 0; background: var(--card2); }
+    .guia details.ejercicio summary { cursor: pointer; padding: .6rem .8rem; }
+    .guia details.ejercicio > :not(summary) { margin: .5rem .8rem; }
+    .guia .fotos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    .guia .fotos figure { margin: 0; }
+    .guia .fotos img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; background: var(--card); }
+    .guia .fotos figcaption { font-size: .8rem; color: var(--suave); text-align: center; }
+    .guia .imprimir { font: inherit; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--borde); background: var(--card); color: var(--texto); cursor: pointer; }
+    @media print {
+      header, .guia-filtros, .imprimir, .guia .fotos { display: none; }
+      .guia details.ejercicio { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="./" class="marca">💪 Entrenamiento personal</a>
+    <nav><a href="./">← Volver al curso</a></nav>
+  </header>
+  <main class="guia">
+    <h1>Biblioteca de ejercicios</h1>
+    <p>Ejercicios ordenados por patrón de movimiento, con dónde se pueden hacer, el nivel, los músculos, los pasos y la clave de seguridad. Tocá uno para ver las fotos de la posición inicial y la final. Los que tienen ⭐ son los recomendados para empezar. Ante dolor o una lesión, consultá a un profesional antes de seguir.</p>
+    <div class="guia-filtros">
+      <label>Patrón <select id="patron"></select></label>
+      <label>Dónde <select id="lugar"><option value="">Cualquier lugar</option><option value="c">🏠 Casa sin equipo</option><option value="e">🏋️ Casa con mancuernas o banda</option><option value="p">🌳 Plaza</option><option value="g">🏢 Gimnasio</option></select></label>
+      <label>Nivel <select id="nivel"><option value="">Todos</option><option value="1">1 · Para empezar</option><option value="2">2 · Intermedio</option><option value="3">3 · Avanzado</option></select></label>
+      <label>Buscar <input id="buscar" type="search" placeholder="Ej.: glúteos, remo"></label>
+      <label class="check"><input id="solo" type="checkbox"> Solo ⭐</label>
+    </div>
+    <p><button id="imprimir" class="imprimir" type="button">🖨️ Imprimir o guardar en PDF lo que estás viendo</button></p>
+    <p id="cuenta" aria-live="polite"></p>
+    <div id="lista"></div>
+    <p><small>Fotos: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (dominio público). Textos del curso. Las fotos se cargan recién al abrir cada ejercicio.</small></p>
+  </main>
+  <script src="ejercicios-datos.js"></script>
+  <script src="ejercicios.js"></script>
+</body>
+</html>
