@@ -19,6 +19,7 @@ for (const x of E) {
   assert([1, 2, 3].includes(x.v), `nivel raro en ${x.n}: ${x.v}`);
   assert(x.m && x.q && x.k, `faltan textos en ${x.n}`);
   assert(Array.isArray(x.s) && x.s.length >= 2 && x.s.length <= 4, `pasos raros en ${x.n}`);
+  assert(!x.y || (/^[\w-]{11}$/.test(x.y.id) && x.y.t), `video raro en ${x.n}`);
   assert(x.i === '' || /^[A-Za-z0-9_-]+$/.test(x.i), `foto rara en ${x.n}: ${x.i}`);
 }
 for (const p of PATRONES) {
@@ -35,4 +36,4 @@ for (const e of enlaces) {
 }
 const total = html.match(/\((\d+) en total\)/);
 assert(total && Number(total[1]) === E.length, 'el total de ejercicios en la lección está desactualizado');
-console.log(`test-ejercicios OK: ${E.length} ejercicios (${E.filter(x => x.i).length} con fotos), ${enlaces.length} enlaces desde las lecciones`);
+console.log(`test-ejercicios OK: ${E.length} ejercicios (${E.filter(x => x.i).length} con fotos, ${E.filter(x => x.y).length} con video), ${enlaces.length} enlaces desde las lecciones`);

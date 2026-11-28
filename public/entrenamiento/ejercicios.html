@@ -23,7 +23,7 @@
     .guia .fotos figcaption { font-size: .8rem; color: var(--suave); text-align: center; }
     .guia .imprimir { font: inherit; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--borde); background: var(--card); color: var(--texto); cursor: pointer; }
     @media print {
-      header, .guia-filtros, .imprimir, .guia .fotos { display: none; }
+      header, .guia-filtros, .imprimir, .guia .fotos, .guia .video { display: none; }
       .guia details.ejercicio { break-inside: avoid; }
     }
   </style>
@@ -35,13 +35,14 @@
   </header>
   <main class="guia">
     <h1>Biblioteca de ejercicios</h1>
-    <p>Ejercicios ordenados por patrón de movimiento, con dónde se pueden hacer, el nivel, los músculos, los pasos y la clave de seguridad. Tocá uno para ver las fotos de la posición inicial y la final. Los que tienen ⭐ son los recomendados para empezar. Ante dolor o una lesión, consultá a un profesional antes de seguir.</p>
+    <p>Ejercicios ordenados por patrón de movimiento, con dónde se pueden hacer, el nivel, los músculos, los pasos y la clave de seguridad. Tocá uno para ver las fotos de la posición inicial y la final. Los que tienen 🎬 traen además un video de un canal serio (kinesiología, fisioterapia o asociaciones de entrenadores). Los que tienen ⭐ son los recomendados para empezar. Ante dolor o una lesión, consultá a un profesional antes de seguir.</p>
     <div class="guia-filtros">
       <label>Patrón <select id="patron"></select></label>
       <label>Dónde <select id="lugar"><option value="">Cualquier lugar</option><option value="c">🏠 Casa sin equipo</option><option value="e">🏋️ Casa con mancuernas o banda</option><option value="p">🌳 Plaza</option><option value="g">🏢 Gimnasio</option></select></label>
       <label>Nivel <select id="nivel"><option value="">Todos</option><option value="1">1 · Para empezar</option><option value="2">2 · Intermedio</option><option value="3">3 · Avanzado</option></select></label>
       <label>Buscar <input id="buscar" type="search" placeholder="Ej.: glúteos, remo"></label>
       <label class="check"><input id="solo" type="checkbox"> Solo ⭐</label>
+      <label class="check"><input id="convideo" type="checkbox"> Solo con 🎬</label>
     </div>
     <p><button id="imprimir" class="imprimir" type="button">🖨️ Imprimir o guardar en PDF lo que estás viendo</button></p>
     <p id="cuenta" aria-live="polite"></p>

@@ -521,7 +521,7 @@ Nunca           → aguantar el aire durante toda la serie</code></pre>
         <tr><td>Elevación de talones</td><td>Escalón y pared para apoyarse</td><td>Pantorrillas (gemelos)</td><td>Bajar lento hasta estirar</td></tr>
         <tr><td>Extensión de rodilla y curl de piernas</td><td>Máquinas</td><td>Cuádriceps; isquiotibiales</td><td>Movimiento controlado, sin golpes</td></tr>
       </table>
-      <p>🗂️ Cada ejercicio, con fotos y pasos, está en la <a href="ejercicios.html">biblioteca de ejercicios</a> (126 en total): <a href="ejercicios.html#sentadilla">sentadilla (11)</a> · <a href="ejercicios.html#bisagra">bisagra de cadera (14)</a> · <a href="ejercicios.html#unapierna">una pierna (10)</a> · <a href="ejercicios.html#aislpiernas">aislamiento y pantorrillas (8)</a>. Podés filtrar por lugar (casa, plaza o gimnasio) y por nivel, e imprimir la lista.</p>
+      <p>🗂️ Cada ejercicio, con fotos y pasos, está en la <a href="ejercicios.html">biblioteca de ejercicios</a> (203 en total): <a href="ejercicios.html#sentadilla">sentadilla (13)</a> · <a href="ejercicios.html#bisagra">bisagra de cadera (21)</a> · <a href="ejercicios.html#unapierna">una pierna (15)</a> · <a href="ejercicios.html#aislpiernas">aislamiento y pantorrillas (15)</a>. Podés filtrar por lugar (casa, plaza o gimnasio) y por nivel, e imprimir la lista.</p>
       <p>Por ejemplo, a Rubén la sentadilla copa le molesta la rodilla derecha. Caro no saca el patrón: lo cambia por subida al escalón bajo, que a él no le duele, y sigue trabajando las mismas piernas. Si el dolor sigue en cualquier variante, ahí se deriva.</p>` },
     { titulo: "Catálogo de torso, brazos y tronco", video: { id: "Qq6eCPXhXqY", t: "Rutina breve de ejercicios de fuerza · Kinesiología UC (13:13)" }, html: `
       <p class="idea">El torso se organiza en <strong>empujes y tracciones</strong>, cada uno <strong>horizontal</strong> (hacia adelante o hacia atrás) o <strong>vertical</strong> (hacia arriba o hacia abajo). La revisión del ACSM de 2026 propone cubrir esas direcciones en la semana para trabajar todos los grandes músculos.</p>
@@ -550,7 +550,7 @@ Nunca           → aguantar el aire durante toda la serie</code></pre>
         <tr><td>Perro-pájaro (bird dog)</td><td>Piso, en cuatro apoyos</td><td>Espalda baja y glúteos</td><td>Estirar brazo y pierna contrarios sin que gire la cadera</td></tr>
         <tr><td>Caminata del granjero</td><td>Dos bolsas, bidones o mancuernas</td><td>Tronco, agarre y hombros</td><td>Caminar derecho, sin inclinarse</td></tr>
       </table>
-      <p>🗂️ En la biblioteca: <a href="ejercicios.html#empujeh">empuje horizontal (13)</a> · <a href="ejercicios.html#empujev">empuje vertical (8)</a> · <a href="ejercicios.html#tracch">tracción horizontal (11)</a> · <a href="ejercicios.html#traccv">tracción vertical (8)</a> · <a href="ejercicios.html#brazos">brazos y hombros (13)</a> · <a href="ejercicios.html#tronco">tronco (12)</a>.</p>
+      <p>🗂️ En la biblioteca: <a href="ejercicios.html#empujeh">empuje horizontal (21)</a> · <a href="ejercicios.html#empujev">empuje vertical (11)</a> · <a href="ejercicios.html#tracch">tracción horizontal (18)</a> · <a href="ejercicios.html#traccv">tracción vertical (11)</a> · <a href="ejercicios.html#brazos">brazos y hombros (26)</a> · <a href="ejercicios.html#tronco">tronco (18)</a>.</p>
       <p>Por ejemplo, en la plaza de la cuadra de Lu hay barras a dos alturas. Con la baja hace remo invertido (tracción horizontal) y con la alta, colgada unos segundos con los pies apoyados en un banco, empieza a preparar la dominada. Antes de usarlas, Caro las sacude para ver que estén firmes.</p>
       <p><strong>Ejercicios que conviene evitar o dejar para más adelante</strong> con principiantes: jalón o press por detrás de la nuca (fuerza mucho el hombro), fondos entre bancos con los hombros muy abajo, y abdominales con tirones del cuello. Casi siempre hay una variante más segura que trabaja lo mismo.</p>` },
     { titulo: "Armar la rutina según días, lugar y objetivo", html: `
@@ -683,7 +683,7 @@ Si una semana cuesta mucho (esfuerzo 8 o más), se repite antes de avanzar.</cod
 Pantorrilla (manos en la pared, una pierna atrás)          2 × 30 s por pierna
 Pecho (antebrazo en el marco de la puerta)                 2 × 30 s por lado
 Cadera (estocada suave agarrado del respaldo)              2 × 30 s por lado</code></pre>
-      <p>🗂️ Fotos y pasos de cada uno en la biblioteca: <a href="ejercicios.html#estiramiento">estiramientos y movilidad (14)</a> · <a href="ejercicios.html#cardio">cardio (4)</a>.</p>
+      <p>🗂️ Fotos y pasos de cada uno en la biblioteca: <a href="ejercicios.html#estiramiento">estiramientos y movilidad (25)</a> · <a href="ejercicios.html#cardio">cardio (9)</a>.</p>
       <p><strong>Qué no hacer:</strong> rebotar para llegar más lejos, estirar con dolor o forzar a otra persona empujándola. Si una persona tiene una prótesis de cadera o rodilla, o una operación reciente, los movimientos permitidos los indica su médico o kinesiólogo.</p>` },
   ],
   practica: [
