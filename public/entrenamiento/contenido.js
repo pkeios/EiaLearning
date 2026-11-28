@@ -487,6 +487,131 @@ Nunca           → aguantar el aire durante toda la serie</code></pre>
   ],
 },
 {
+  id: "rutinas",
+  icono: "🗂️",
+  titulo: "Biblioteca de ejercicios y cómo armar rutinas",
+  nivel: "Intermedio",
+  objetivos: [
+    "Elegir ejercicios para cada músculo y cada patrón según el equipo disponible: casa, plaza o gimnasio",
+    "Ordenar una sesión y elegir cómo repartir la semana (cuerpo completo, torso y piernas, empuje, tracción y piernas)",
+    "Ajustar repeticiones, series, descanso y volumen semanal según el objetivo: salud, músculo, fuerza, resistencia o potencia",
+  ],
+  lecciones: [
+    { titulo: "Catálogo de piernas y cadera", html: `
+      <p class="idea">Para cada patrón hay muchas variantes. Elegís la que se adapta al <strong>equipo</strong> que hay, al <strong>nivel</strong> de la persona y a lo que <strong>le duele o no</strong>. Conocer varias te deja cambiar un ejercicio sin perder el objetivo.</p>
+      <p>Dos palabras que vas a ver en todos los manuales: un ejercicio <strong>multiarticular</strong> (o compuesto) mueve varias articulaciones a la vez, como la sentadilla (cadera, rodilla y tobillo); uno <strong>monoarticular</strong> (o de aislamiento) mueve una sola, como la extensión de rodilla en máquina. Los multiarticulares son la base de la rutina; los de aislamiento completan.</p>
+      <table>
+        <tr><th>Ejercicio</th><th>Equipo</th><th>Músculos principales</th><th>Clave técnica</th></tr>
+        <tr><td colspan="4"><strong>Sentadilla</strong></td></tr>
+        <tr><td>Sentadilla a la silla o al cajón</td><td>Silla</td><td>Muslo de adelante (cuádriceps) y glúteos</td><td>Tocar apenas, sin desplomarse</td></tr>
+        <tr><td>Sentadilla copa (goblet)</td><td>Una mancuerna, pesa rusa o bidón al pecho</td><td>Cuádriceps y glúteos</td><td>El peso pegado al pecho ayuda a mantener el tronco derecho</td></tr>
+        <tr><td>Prensa de piernas</td><td>Máquina</td><td>Cuádriceps y glúteos</td><td>No despegar la cola del respaldo al bajar</td></tr>
+        <tr><td>Sentadilla con barra</td><td>Barra y jaula con seguros</td><td>Cuádriceps, glúteos y tronco</td><td>Solo con técnica aprendida y los seguros a la altura justa</td></tr>
+        <tr><td colspan="4"><strong>Bisagra de cadera</strong></td></tr>
+        <tr><td>Puente de glúteos</td><td>Piso</td><td>Glúteos y parte de atrás del muslo (isquiotibiales)</td><td>Subir apretando la cola, sin arquear la espalda</td></tr>
+        <tr><td>Empuje de cadera (hip thrust)</td><td>Banco o sillón firme, peso sobre la cadera</td><td>Glúteos</td><td>La espalda apoyada en el borde; mentón hacia el pecho</td></tr>
+        <tr><td>Peso muerto rumano</td><td>Mancuernas o barra</td><td>Isquiotibiales, glúteos y espalda baja</td><td>Rodillas apenas flojas, el peso baja pegado a las piernas</td></tr>
+        <tr><td>Balanceo con pesa rusa (swing)</td><td>Pesa rusa</td><td>Glúteos e isquiotibiales</td><td>El impulso sale de la cadera, no de los brazos; solo cuando la bisagra ya sale bien</td></tr>
+        <tr><td colspan="4"><strong>Una pierna</strong></td></tr>
+        <tr><td>Subida al escalón</td><td>Escalón o cajón firme</td><td>Cuádriceps y glúteos</td><td>Empujar con la pierna de arriba, no impulsarse con la de abajo</td></tr>
+        <tr><td>Estocada atrás</td><td>Peso del cuerpo o mancuernas</td><td>Cuádriceps y glúteos</td><td>La rodilla de atrás baja cerca del piso, sin golpearlo</td></tr>
+        <tr><td>Sentadilla búlgara</td><td>Pie de atrás sobre un banco</td><td>Cuádriceps y glúteos</td><td>Más difícil: necesita buen equilibrio</td></tr>
+        <tr><td colspan="4"><strong>Aislamiento</strong></td></tr>
+        <tr><td>Elevación de talones</td><td>Escalón y pared para apoyarse</td><td>Pantorrillas (gemelos)</td><td>Bajar lento hasta estirar</td></tr>
+        <tr><td>Extensión de rodilla y curl de piernas</td><td>Máquinas</td><td>Cuádriceps; isquiotibiales</td><td>Movimiento controlado, sin golpes</td></tr>
+      </table>
+      <p>Por ejemplo, a Rubén la sentadilla copa le molesta la rodilla derecha. Caro no saca el patrón: lo cambia por subida al escalón bajo, que a él no le duele, y sigue trabajando las mismas piernas. Si el dolor sigue en cualquier variante, ahí se deriva.</p>` },
+    { titulo: "Catálogo de torso, brazos y tronco", video: { id: "Qq6eCPXhXqY", t: "Rutina breve de ejercicios de fuerza · Kinesiología UC (13:13)" }, html: `
+      <p class="idea">El torso se organiza en <strong>empujes y tracciones</strong>, cada uno <strong>horizontal</strong> (hacia adelante o hacia atrás) o <strong>vertical</strong> (hacia arriba o hacia abajo). La revisión del ACSM de 2026 propone cubrir esas direcciones en la semana para trabajar todos los grandes músculos.</p>
+      <table>
+        <tr><th>Ejercicio</th><th>Equipo</th><th>Músculos principales</th><th>Clave técnica</th></tr>
+        <tr><td colspan="4"><strong>Empuje horizontal</strong></td></tr>
+        <tr><td>Flexiones (pared, mesada, piso)</td><td>Ninguno</td><td>Pecho, hombros y tríceps</td><td>Cuerpo en línea, codos a 45 grados</td></tr>
+        <tr><td>Press de pecho con mancuernas</td><td>Banco y mancuernas</td><td>Pecho, hombros y tríceps</td><td>Bajar hasta la altura del pecho, sin rebotar</td></tr>
+        <tr><td colspan="4"><strong>Empuje vertical</strong></td></tr>
+        <tr><td>Press de hombros sentado</td><td>Mancuernas o botellas cargadas</td><td>Hombros y tríceps</td><td>Sin arquear la espalda baja; parar si duele el hombro</td></tr>
+        <tr><td>Flexión pica</td><td>Ninguno</td><td>Hombros y tríceps</td><td>Cadera alta, cabeza baja entre las manos; nivel avanzado</td></tr>
+        <tr><td colspan="4"><strong>Tracción horizontal</strong></td></tr>
+        <tr><td>Remo con banda o mochila</td><td>Banda elástica o mochila</td><td>Espalda media y bíceps</td><td>Codos atrás, omóplatos juntos</td></tr>
+        <tr><td>Remo invertido en barra baja</td><td>Barra baja firme de plaza</td><td>Espalda y bíceps</td><td>Cuanto más vertical el cuerpo, más fácil; revisar que la barra esté firme</td></tr>
+        <tr><td>Remo con mancuerna o en polea</td><td>Mancuerna o máquina</td><td>Espalda y bíceps</td><td>Sin girar el tronco</td></tr>
+        <tr><td colspan="4"><strong>Tracción vertical</strong></td></tr>
+        <tr><td>Jalón al pecho</td><td>Máquina con polea</td><td>Dorsales y bíceps</td><td>Llevar la barra al pecho, no detrás de la nuca</td></tr>
+        <tr><td>Dominada asistida</td><td>Barra alta y banda elástica gruesa</td><td>Dorsales y bíceps</td><td>Bajar controlado; la banda bien enganchada</td></tr>
+        <tr><td colspan="4"><strong>Brazos (aislamiento)</strong></td></tr>
+        <tr><td>Curl de bíceps</td><td>Mancuernas o banda</td><td>Bíceps</td><td>Codos quietos al costado</td></tr>
+        <tr><td>Extensión de tríceps</td><td>Mancuerna o banda</td><td>Tríceps</td><td>Solo se mueve el antebrazo</td></tr>
+        <tr><td>Elevaciones laterales</td><td>Mancuernas livianas</td><td>Hombros</td><td>Subir hasta la altura del hombro, no más</td></tr>
+        <tr><td colspan="4"><strong>Tronco</strong></td></tr>
+        <tr><td>Plancha frontal y lateral</td><td>Piso</td><td>Abdominales y oblicuos</td><td>Cuerpo en línea</td></tr>
+        <tr><td>Bicho muerto (dead bug)</td><td>Piso</td><td>Abdominales</td><td>Espalda baja pegada al piso mientras se estiran brazo y pierna contrarios</td></tr>
+        <tr><td>Perro-pájaro (bird dog)</td><td>Piso, en cuatro apoyos</td><td>Espalda baja y glúteos</td><td>Estirar brazo y pierna contrarios sin que gire la cadera</td></tr>
+        <tr><td>Caminata del granjero</td><td>Dos bolsas, bidones o mancuernas</td><td>Tronco, agarre y hombros</td><td>Caminar derecho, sin inclinarse</td></tr>
+      </table>
+      <p>Por ejemplo, en la plaza de la cuadra de Lu hay barras a dos alturas. Con la baja hace remo invertido (tracción horizontal) y con la alta, colgada unos segundos con los pies apoyados en un banco, empieza a preparar la dominada. Antes de usarlas, Caro las sacude para ver que estén firmes.</p>
+      <p><strong>Ejercicios que conviene evitar o dejar para más adelante</strong> con principiantes: jalón o press por detrás de la nuca (fuerza mucho el hombro), fondos entre bancos con los hombros muy abajo, y abdominales con tirones del cuello. Casi siempre hay una variante más segura que trabaja lo mismo.</p>` },
+    { titulo: "Armar la rutina según días, lugar y objetivo", html: `
+      <p class="idea">Una rutina se arma en tres decisiones: <strong>cómo repartir la semana</strong>, <strong>en qué orden van los ejercicios</strong> y <strong>cuántas repeticiones y series</strong> según el objetivo. Para la mayoría, conviene trabajar cada músculo <strong>2 veces por semana</strong>.</p>
+      <p><strong>1. Repartir la semana.</strong> Una revisión de Schoenfeld y otros (2016) encontró que entrenar cada grupo muscular 2 veces por semana da más crecimiento muscular que 1 sola vez.</p>
+      <table>
+        <tr><th>Días disponibles</th><th>División</th><th>Para quién</th></tr>
+        <tr><td>2 o 3</td><td><strong>Cuerpo completo</strong>: todo el cuerpo en cada sesión (rutinas A y B que se alternan)</td><td>Principiantes y casi todo el mundo</td></tr>
+        <tr><td>4</td><td><strong>Torso y piernas</strong>: lunes torso, martes piernas, jueves torso, viernes piernas</td><td>Intermedios con tiempo</td></tr>
+        <tr><td>5 o 6</td><td><strong>Empuje, tracción y piernas</strong>, dos veces por semana</td><td>Avanzados con mucha experiencia</td></tr>
+      </table>
+      <p><strong>2. Ordenar la sesión.</strong> Después del calentamiento: primero los multiarticulares y los más técnicos (cuando la persona está fresca), después los de aislamiento, y el tronco al final. Para ahorrar tiempo se puede hacer una <strong>superserie</strong>: alternar dos ejercicios que no usan los mismos músculos, como flexiones y remo, descansando entre pares.</p>
+      <p><strong>3. Ajustar al objetivo.</strong> Una revisión de 2021 (Schoenfeld, Grgic y otros) mostró que el músculo crece con un rango amplio de repeticiones si las series terminan cerca del fallo; la fuerza máxima sí pide cargas pesadas.</p>
+      <table>
+        <tr><th>Objetivo</th><th>Repeticiones</th><th>Esfuerzo</th><th>Descanso</th><th>Volumen</th></tr>
+        <tr><td>Salud general</td><td>8 a 15</td><td>RIR 2 a 3</td><td>1 a 2 min</td><td>2 series por ejercicio, 2 o 3 días</td></tr>
+        <tr><td>Más músculo (hipertrofia)</td><td>6 a 30, sobre todo 6 a 15</td><td>RIR 0 a 3</td><td>1,5 a 3 min</td><td>Unas 10 a 20 series por músculo por semana</td></tr>
+        <tr><td>Fuerza máxima</td><td>1 a 6, cargas pesadas</td><td>RIR 1 a 3</td><td>2 a 5 min</td><td>Solo con técnica firme y experiencia</td></tr>
+        <tr><td>Resistencia muscular</td><td>15 o más</td><td>RIR 1 a 3</td><td>30 a 60 s</td><td>Circuitos</td></tr>
+        <tr><td>Potencia en mayores</td><td>6 a 10, carga liviana a moderada</td><td>Lejos del fallo</td><td>1 a 2 min</td><td>Subir rápido y controlado, bajar lento</td></tr>
+      </table>
+      <p>La <strong>hipertrofia</strong> es el aumento del tamaño del músculo. La <strong>potencia</strong> es hacer fuerza rápido, como pararse ágil de una silla o recuperar el equilibrio al tropezar: en personas mayores se entrena con cargas livianas, subiendo con rapidez y bajando lento. Contar <strong>series semanales por músculo</strong> es sumar todas las series de la semana que lo trabajan: 3 series de sentadilla más 2 de estocada, 2 días, son 10 series de cuádriceps.</p>
+      <p>Por ejemplo, las rutinas de Lu y Caro:</p>
+      <pre><code>LU · casa y plaza · cuerpo completo A/B, martes, jueves y sábado
+A: sentadilla copa con bidón 3×10 · puente 3×12 · flexiones mesada
+   + remo invertido (superserie) 3×10 · plancha 3×25 s
+B: estocada atrás 3×8 por pierna · peso muerto rumano con mochila 3×10
+   · press de hombros con botellas + remo con banda 3×12 · bicho muerto 3×8
+
+CARO · gimnasio · torso/piernas, 4 días · objetivo: más músculo
+Torso: press de pecho 3×8 · remo en polea 3×10 · press de hombros 3×10
+       · jalón al pecho 3×10 · curl y tríceps 2×12
+Piernas: sentadilla con barra 3×6 · peso muerto rumano 3×8 · prensa 2×12
+         · curl de piernas 2×12 · pantorrillas 3×12 · plancha lateral 2×30 s</code></pre>
+      <p>Si alguien pierde peso con un plan de comida, el objetivo de la fuerza es <strong>conservar el músculo</strong>: se sigue entrenando con esfuerzo alto, y la parte de la comida la arma un licenciado en nutrición.</p>` },
+  ],
+  practica: [
+    "Elegí 2 variantes de cada patrón para tu caso: una para casa y una para el lugar donde entrenarías, y anotalas en una tabla con equipo y nivel.",
+    "Armá una rutina A y una B de cuerpo completo con 5 o 6 ejercicios cada una, en el orden correcto, con series, repeticiones y descanso.",
+    "Calculá las series semanales por músculo de tu rutina para cuádriceps, glúteos, pecho y espalda, y anotá si quedan entre 10 y 20 para tu objetivo.",
+    "Cronometrá tu rutina hecha con superseries y sin ellas, y anotá cuántos minutos ahorrás.",
+  ],
+  recursos: [
+    { t: "Schoenfeld y otros (2021): recomendaciones de carga para fuerza, hipertrofia y resistencia (texto completo gratis, en inglés)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7927075/" },
+    { t: "Schoenfeld y otros (2016): volumen semanal de series y aumento del músculo (PubMed)", url: "https://pubmed.ncbi.nlm.nih.gov/27433992/" },
+    { t: "Schoenfeld y otros (2016): frecuencia de entrenamiento por grupo muscular (PubMed)", url: "https://pubmed.ncbi.nlm.nih.gov/27102172/" },
+    { t: "ACE: biblioteca de ejercicios con fotos y pasos (en inglés)", url: "https://www.acefitness.org/resources/everyone/exercise-library/" },
+  ],
+  quiz: [
+    { q: "Tu papá siente molestia en la rodilla con la sentadilla copa, pero no al subir un escalón bajo. ¿Qué hacés?", opciones: ["Sacás todos los ejercicios de piernas", "Cambiás a subida al escalón y seguís trabajando las piernas; si duele en todo, derivás", "Le subís la carga para que se acostumbre", "Le decís que aguante"], correcta: 1, explicacion: "Se cambia la variante sin perder el patrón. Sacar todo tienta porque parece cuidarlo, pero pierde la fuerza de piernas que más necesita." },
+    { q: "Si querés un ejercicio multiarticular para piernas, ¿cuál elegís?", opciones: ["Extensión de rodilla en máquina", "Elevación de talones", "Sentadilla copa", "Curl de bíceps"], correcta: 2, explicacion: "La sentadilla mueve cadera, rodilla y tobillo. La extensión de rodilla tienta porque es de piernas, pero mueve una sola articulación." },
+    { q: "Si Lu entrena en una plaza con barras a dos alturas, ¿qué tracción horizontal puede hacer?", opciones: ["Remo invertido en la barra baja, después de revisar que esté firme", "Press de hombros", "Puente de glúteos", "Flexiones de brazos"], correcta: 0, explicacion: "El remo invertido tira hacia el cuerpo en horizontal. Las flexiones tientan porque usan la barra, pero son un empuje, no una tracción." },
+    { q: "Tenés una rutina con flexiones, press de pecho y press de hombros. ¿Qué te falta para equilibrar el torso?", opciones: ["Más empujes", "Nada", "Más pantorrillas", "Tracciones horizontales y verticales, como remo y jalón"], correcta: 3, explicacion: "Sin tracciones el torso queda desequilibrado. \"Más empujes\" tienta porque ya funcionan bien, pero agrava la falta de espalda." },
+    { q: "Un principiante quiere hacer jalón por detrás de la nuca. ¿Qué le proponés?", opciones: ["Jalón al pecho, que trabaja lo mismo con menos carga para el hombro", "Que lo haga con más peso", "Que lo haga rápido", "Que lo haga igual, todos lo hacen"], correcta: 0, explicacion: "La variante al pecho es más segura para el hombro. \"Todos lo hacen\" tienta, pero fuerza el hombro sin beneficio extra." },
+    { q: "Lu puede entrenar 3 días por semana y es principiante. ¿Qué división elegís?", opciones: ["Empuje, tracción y piernas, una vez cada uno", "Un músculo por día", "Cuerpo completo con rutinas A y B que se alternan", "Solo piernas"], correcta: 2, explicacion: "Así trabaja cada músculo 2 o más veces por semana. Empuje, tracción y piernas tienta porque es popular, pero con 3 días cada músculo se entrena una sola vez." },
+    { q: "Según la revisión de 2016 sobre frecuencia, ¿cuántas veces por semana conviene trabajar cada músculo para que crezca?", opciones: ["Una sola vez, bien fuerte", "Todos los días", "Una vez por mes", "Al menos 2 veces"], correcta: 3, explicacion: "Dos veces por semana dio más crecimiento que una. \"Una sola vez, bien fuerte\" tienta por la idea del día de pecho, pero rinde menos." },
+    { q: "Tenés que ordenar sentadilla, curl de bíceps, plancha y peso muerto rumano. ¿Cómo los ordenás?", opciones: ["Curl, plancha, sentadilla, peso muerto", "Sentadilla, peso muerto rumano, curl de bíceps, plancha", "Plancha, curl, peso muerto, sentadilla", "Da igual el orden"], correcta: 1, explicacion: "Primero los multiarticulares con la persona fresca, después el aislamiento y el tronco al final. Empezar por la plancha tienta para activar, pero cansa el tronco que necesitás firme después." },
+    { q: "Querés ahorrar tiempo en la sesión de Lu. ¿Qué superserie armás?", opciones: ["Flexiones y remo, alternados", "Sentadilla y estocada, sin descanso", "Dos ejercicios de pecho seguidos", "Peso muerto y swing seguidos"], correcta: 0, explicacion: "Empuje y tracción no compiten por los mismos músculos. Sentadilla y estocada tientan por ser parecidas, pero cansan las mismas piernas y la segunda sale peor." },
+    { q: "Caro quiere ganar músculo. ¿Qué volumen semanal por músculo le sirve como referencia?", opciones: ["2 series por semana", "100 series por semana", "Unas 10 a 20 series por músculo por semana", "No importa el volumen"], correcta: 2, explicacion: "Más series dan más músculo hasta cerca de 18 a 20, donde la ganancia se achica. 100 tienta porque \"más es mejor\", pero no se puede recuperar de eso." },
+    { q: "Si Lu hace 3 series de sentadilla y 2 de estocada, 2 días por semana, ¿cuántas series semanales de cuádriceps suma?", opciones: ["5", "6", "12", "10"], correcta: 3, explicacion: "(3 + 2) × 2 = 10. El 5 tienta porque es lo de un solo día, pero hay que sumar los dos días." },
+    { q: "Tu papá, de 63 años, quiere pararse más ágil de la silla. ¿Qué agregás a su fuerza?", opciones: ["Cargas máximas de 1 repetición", "Trabajo de potencia: subir rápido y controlado con carga liviana, bajar lento", "Nada, ya hace caminatas", "Series hasta el fallo todos los días"], correcta: 1, explicacion: "La potencia es fuerza rápida, clave para la agilidad y el equilibrio en mayores. La carga máxima tienta porque es \"más fuerza\", pero no entrena la velocidad y es riesgosa para él." },
+  ],
+},
+{
   id: "cardio",
   icono: "🚴",
   titulo: "Cardio, calentamiento y movilidad",
