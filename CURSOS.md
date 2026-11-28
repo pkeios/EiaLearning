@@ -116,6 +116,7 @@ Para cambiar el orden, mové las líneas. Para agregar un curso, sumá una líne
 - [x] `ortografia` · Ortografía y redacción sin vueltas · adultos · Vida diaria · "Ortografía y redacción sin vueltas"
 - [x] `consumo` · Comprar mejor: derechos del consumidor · adultos · Vida diaria · "Comprar mejor: derechos del consumidor"
 - [x] `ahorro-energia` · Ahorrar luz, gas y agua en casa · adultos · Vida diaria · "Ahorrar luz, gas y agua en casa"
+- [x] `entrenamiento` · Personal trainer con videos y bibliografía de especialistas (pedido por el usuario el 2026-11-28) · adultos que quieren entrenarse o guiar a otros (no reemplaza el Profesorado de Educación Física ni al médico) · Vida diaria · "Entrenamiento personal con base científica"
 - [ ] `alimentacion` · Comer mejor con información confiable · adultos · Vida diaria
 - [ ] `primeros-auxilios` · Primeros auxilios: qué hacer mientras llega la ayuda · adultos (no reemplaza un curso presencial) · Vida diaria
 - [ ] `primeros-auxilios-combate` · Primeros auxilios en deportes de combate (boxeo, artes marciales, judo, jiu-jitsu, MMA): golpes en la cabeza, cortes, sangrado de nariz, torceduras, estrangulaciones y cuándo parar · practicantes, profes y entrenadores (no reemplaza un curso presencial ni al médico del evento) · Vida diaria
