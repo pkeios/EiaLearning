@@ -183,6 +183,8 @@ window.GLOSARIO = [
   { t: 'SQL', d: 'El lenguaje para pedirle datos a una base de datos, por ejemplo: "dame las ventas de marzo".', m: 'rag' },
   { t: 'Agente', d: 'Un LLM que, además de responder, usa herramientas y actúa en varios pasos para cumplir una tarea, como buscar un pedido y después reprogramar la entrega.', m: 'agentes' },
   { t: 'Herramienta', d: 'Una función de tu programa que el modelo puede pedir usar, como buscar un cliente o mandar un mail. La ejecuta tu código, no el modelo.', m: 'agentes' },
+  { t: 'Agent Skill', d: 'Carpeta con un archivo SKILL.md (nombre, descripción e instrucciones) y archivos de apoyo que un agente carga solo cuando la tarea lo pide.', m: 'agentes' },
+  { t: 'Divulgación progresiva', d: 'Cargar información en niveles: primero un resumen corto, el detalle solo si hace falta. Así funcionan las skills: nombre y descripción al arrancar, el resto al activarse.', m: 'agentes' },
   { t: 'CI', d: 'Integración continua: pruebas automáticas que corren solas cada vez que alguien sube un cambio al código. Si fallan, frenan el cambio.', m: 'evals' },
   { t: 'Producción', d: 'Cuando una app ya la usan personas reales, a diferencia de las pruebas.', m: 'produccion' },
   { t: 'Deploy', d: 'Publicar una versión nueva de una app para que la usen los usuarios.', m: 'produccion' },

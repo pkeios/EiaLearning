@@ -2180,6 +2180,7 @@ respuesta = llm(f"Pregunta: {pregunta}\\nResultado: {filas}\\nRespondé en una f
     'Diseñar herramientas para agentes: pocas y de alto impacto, con respuestas eficientes, errores útiles y validadas con evals',
     'Diseñar memoria de largo plazo para agentes, segura y separada por usuario',
     'Hacer robusto el bucle de un agente: errores con is_error, idempotencia, aprobaciones por código, presupuestos y trazas',
+    'Empaquetar procedimientos como Agent Skills con divulgación progresiva y decidir cuándo usar skill, MCP o system prompt',
   ],
   lecciones: [
     { titulo: 'Tool use: el bucle que da superpoderes', html: `
@@ -2398,6 +2399,43 @@ else:
     avisar("Se alcanzó el límite de pasos sin terminar.")</code></pre>
       <p>Si no querés escribir este bucle, el <strong>tool runner</strong> del SDK o el Agent SDK lo manejan por vos; igual conviene entender qué hacen, porque las decisiones de aprobación, idempotencia y presupuesto siguen siendo tuyas.</p>
     ` },
+    { titulo: 'Agent Skills: conocimiento que el agente carga solo cuando lo necesita', html: `
+      <p class="idea">Pensalo así: un empleado nuevo no se lee todos los manuales de la empresa el primer día. Sabe qué manuales existen y para qué sirve cada uno, y abre el que necesita cuando le toca esa tarea. Una <strong>skill</strong> es eso para un agente: una carpeta con instrucciones y archivos que el agente conoce por el título y abre solo cuando la tarea lo pide.</p>
+      <p>Hasta ahora viste dos formas de darle capacidades a un agente: el <strong>system prompt</strong> (instrucciones que se cargan siempre, en cada llamada) y las <strong>herramientas</strong>, propias o por MCP (acciones que puede ejecutar). Las <strong>Agent Skills</strong>, que Anthropic presentó en 2025 y publicó como estándar abierto, cubren un tercer hueco: el <em>conocimiento de procedimiento</em>, el "cómo se hace esto acá", empaquetado para que no ocupe contexto mientras no se usa.</p>
+      <p><strong>Cómo es una skill.</strong> Una carpeta con un archivo <code>SKILL.md</code> obligatorio y, si hace falta, scripts, documentación y plantillas:</p>
+      <pre><code>informe-ventas/
+├── SKILL.md          # obligatorio: metadatos + instrucciones
+├── scripts/
+│   └── graficar.py   # código que el agente puede ejecutar
+└── references/
+    └── formato.md    # detalle que se lee solo si hace falta
+
+--- SKILL.md ---
+---
+name: informe-ventas
+description: Arma el informe mensual de ventas en el formato de la empresa,
+  con gráfico por región. Usala cuando pidan el informe de ventas o un
+  resumen mensual de facturación.
+---
+1. Leé el CSV de ventas del mes.
+2. Corré scripts/graficar.py para el gráfico por región.
+3. Seguí el formato de references/formato.md.</code></pre>
+      <p>Según la especificación, <code>name</code> tiene hasta 64 caracteres, solo minúsculas, números y guiones, y coincide con el nombre de la carpeta. <code>description</code> tiene hasta 1024 caracteres y tiene que decir <strong>qué hace y cuándo usarla</strong>, con las palabras que usaría quien la pide.</p>
+      <p><strong>Divulgación progresiva.</strong> La clave del diseño es cargar en tres niveles:</p>
+      <ol>
+        <li><strong>Al arrancar:</strong> el agente lee solo el <code>name</code> y la <code>description</code> de cada skill. Son pocas decenas de tokens por skill, así que podés tener muchas instaladas.</li>
+        <li><strong>Al activarse:</strong> si la tarea coincide con la descripción, lee el cuerpo completo de <code>SKILL.md</code>.</li>
+        <li><strong>Durante la tarea:</strong> abre los archivos de apoyo o ejecuta los scripts solo si los necesita. Un script ejecutado no ocupa contexto con su código: solo entra su resultado.</li>
+      </ol>
+      <p>Por eso la descripción es lo más importante de la skill: es lo único que el agente ve al decidir. "Ayuda con ventas" es demasiado vaga y la skill nunca se activa, o se activa cuando no corresponde. Es el mismo problema de elegir bien que viste al diseñar herramientas, y se evalúa igual: con pedidos que deberían activarla y otros que no.</p>
+      <table>
+        <tr><th>Qué querés darle</th><th>Dónde va</th></tr>
+        <tr><td>Reglas que valen siempre (tono, límites, rol)</td><td>System prompt</td></tr>
+        <tr><td>Acceso a datos o acciones de otro sistema (una base, un CRM)</td><td>Herramientas o un servidor MCP</td></tr>
+        <tr><td>Un procedimiento largo que se usa a veces, con scripts o plantillas</td><td>Skill</td></tr>
+      </table>
+      <p><strong>Seguridad.</strong> Una skill puede traer scripts que el agente ejecuta, así que instalar una es como instalar un programa: usá solo skills de fuentes confiables y leé su código antes, en especial si se conecta a la red.</p>
+    ` },
   ],
   practica: [
     'Implementá desde cero (sin frameworks) un agente con 3 herramientas: calculadora, búsqueda en tus archivos y lectura de una URL. Logueá cada paso.',
@@ -2408,6 +2446,7 @@ else:
     'Reescribí las herramientas de tu agente siguiendo estos principios: consolidar, formato conciso, paginación y errores que digan cómo corregir. Medí 10 tareas de varios pasos antes y después: tasa de éxito, llamadas a herramientas y tokens.',
     'Implementá el manejador de memoria de tu agente con validación de rutas y separación por usuario. Escribí tests con 5 rutas maliciosas (con ../, absolutas, codificadas) y verificá que todas se rechazan. Después comprobá que el agente recuerda una preferencia entre dos sesiones distintas.',
     'Tomá tu agente y agregale: clasificación de herramientas (lectura, reversible, irreversible) con confirmación humana para las irreversibles, errores devueltos con is_error, clave de idempotencia en una herramienta con efectos y límite de pasos. Probalo con 3 fallas forzadas (timeout, error 500 y parámetro inválido) y verificá en la traza que el agente se recupera sin duplicar acciones.',
+    'Escribí una skill (carpeta con SKILL.md) para una tarea que repetís seguido. Probala con 10 pedidos: 5 que deberían activarla y 5 que no. Anotá cuántas veces acertó el agente, ajustá la description y volvé a medir.',
   ],
   recursos: [
     { t: 'Anthropic — Building effective agents', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
@@ -2420,6 +2459,8 @@ else:
     { t: 'Claude — Computer use', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool' },
     { t: 'Anthropic — How we built our multi-agent research system', url: 'https://www.anthropic.com/engineering/multi-agent-research-system' },
     { t: 'Claude — Manejar llamadas a herramientas y errores (is_error)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls' },
+    { t: 'Anthropic — Equipping agents for the real world with Agent Skills', url: 'https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills' },
+    { t: 'Agent Skills — especificación del formato SKILL.md', url: 'https://agentskills.io/specification' },
   ],
   quiz: [
     { q: 'En tool use, ¿quién ejecuta la herramienta?', opciones: ['El modelo, en los servidores del proveedor', 'Tu aplicación; el modelo solo pide la llamada con argumentos', 'El navegador del usuario siempre', 'Nadie, es simulado'], correcta: 1, explicacion: 'El modelo genera una solicitud estructurada; tu código decide si la ejecuta y devuelve el resultado. (Existen herramientas del lado del servidor del proveedor, pero el patrón base es este.)' },
@@ -2453,6 +2494,11 @@ else:
     { q: 'La herramienta enviar_factura dio timeout y tu código la reintenta. El cliente recibe dos facturas. ¿Qué faltó?', opciones: ['Un modelo más grande', 'Bajar el timeout', 'Idempotencia: una clave única por acción para que el servicio ignore la repetición', 'Pedirle al modelo que no reintente'], correcta: 2, explicacion: 'Tras un timeout no sabés si la acción ocurrió; con una clave de idempotencia reintentar es seguro. Pedírselo al modelo no sirve: el reintento lo hizo tu código.' },
     { q: 'Querés que tu agente nunca borre archivos sin permiso, aunque una página web le diga que lo haga. ¿Dónde ponés esa regla?', opciones: ['En el system prompt, en mayúsculas', 'En la descripción de la herramienta', 'En los ejemplos de few-shot', 'En tu código: las herramientas irreversibles piden confirmación humana antes de ejecutarse'], correcta: 3, explicacion: 'Una prompt injection puede convencer al modelo, pero no a un control determinista en tu código. Las instrucciones en el prompt ayudan, pero no garantizan nada.' },
     { q: 'Tu agente a veces llama a una herramienta sin un parámetro obligatorio. ¿Qué lo elimina de raíz?', opciones: ['Activar strict tool use (strict: true) para que la entrada siempre respete el esquema', 'Subir max_tokens', 'Repetir la definición de la herramienta en el system prompt', 'Hacer opcionales todos los parámetros'], correcta: 0, explicacion: 'Strict tool use garantiza entradas válidas según el esquema. Hacer todo opcional esconde el problema: la herramienta recibe datos incompletos y falla después.' },
+    { q: 'Tu agente tiene un system prompt de 15.000 tokens con los procedimientos de 12 tareas distintas, aunque cada conversación usa una o ninguna. ¿Qué cambiás?', opciones: ['Lo pasás a un modelo con ventana más grande', 'Lo dividís en 12 servidores MCP', 'Lo dejás igual: más instrucciones siempre ayudan', 'Pasás cada procedimiento a una skill: al arrancar solo se cargan nombre y descripción, y el cuerpo cuando la tarea lo pide'], correcta: 3, explicacion: 'Con divulgación progresiva cada procedimiento ocupa contexto solo cuando se usa. MCP tienta porque también extiende al agente, pero sirve para conectar datos y acciones de otros sistemas, no para guardar instrucciones.' },
+    { q: 'Escribiste una skill con description: "Ayuda con ventas", y el agente casi nunca la usa cuando piden el informe mensual. ¿Qué arreglás?', opciones: ['La description: que diga qué hace y cuándo usarla, con las palabras que usaría el usuario', 'El nombre de la carpeta, en mayúsculas para que resalte', 'Los scripts de la carpeta', 'El modelo, por uno más grande'], correcta: 0, explicacion: 'Al decidir, el agente solo ve nombre y descripción; si la descripción es vaga, no sabe cuándo activarla. Las mayúsculas tientan para resaltar, pero la especificación solo admite minúsculas, números y guiones en el name.' },
+    { q: 'Necesitás que tu agente consulte el stock en el sistema de la empresa. ¿Qué usás?', opciones: ['Una skill con el stock copiado en un archivo', 'Una herramienta o un servidor MCP que consulte el sistema en el momento', 'El system prompt con la lista de productos', 'Nada: el modelo lo sabe'], correcta: 1, explicacion: 'El stock cambia y vive en otro sistema: hace falta una acción que lo consulte en vivo. La skill con el archivo tienta porque también aporta datos, pero quedaría desactualizada; las skills son para procedimientos, no para datos que cambian.' },
+    { q: 'Tu skill incluye un script de 400 líneas que el agente ejecuta para generar un gráfico. ¿Cuánto contexto ocupa ese código?', opciones: ['Las 400 líneas en cada llamada', 'Las 400 líneas solo al arrancar', 'Casi nada: el agente lo ejecuta y al contexto entra el resultado, no el código', 'Depende del largo del system prompt'], correcta: 2, explicacion: 'Ejecutar un script evita leerlo: solo el resultado entra al contexto. "Solo al arrancar" tienta, pero al arrancar se cargan nombre y descripción, no los archivos de la skill.' },
+    { q: 'Encontrás en un foro una skill gratis que "automatiza tus reportes" e incluye scripts que se conectan a internet. ¿Qué hacés antes de instalarla?', opciones: ['La instalás: es solo texto', 'La instalás y le pedís al agente que tenga cuidado', 'La renombrás para que no choque con otras', 'Leés sus scripts y la instalás solo si la fuente es confiable: el agente va a ejecutar ese código'], correcta: 3, explicacion: 'Una skill puede traer código que el agente ejecuta, como un programa. Pedirle cuidado al agente tienta, pero no lo protege de un script malicioso que él mismo va a correr.' },
   ],
 },
 {
