@@ -3651,6 +3651,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Repartir el presupuesto de latencia de un turno y bajarlo con streaming',
     'Diseñar la detección de fin de turno y el manejo de interrupciones',
     'Escribir respuestas pensadas para escucharse, no para leerse',
+    'Llamar herramientas sin silencios y conectar el agente a la red telefónica (μ-law a 8 kHz, clear y mark)',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -3718,15 +3719,48 @@ WER = 2 / 6 ≈ 33%</code></pre>
       </ul>
       <p>Y limpiá igual el texto antes del TTS (sacá asteriscos y numerales), porque el modelo a veces no sigue la instrucción.</p>
       <p><strong>Cómo evaluar:</strong> el WER por segmento, la latencia de boca a oído en mediana y p95, cuántas veces el agente cortó al usuario y la tasa de tareas completadas en llamadas de prueba. Son las mismas evals que ya conocés, con métricas propias de la voz.</p>` },
+    { titulo: 'Herramientas sin silencios y el agente en la línea telefónica', html: `
+      <p class="idea">Pensalo así: cuando llamás a un banco y te dicen "dame un segundo que lo busco", ese segundo se aguanta porque te avisaron. Un agente de voz que consulta una base de datos en silencio parece que se colgó. Y si atiende por teléfono, además tiene que hablar el idioma de la red telefónica: audio comprimido, de baja calidad y en trozos chiquitos.</p>
+      <p><strong>Herramientas en voz.</strong> En un chat, mientras el modelo llama a una herramienta, se ve un indicador de "escribiendo". En voz no hay nada que ver: cada segundo de silencio se siente como una falla. Tres recursos que se combinan:</p>
+      <ul>
+        <li><strong>Frase puente:</strong> pedí en el system prompt que, antes de una consulta lenta, el modelo diga algo corto ("Dame un segundo que me fijo"). Como hay streaming, el TTS la dice mientras la herramienta trabaja. Si el modelo no la dice y la herramienta tarda más de, por ejemplo, un segundo, reproducí una frase pregrabada desde el código.</li>
+        <li><strong>Datos precargados:</strong> lo que vas a necesitar casi seguro, buscalo al empezar la llamada. Por ejemplo, con el número que llama ya podés traer la ficha del cliente antes del primer "hola".</li>
+        <li><strong>Plazo y respaldo:</strong> poné un tiempo máximo a cada herramienta. Si se vence, el agente lo dice ("El sistema está lento, ¿querés que te llame cuando tenga el dato?") en vez de quedarse mudo.</li>
+      </ul>
+      <p>Y antes de una acción que no se puede deshacer, como un pago, el agente repite los datos y pide un "sí" explícito: la confirmación en voz alta que viste en la lección anterior, aplicada a las herramientas.</p>
+      <p><strong>El teléfono.</strong> La red telefónica transporta audio a <strong>8.000 muestras por segundo (8 kHz)</strong>, comprimido con el códec <strong>G.711 μ-law</strong> (también llamado PCMU). Un <strong>códec</strong> es la forma de comprimir y descomprimir el audio. Twilio, por ejemplo, te manda la llamada por un WebSocket en mensajes JSON con el audio en μ-law, 8 kHz, un canal y codificado en base64, en trozos de 20 ms:</p>
+      <pre><code>import base64, json
+
+async for mensaje in websocket:
+    evento = json.loads(mensaje)
+    if evento["event"] == "media":
+        audio = base64.b64decode(evento["media"]["payload"])  # μ-law, 8 kHz, 20 ms
+        await stt.enviar(audio)
+
+# Para hablar, mandás el audio del TTS en el mismo formato:
+await websocket.send(json.dumps({
+    "event": "media", "streamSid": sid,
+    "media": {"payload": base64.b64encode(audio_tts).decode()}
+}))</code></pre>
+      <p>Tres consecuencias prácticas:</p>
+      <ul>
+        <li><strong>Formato:</strong> muchos modelos trabajan a 16 o 24 kHz. O convertís (remuestreás) el audio en cada sentido, o elegís proveedores que acepten μ-law directo: cada conversión suma latencia y puede sumar ruido.</li>
+        <li><strong>Calidad:</strong> a 8 kHz se pierden los sonidos agudos, como la diferencia entre "s" y "f". El WER sube: medilo con grabaciones de llamadas reales, no con audio de micrófono de estudio.</li>
+        <li><strong>Interrupciones:</strong> el audio que mandaste queda en un buffer del proveedor. Si el usuario interrumpe, no alcanza con dejar de mandar: Twilio tiene un mensaje <code>clear</code> que vacía ese buffer. Y con mensajes <code>mark</code> te avisa qué trozos llegaron a sonar: así sabés qué parte de la respuesta escuchó el usuario de verdad y guardás solo eso en el historial.</li>
+      </ul>
+      <p>Por ejemplo, un agente que consulta saldos: al atender busca al cliente por su número, dice "Hola, Laura, ¿en qué te ayudo?", ante "¿cuánto debo?" contesta "Ya me fijo" mientras llama a la herramienta, y si la consulta pasa de 3 segundos ofrece llamarla después.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
     'Armá un agente de voz en cascada (STT, LLM y TTS) con streaming y medí en 20 turnos el tiempo desde que dejás de hablar hasta que empieza el audio: mediana y p95. Después desactivá el streaming del LLM y compará.',
+    'Agregá a tu agente de voz una herramienta que tarde 3 segundos a propósito. Medí en 10 turnos cuántos segundos de silencio escucha el usuario sin frase puente y con frase puente, y anotá la mediana de cada caso.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
     { t: 'Twilio — A Guide to Core Latency in AI Voice Agents', url: 'https://www.twilio.com/en-us/blog/developers/best-practices/guide-core-latency-ai-voice-agents' },
     { t: 'LiveKit — Voice agent architecture: STT, LLM y TTS', url: 'https://livekit.com/blog/voice-agent-architecture-stt-llm-tts-pipelines-explained' },
+    { t: 'Twilio — Media Streams: mensajes del WebSocket (formato μ-law, media, mark y clear)', url: 'https://www.twilio.com/docs/voice/media-streams/websocket-messages' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -3740,6 +3774,11 @@ WER = 2 / 6 ≈ 33%</code></pre>
     { q: 'La referencia es "necesito turno para el lunes" (5 palabras) y el STT transcribe "necesito turno el lunes". ¿Cuál es el WER?', opciones: ['0%', '40%', '20%: un borrado ("para") sobre 5 palabras', '25%'], correcta: 2, explicacion: 'WER = (sustituciones + borrados + inserciones) ÷ palabras de la referencia = 1 / 5. El 25% tienta porque divide por las 4 palabras de la transcripción, pero se divide por la referencia.' },
     { q: 'Tu agente toma por teléfono números de afiliado y a veces registra uno equivocado. ¿Qué agregás?', opciones: ['Una voz más rápida', 'Respuestas en Markdown', 'Un TTS más caro', 'Que repita el número en voz alta, dígito por dígito, y pida confirmación antes de guardarlo'], correcta: 3, explicacion: 'El STT se equivoca y el usuario no ve el texto, así que los datos críticos se confirman en voz alta. Un TTS más caro tienta porque suena mejor, pero el error está en lo que se entendió, no en cómo se dice.' },
     { q: 'Después de una interrupción, el agente dice "como te expliqué, el plazo es de 30 días", pero el usuario nunca escuchó esa parte. ¿Qué falló?', opciones: ['El historial guardó la respuesta completa, en lugar de solo lo que llegó a sonar antes de la interrupción', 'El STT transcribió mal', 'La temperatura del LLM', 'El VAD es demasiado sensible'], correcta: 0, explicacion: 'Si el historial guarda todo lo que se generó, el modelo cree que dijo cosas que nadie oyó. Culpar al STT tienta porque es la pieza que más falla, pero acá el problema es qué se guardó del lado del agente.' },
+    { q: 'Tu agente consulta una base de datos que tarda 2 segundos y los usuarios cortan pensando que se colgó. ¿Qué agregás primero?', opciones: ['Una voz más lenta', 'Un LLM más grande', 'Una frase puente antes de la consulta ("Dame un segundo que me fijo"), con una frase pregrabada de respaldo si la herramienta tarda', 'Un temporizador de fin de turno más largo'], correcta: 2, explicacion: 'El problema es el silencio mientras trabaja la herramienta: avisar lo hace tolerable. El temporizador de fin de turno tienta porque también habla de silencios, pero controla cuándo termina de hablar el usuario, no la espera de una herramienta.' },
+    { q: 'Conectás tu agente a Twilio y el STT devuelve basura: lo configuraste para audio PCM de 16 kHz. ¿Qué pasa?', opciones: ['El STT no soporta español', 'Twilio cortó la llamada', 'Falta el streaming del LLM', 'Twilio manda μ-law a 8 kHz en base64: tenés que decodificarlo y convertirlo, o configurar el STT para μ-law'], correcta: 3, explicacion: 'El audio telefónico llega en G.711 μ-law a 8 kHz y el STT lo interpreta como otro formato. Culpar al idioma tienta, pero con el formato equivocado ningún idioma se transcribe bien.' },
+    { q: 'El usuario interrumpe al agente por teléfono: tu código deja de mandar audio, pero el usuario sigue escuchando dos segundos más de respuesta. ¿Qué falta?', opciones: ['Mandar el mensaje clear para vaciar el audio que quedó en el buffer del proveedor', 'Bajar el volumen del TTS', 'Subir el VAD a 2 segundos', 'Cambiar de voz'], correcta: 0, explicacion: 'El audio ya enviado sigue en el buffer de Twilio hasta que lo vaciás con clear. Subir el VAD tienta porque toca la detección, pero el problema no es detectar la interrupción sino el audio que ya estaba en camino.' },
+    { q: 'Tu agente telefónico guarda en el historial respuestas completas aunque el usuario lo haya interrumpido. ¿Cómo sabés qué parte escuchó de verdad?', opciones: ['Por el WER', 'Con los mensajes mark: Twilio te avisa cuándo terminó de sonar cada trozo que marcaste', 'Por la latencia del LLM', 'Preguntándole al usuario'], correcta: 1, explicacion: 'Mark confirma qué audio se reprodujo, y con eso guardás solo lo escuchado. El WER tienta porque mide errores de voz, pero mide la transcripción del usuario, no qué escuchó él.' },
+    { q: 'Tu STT tiene 6% de WER con grabaciones de micrófono, pero en llamadas telefónicas reales sube mucho. ¿Qué explicación revisás primero?', opciones: ['Que el LLM responde mal', 'Que el TTS es lento', 'Que a 8 kHz se pierden sonidos agudos: medí el WER con grabaciones de llamadas reales', 'Que falta la frase puente'], correcta: 2, explicacion: 'El audio telefónico pierde información y el WER sube; por eso se mide con llamadas reales. La frase puente tienta porque es de la misma lección, pero tapa silencios de herramientas, no errores de transcripción.' },
   ],
 },
 {
