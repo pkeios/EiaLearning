@@ -4023,6 +4023,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Evaluar un agente de voz con llamadas simuladas que varían voz, ruido y contenido, y medir resultados de punta a punta',
     'Configurar una sesión de voz a voz (server_vad, semantic_vad e interrupciones) y elegir entre ella y la cascada según el caso',
     'Mejorar el STT en palabras propias, idiomas y acentos con contexto, palabras clave e idiomas esperados, y validar el resultado contra datos conocidos',
+    'Decidir cuándo derivar a una persona y hacer una transferencia tibia con un resumen que evite que el cliente repita todo',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -4239,6 +4240,30 @@ Ambiente: ruido de televisión de fondo.
       <p><strong>4. Medir por región.</strong> Juntá audios reales de las regiones donde están tus usuarios (rioplatense, cordobés, del norte, del litoral) y calculá el WER por grupo, antes y después de agregar las pistas.</p>
       <p>Por ejemplo, un agente de una empresa de internet transcribía "fibra trescientos" como "fibra tres cientos" o "fibras 300" y no encontraba el plan. Agregar "Fibra 300" a las palabras clave y buscar el producto más parecido en el catálogo bajó los errores de producto de 1 cada 6 llamadas a 1 cada 40.</p>
     ` },
+    { titulo: 'Pasarle la llamada a una persona sin que el cliente repita todo', html: `
+      <p class="idea">Pensalo así: lo que más enoja de un call center no es que te deriven, es tener que contar todo de nuevo. Un buen agente de voz sabe cuándo no puede ayudar, pasa la llamada a tiempo y le deja a la persona que atiende un resumen para que siga desde ahí.</p>
+      <p><strong>1. Cuándo derivar.</strong> Escribí reglas claras en el system prompt y en el código, no lo dejes a criterio del modelo en cada llamada:</p>
+      <table>
+        <tr><th>Señal</th><th>Qué hace el agente</th></tr>
+        <tr><td>El usuario pide hablar con una persona</td><td>Deriva sin insistir ni pedir explicaciones</td></tr>
+        <tr><td>No lo entiende dos veces seguidas</td><td>Ofrece pasar con una persona en vez de pedir que repita por tercera vez</td></tr>
+        <tr><td>El tema está fuera de su alcance o es delicado (un reclamo legal, un fallecimiento)</td><td>Deriva y lo anota en el resumen</td></tr>
+        <tr><td>La acción supera sus permisos (un reintegro grande, una excepción)</td><td>Deriva a quien puede aprobarla</td></tr>
+        <tr><td>Hay una emergencia</td><td>Indica el número de emergencias que corresponda, sin intentar resolverla</td></tr>
+      </table>
+      <p><strong>2. Transferencia fría o tibia.</strong> En una <strong>transferencia fría</strong> la llamada pasa sin contexto y el cliente repite todo. En una <strong>transferencia tibia</strong> (warm transfer), la persona que atiende recibe antes un resumen, en pantalla o dicho por el agente, y recién después se conecta con el cliente. Si nadie atiende, el agente vuelve con el cliente y ofrece otra salida, como que lo llamen más tarde, en vez de dejarlo esperando en silencio.</p>
+      <p><strong>3. El resumen que se entrega.</strong> Corto y siempre con las mismas partes, para que la persona lo lea en segundos:</p>
+      <pre><code>Motivo:        cobro duplicado en la factura de noviembre
+Identidad:     verificada (DNI y últimos 4 dígitos de la tarjeta)
+Datos:         cliente 4572 · factura 0003-118 · monto $12.400
+Qué se intentó: se revisó la factura; ve dos cargos iguales el día 3
+Por qué deriva: el reintegro supera lo que el agente puede aprobar
+Ánimo:         molesto; ya llamó dos veces esta semana</code></pre>
+      <p>Lo más valioso es "Identidad: verificada": evita que la persona vuelva a pedir todos los datos.</p>
+      <p><strong>4. Cómo se arma en el teléfono.</strong> Un patrón común es que el cliente y el agente estén en una <strong>conferencia</strong> (una sala de llamada de varios participantes). Para derivar, se suma a la persona como participante, el agente le pasa el resumen y después sale de la conferencia. Twilio recomienda conectar las llamadas de un contact center así, justamente para poder transferirlas.</p>
+      <p><strong>5. Medir las derivaciones.</strong> Registrá cuántas llamadas se derivan, por qué motivo y si la persona tuvo que volver a pedir datos. Las derivaciones son la mejor lista de qué le falta aprender al agente: si el 30% deriva por "cambio de plan", esa es la próxima herramienta a construir.</p>
+      <p>Por ejemplo, un agente de una prepaga pedía repetir la consulta una y otra vez cuando no entendía, y muchos clientes cortaban. Con la regla de ofrecer una persona después de dos fallos y un resumen con la identidad ya verificada, bajaron los abandonos y el tiempo de atención de cada derivación.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -4248,6 +4273,7 @@ Ambiente: ruido de televisión de fondo.
     'Armá 10 escenarios de usuario simulado (persona, objetivo, comportamiento, ambiente y criterio de éxito) y corrélos contra tu agente con y sin ruido de fondo. Anotá la tasa de tareas completadas y los cortes al usuario en cada caso.',
     'Armá una sesión de voz a voz y probá server_vad con silence_duration_ms en 300 y en 800, y después semantic_vad. En 10 frases con pausas a mitad, anotá cuántas veces el agente te cortó con cada configuración.',
     'Grabá 15 frases con nombres de productos, siglas y números de tu dominio, transcribilas sin pistas y con contexto, palabras clave e idioma fijo. Calculá el WER de cada versión y contá cuántos nombres propios salieron bien.',
+    'Escribí las reglas de derivación de tu agente y la plantilla del resumen. Probá 10 llamadas simuladas (3 con pedido explícito de una persona, 3 fuera de alcance y 4 normales) y anotá en cuántas derivó cuando correspondía y en cuántas el resumen tenía todo lo necesario.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -4260,6 +4286,8 @@ Ambiente: ruido de televisión de fondo.
     { t: 'OpenAI — Voice activity detection en la API Realtime (server_vad y semantic_vad)', url: 'https://developers.openai.com/api/docs/guides/realtime-vad' },
     { t: 'OpenAI — Conversaciones de voz con la API Realtime', url: 'https://developers.openai.com/api/docs/guides/realtime-conversations' },
     { t: 'OpenAI — Speech to text: contexto, palabras clave e idiomas en la transcripción', url: 'https://developers.openai.com/api/docs/guides/speech-to-text' },
+    { t: 'LiveKit — Transferencia tibia (warm transfer) con resumen para el operador', url: 'https://docs.livekit.io/telephony/features/transfers/warm' },
+    { t: 'Twilio — Cómo diseñar el pase de un agente de IA a una persona sin perder el contexto', url: 'https://www.twilio.com/en-us/blog/insights/ai-to-human-handoff-context' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -4298,6 +4326,11 @@ Ambiente: ruido de televisión de fondo.
     { q: 'El STT devuelve un CUIT de 10 dígitos. ¿Qué hace tu agente antes de usarlo?', opciones: ['Lo usa igual', 'Completa el dígito que falta al azar', 'Detecta que es inválido por la cantidad de dígitos (y el verificador) y lo vuelve a pedir o lo confirma en voz alta', 'Lo guarda para después'], correcta: 2, explicacion: 'Validar el formato atrapa errores de transcripción antes de que causen daño. Usarlo igual tienta por rápido, pero un CUIT mal transcripto termina en una operación equivocada.' },
     { q: 'Un usuario empieza en castellano y a mitad de la llamada pasa al inglés. ¿Qué debería hacer tu agente?', opciones: ['Seguir en castellano siempre', 'Cortar la llamada', 'Pedirle que vuelva al castellano', 'Cambiar al idioma del usuario, como le indicaste en el system prompt'], correcta: 3, explicacion: 'Responder en el idioma en que te hablan es lo natural y se pide en el system prompt. Pedirle que vuelva al castellano tienta por simple, pero empeora la experiencia sin necesidad.' },
     { q: 'Agregaste palabras clave al STT y querés saber si sirvieron para todos tus usuarios. ¿Qué medís?', opciones: ['El WER promedio de todas las llamadas', 'El WER por región o acento, antes y después del cambio', 'La latencia del TTS', 'La cantidad de palabras clave'], correcta: 1, explicacion: 'Por segmento ves si mejoró para todos o solo para algunos. El promedio tienta porque es un solo número, pero puede esconder que un acento sigue fallando.' },
+    { q: 'Un cliente dice "quiero hablar con una persona". ¿Qué hace tu agente?', opciones: ['Le pregunta por qué y trata de convencerlo de seguir', 'Le pide que repita el motivo tres veces', 'Lo deriva sin insistir, con el resumen de lo que ya se habló', 'Corta la llamada'], correcta: 2, explicacion: 'Un pedido explícito se respeta: insistir solo aumenta el enojo. Convencerlo tienta para que el agente resuelva más casos, pero empeora la experiencia y la confianza.' },
+    { q: 'Tu agente no entiende lo que dice el cliente por segunda vez seguida. ¿Qué hace?', opciones: ['Ofrece pasar con una persona en vez de pedir que repita otra vez', 'Pide que repita por tercera vez, más despacio', 'Adivina la respuesta más probable', 'Termina la llamada'], correcta: 0, explicacion: 'Después de dos fallos, insistir frustra y lleva al abandono. Adivinar tienta para no cortar el flujo, pero puede terminar en una acción equivocada.' },
+    { q: '¿Qué diferencia a una transferencia tibia de una fría?', opciones: ['La tibia es más barata', 'En la tibia, la persona que atiende recibe antes un resumen, así el cliente no repite todo', 'La fría es más rápida y siempre conviene', 'No hay diferencia'], correcta: 1, explicacion: 'El resumen previo es lo que evita repetir. La fría tienta porque conecta antes, pero el tiempo que ahorra se pierde cuando el cliente vuelve a contar todo.' },
+    { q: 'Tu agente deriva, pero la persona que atiende siempre vuelve a pedir DNI y datos de la tarjeta. ¿Qué le falta al resumen?', opciones: ['El ánimo del cliente', 'La hora de la llamada', 'La duración de la llamada', 'Que diga que la identidad ya está verificada y con qué datos'], correcta: 3, explicacion: 'Si el resumen marca la identidad como verificada, la persona no tiene que repetir ese paso. El ánimo tienta porque también va en el resumen, pero no evita volver a pedir los datos.' },
+    { q: 'Medís las derivaciones y el 30% es por "cambio de plan", algo que el agente no puede hacer. ¿Qué concluís?', opciones: ['Que hay que prohibir las derivaciones', 'Que los clientes se equivocan', 'Que la próxima herramienta para construirle al agente es la de cambio de plan', 'Que hay que cambiar de modelo'], correcta: 2, explicacion: 'Los motivos de derivación muestran qué le falta al agente. Cambiar de modelo tienta, pero el problema no es entender: es que no tiene una herramienta para hacerlo.' },
   ],
 },
 {
