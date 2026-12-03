@@ -827,6 +827,7 @@ for i in [0, 1, 3]:
     'Estimar la memoria de entrenamiento y usar acumulación de gradientes, checkpointing y paralelismo para entrar en el hardware',
     'Aplicar transfer learning: congelar capas, entrenar una cabeza nueva y ajustar con learning rates diferenciados',
     'Explicar cómo entrena y genera un modelo de difusión (ruido, pasos, espacio latente y guía sin clasificador)',
+    'Explicar por qué las conexiones residuales y la normalización permiten entrenar redes profundas, y evitar el error de olvidar model.eval()',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', html: `
@@ -1060,6 +1061,33 @@ loss = F.mse_loss(pred, ruido)</code></pre>
       <p>Por ejemplo, si las imágenes de tu app salen "quemadas" y todas parecidas, lo primero que bajás es la escala de guía; si salen borrosas o a medio hacer, subís la cantidad de pasos del sampler.</p>
       <p>Los modelos más nuevos reemplazan la red original (una U-Net, una red convolucional) por un Transformer (DiT, Peebles y Xie, 2022): la misma arquitectura que ya conocés, aplicada a trozos de la imagen latente.</p>
     ` },
+    { titulo: 'Conexiones residuales y normalización: cómo se apilan cien capas', html: `
+      <p class="idea">Pensalo así: en el juego del teléfono descompuesto, cuantas más personas pasan el mensaje, más se deforma. Una red muy profunda tiene el mismo problema con la señal y con los gradientes. La solución fue darle a cada capa un atajo: en vez de reemplazar el mensaje, le agrega una corrección.</p>
+      <p><strong>El problema de la profundidad.</strong> Más capas deberían poder aprender cosas más complejas, pero al apilar muchas, el entrenamiento empeora: los gradientes que viajan hacia atrás con backpropagation se achican (o se agrandan) capa a capa, y las primeras capas casi no aprenden. Antes de 2015, entrenar redes de más de unas veinte capas era muy difícil.</p>
+      <p><strong>1. Conexiones residuales.</strong> El paper de ResNet (He y otros, 2015) propuso que cada bloque no calcule la salida desde cero, sino una corrección que se <strong>suma a su entrada</strong>:</p>
+      <pre><code>salida = x + F(x)      # x pasa directo por el atajo; F(x) es lo que el bloque agrega</code></pre>
+      <p>Si un bloque no tiene nada útil que agregar, le alcanza con que F(x) sea casi cero, y la señal pasa intacta. Y el gradiente tiene un camino directo hacia las primeras capas por los atajos. Con esto entrenaron redes de hasta 152 capas, ocho veces más profundas que las anteriores, y ganaron la competencia ImageNet de 2015. Todo Transformer moderno usa esta idea en cada bloque.</p>
+      <p><strong>2. Normalización.</strong> Mantiene los valores de cada capa en una escala parecida (media cerca de 0 y varianza cerca de 1), para que el entrenamiento sea estable. Las dos variantes clásicas:</p>
+      <table>
+        <tr><th></th><th>Batch norm</th><th>Layer norm</th></tr>
+        <tr><td>Normaliza usando</td><td>Todos los ejemplos del batch, para cada feature</td><td>Todas las features de un solo ejemplo</td></tr>
+        <tr><td>Depende del tamaño del batch</td><td>Sí: con batches chicos funciona peor</td><td>No</td></tr>
+        <tr><td>Donde se usa</td><td>Redes convolucionales para imágenes</td><td>Transformers y LLMs (con textos de largo variable)</td></tr>
+      </table>
+      <p>Así se ve un bloque con las dos ideas juntas, al estilo de un Transformer moderno, que normaliza antes de la subcapa (lo viste como "pre-norm" en LLMs):</p>
+      <pre><code>import torch.nn as nn
+
+class Bloque(nn.Module):
+    def __init__(self, d):
+        super().__init__()
+        self.norm = nn.LayerNorm(d)
+        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+
+    def forward(self, x):
+        return x + self.mlp(self.norm(x))   # atajo residual + normalización</code></pre>
+      <p><strong>Una trampa práctica.</strong> Batch norm se comporta distinto al entrenar y al predecir: entrenando usa las estadísticas del batch; prediciendo, las promedio que guardó. En PyTorch eso depende de <code>model.train()</code> y <code>model.eval()</code>. Si te olvidás de llamar a <code>model.eval()</code> antes de predecir, la predicción de un ejemplo cambia según qué otros ejemplos vinieron en el mismo batch (y el dropout sigue apagando neuronas al azar).</p>
+      <p>Por ejemplo, un modelo de imágenes daba resultados distintos para la misma foto según con qué otras fotos se la mandaba. El código de predicción no llamaba a <code>model.eval()</code>: con una línea, las predicciones quedaron estables.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1070,6 +1098,7 @@ loss = F.mse_loss(pred, ruido)</code></pre>
     'Estimá la memoria para entrenar completo un modelo de 1B y uno de 7B con Adam en precisión mixta, y compará con LoRA. Después, en un entrenamiento chico, activá acumulación de gradientes y comprobá que las curvas se parecen a las de un batch grande real.',
     'Con unas 300 imágenes de 3 clases, entrená un clasificador sobre una ResNet preentrenada de dos formas: solo la cabeza nueva, y después también la última etapa con un learning rate más chico. Compará exactitud en validación y tiempo de entrenamiento contra entrenar la misma red desde cero.',
     'Con la librería diffusers, generá la misma imagen (mismo prompt y misma semilla) con escala de guía 2, 7,5 y 15, y con 10, 25 y 50 pasos. Armá una grilla de 9 imágenes y anotá en cuál combinación la imagen sigue mejor el prompt sin verse forzada.',
+    'Entrená dos versiones de una red de 20 capas lineales con el mismo dataset chico: una sin atajos y otra con conexiones residuales y LayerNorm. Graficá la loss de entrenamiento de las dos durante 20 épocas y anotá cuál baja más y más estable.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1087,6 +1116,9 @@ loss = F.mse_loss(pred, ruido)</code></pre>
     { t: 'Rombach y otros — High-Resolution Image Synthesis with Latent Diffusion Models', url: 'https://arxiv.org/abs/2112.10752' },
     { t: 'Ho y Salimans — Classifier-Free Diffusion Guidance', url: 'https://arxiv.org/abs/2207.12598' },
     { t: 'Hugging Face — documentación de Diffusers', url: 'https://huggingface.co/docs/diffusers/index' },
+    { t: 'He y otros — Deep Residual Learning for Image Recognition (ResNet)', url: 'https://arxiv.org/abs/1512.03385' },
+    { t: 'Ba y otros — Layer Normalization', url: 'https://arxiv.org/abs/1607.06450' },
+    { t: 'Ioffe y Szegedy — Batch Normalization', url: 'https://arxiv.org/abs/1502.03167' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1129,6 +1161,11 @@ loss = F.mse_loss(pred, ruido)</code></pre>
     { q: 'Tenés que generar imágenes de alta resolución y difundir sobre los píxeles es demasiado caro para tu GPU. ¿Qué enfoque usás?', opciones: ['Bajar la escala de guía', 'Sacar el texto del entrenamiento', 'Usar menos imágenes de entrenamiento', 'Difusión latente: comprimir con un autoencoder y difundir en el espacio latente'], correcta: 3, explicacion: 'Es justo lo que hace Stable Diffusion para abaratar cada paso. Bajar la escala de guía tienta porque es un parámetro fácil, pero no cambia cuánto cómputo cuesta cada paso.' },
     { q: 'Tus imágenes salen borrosas y a medio hacer, aunque siguen bien el prompt. ¿Qué subís primero?', opciones: ['La cantidad de pasos del sampler', 'La escala de guía', 'El largo del prompt', 'La temperatura del modelo de texto'], correcta: 0, explicacion: 'Con muy pocos pasos el ruido no termina de sacarse. La escala de guía tienta, pero el prompt ya se sigue bien: el problema es que faltan pasos.' },
     { q: 'Tu app genera imágenes con 1.000 pasos y tarda demasiado. ¿Qué probás?', opciones: ['Subir la escala de guía', 'Sacar el codificador de texto', 'Un sampler moderno con 20 a 50 pasos', 'Entrenar con más imágenes'], correcta: 2, explicacion: 'Los samplers modernos logran buenas imágenes con muchos menos pasos. La escala de guía tienta porque es otro parámetro de generación, pero cambia cuánto se apega al prompt, no la velocidad.' },
+    { q: 'Agregás muchas capas a tu red y la loss de entrenamiento empeora en vez de mejorar. ¿Qué agregás primero?', opciones: ['Más capas todavía', 'Un learning rate diez veces mayor', 'Sacar la función de activación', 'Conexiones residuales, que suman la entrada de cada bloque a su salida'], correcta: 3, explicacion: 'Los atajos residuales dejan pasar la señal y el gradiente directo entre capas. El learning rate mayor tienta para acelerar, pero en una red profunda suele empeorar la inestabilidad.' },
+    { q: 'En un bloque residual, la salida es x + F(x). Si el bloque no tiene nada útil que aprender, ¿qué pasa?', opciones: ['Le alcanza con que F(x) sea casi cero, y la entrada pasa intacta', 'La red deja de funcionar', 'La salida se hace cero', 'El bloque se borra solo'], correcta: 0, explicacion: 'Con el atajo, "no hacer nada" es fácil: F(x) cerca de cero. Que la salida se haga cero tienta, pero x sigue sumándose por el atajo.' },
+    { q: 'Entrenás un Transformer con textos de largo variable y batches chicos. ¿Qué normalización usás?', opciones: ['Batch norm, porque normaliza mejor', 'Layer norm, que normaliza cada ejemplo por sí solo y no depende del tamaño del batch', 'Ninguna', 'Normalizar solo al final'], correcta: 1, explicacion: 'Layer norm no depende del batch, por eso la usan los Transformers. Batch norm tienta porque es la clásica, pero con batches chicos sus estadísticas son ruidosas.' },
+    { q: 'Tu modelo de imágenes da resultados distintos para la misma foto según con qué otras fotos la mandás. Usa batch norm. ¿Qué revisás?', opciones: ['El tamaño de las fotos', 'El learning rate', 'Que el código de predicción llame a model.eval() antes de predecir', 'La cantidad de capas'], correcta: 2, explicacion: 'Sin model.eval(), batch norm usa las estadísticas del batch actual y la predicción depende de las otras fotos. El learning rate tienta, pero solo afecta al entrenamiento, no a predecir con un modelo ya entrenado.' },
+    { q: '¿Qué logró el paper de ResNet gracias a las conexiones residuales?', opciones: ['Eliminar el entrenamiento', 'Entrenar redes de hasta 152 capas, ocho veces más profundas que las anteriores, y ganar ImageNet 2015', 'Reemplazar a los Transformers', 'Entrenar sin datos'], correcta: 1, explicacion: 'Los atajos hicieron entrenable una profundidad antes imposible. Reemplazar a los Transformers tienta por la fecha, pero ResNet es de 2015 y los Transformers justamente adoptaron sus atajos.' },
   ],
 },
 {
