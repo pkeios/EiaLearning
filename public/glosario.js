@@ -216,5 +216,7 @@ window.GLOSARIO = [
   { t: 'Costo por tarea', d: 'Lo que cuesta, sumando todas las llamadas al modelo (con reintentos y pasos del agente), completar una unidad que el usuario percibe, como responder un ticket.', m: 'produccion' },
   { t: 'Procesamiento por lotes', d: 'Mandar muchos pedidos juntos para que el proveedor los resuelva en las horas siguientes, a cambio de un descuento. Sirve para lo que no necesita respuesta inmediata.', m: 'produccion' },
   { t: 'Sandbox', d: 'Un entorno aislado, como una computadora dentro de otra, donde un programa puede ejecutarse sin tocar nada importante.', m: 'seguridad' },
+  { t: 'Envenenamiento de datos', d: 'Ataque que mete datos falsos o maliciosos en lo que el modelo aprende o en lo que busca (por ejemplo el índice de un RAG) para cambiar sus respuestas.', m: 'seguridad' },
+  { t: 'Puerta trasera (backdoor)', d: 'Comportamiento oculto que un modelo aprendió y que solo aparece cuando recibe una frase gatillo elegida por el atacante.', m: 'seguridad' },
   { t: 'Paper', d: 'Un artículo de investigación científica.', m: 'proyecto' },
 ];

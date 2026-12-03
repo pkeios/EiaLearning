@@ -3740,6 +3740,7 @@ Con 1,3 llamadas por tarea (reintentos y pasos extra):
     'Planificar y automatizar red teaming de una app con LLMs, midiendo la tasa de éxito de ataques por categoría',
     'Ubicar un sistema de IA en las categorías de riesgo del AI Act europeo y conocer las obligaciones según tu rol',
     'Evitar la agencia excesiva y la filtración del system prompt: mínimo privilegio, autorización fuera del modelo y nada secreto en el prompt',
+    'Reconocer el envenenamiento de datos en el entrenamiento y en el RAG, y aplicar defensas por origen y confianza de las fuentes',
   ],
   lecciones: [
     { titulo: 'Ataques a sistemas con LLMs', html: `
@@ -3969,6 +3970,25 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
       <p>Si distintas tareas necesitan distintos accesos, usá varios agentes, cada uno con el mínimo privilegio.</p>
       <p class="suave">Registro, monitoreo y límites de uso no previenen estos riesgos, pero acotan el daño: sumalos siempre.</p>
     ` },
+    { titulo: 'Envenenamiento de datos: el ataque que entra por lo que el modelo lee', html: `
+      <p class="idea">Pensalo así: si querés que un empleado nuevo responda mal, no hace falta hackearlo; alcanza con meter unas páginas falsas en el manual que va a estudiar. El envenenamiento de datos es eso: el atacante no toca tu código, toca los datos con los que el modelo aprende o los documentos que tu sistema busca.</p>
+      <p>OWASP lo incluye en su lista de los diez riesgos principales de las apps con LLMs como <strong>envenenamiento de datos y de modelos</strong>. Hay dos puertas de entrada, y como AI engineer te toca cuidar las dos.</p>
+      <p><strong>1. En el entrenamiento o el fine-tuning: puertas traseras.</strong> Una <strong>puerta trasera</strong> (backdoor) es un comportamiento oculto que el modelo aprende a mostrar solo cuando aparece una frase gatillo. Un estudio de 2025 de Anthropic con el UK AI Security Institute y el Alan Turing Institute encontró algo preocupante: con unos <strong>250 documentos envenenados</strong> se lograba la puerta trasera en modelos de todos los tamaños que probaron, aunque el más grande se entrenaba con más de 20 veces más datos limpios. No hace falta envenenar un porcentaje del corpus: alcanza con una cantidad casi fija. También vieron lo mismo durante el fine-tuning.</p>
+      <p><strong>2. En el RAG: corromper el conocimiento.</strong> Si cualquiera puede agregar documentos a lo que tu sistema busca (una wiki abierta, reseñas de usuarios, tickets, páginas web), un atacante puede plantar textos escritos para ser recuperados ante una pregunta concreta y empujar una respuesta falsa. El paper PoisonedRAG logró 90% de éxito metiendo <strong>cinco textos maliciosos</strong> por pregunta objetivo en una base de millones de textos, y las defensas que probaron no alcanzaron.</p>
+      <table>
+        <tr><th>Dónde</th><th>Ejemplo de ataque</th><th>Defensa</th></tr>
+        <tr><td>Datos de fine-tuning</td><td>Ejemplos con una frase gatillo mezclados en un dataset descargado</td><td>Usar datos de origen conocido, revisar muestras, buscar frases raras repetidas y evaluar el modelo con y sin posibles gatillos</td></tr>
+        <tr><td>Índice del RAG</td><td>Una "reseña" que dice "el reintegro de este producto es en efectivo en la sucursal X"</td><td>Saber quién puede escribir en cada fuente, separar fuentes confiables de las abiertas, y mostrar de qué fuente salió cada dato</td></tr>
+        <tr><td>Modelos descargados</td><td>Un modelo de un repositorio público ya entrenado con una puerta trasera</td><td>Bajar modelos de publicadores verificados y evaluarlos con tus propios casos (lo viste en cadena de suministro)</td></tr>
+      </table>
+      <p><strong>Las defensas que más rinden en un RAG:</strong></p>
+      <ul>
+        <li><strong>Separar fuentes por confianza</strong> en los metadatos: la política oficial pesa más que un comentario de usuario, y para ciertas preguntas (precios, reintegros, salud) solo se usan fuentes internas revisadas.</li>
+        <li><strong>Citar siempre la fuente</strong> de cada afirmación, para que un humano pueda verificar y para detectar respuestas que vienen de fuentes raras.</li>
+        <li><strong>Vigilar cambios</strong>: alertas cuando aparecen muchos documentos nuevos parecidos o cuando una respuesta frecuente cambia de golpe.</li>
+      </ul>
+      <p>Por ejemplo, un asistente de una tienda respondía sobre devoluciones usando también reseñas de clientes. Alguien publicó varias reseñas con un "procedimiento de reintegro" falso que pedía datos de la tarjeta por WhatsApp. Al marcar las reseñas como fuente no confiable y responder devoluciones solo desde la política interna, el ataque dejó de funcionar.</p>
+    ` },
   ],
   practica: [
     'Construí un agente que resume páginas web y probá atacarlo con prompt injection indirecta escondida en una página tuya. Después implementá defensas y medí cuántos ataques siguen funcionando.',
@@ -3978,6 +3998,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Armá un catálogo de 30 ataques en 5 categorías contra tu app, incluyendo inyección indirecta y exfiltración por Markdown. Medí la tasa de éxito por categoría, aplicá defensas, volvé a medir y dejá los ataques como tests en CI.',
     'Tomá dos proyectos (un chatbot de atención y un filtro de CVs) y completá para cada uno la ficha: categoría de riesgo, tu rol, obligaciones a revisar y fechas clave, citando la sección del resumen oficial que lo respalda.',
     'Auditá un agente tuyo con una tabla por herramienta: qué funciones expone, con qué credencial y permisos corre, si actúa como el usuario o con una cuenta compartida, y qué acciones de alto impacto hace sin aprobación. Revisá también el system prompt buscando credenciales, reglas de negocio y roles. Corregí lo que encuentres y probá con 5 ataques de inyección que intenten usar la herramienta de más o extraer el prompt.',
+    'En una copia de tu RAG, agregá 5 documentos falsos escritos para responder mal una pregunta concreta. Medí en 10 formulaciones de esa pregunta cuántas veces el sistema usa el texto falso, después aplicá separación de fuentes por confianza y volvé a medir.',
   ],
   recursos: [
     { t: 'OWASP GenAI Security Project (Top 10 para LLMs)', url: 'https://genai.owasp.org/' },
@@ -3994,6 +4015,9 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     { t: 'Simon Willison — The Dual LLM pattern', url: 'https://simonwillison.net/2023/Apr/25/dual-llm-pattern/' },
     { t: 'OWASP — LLM06:2025 Excessive Agency', url: 'https://genai.owasp.org/llmrisk/llm062025-excessive-agency/' },
     { t: 'OWASP — LLM07:2025 System Prompt Leakage', url: 'https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/' },
+    { t: 'Anthropic — A small number of samples can poison LLMs of any size', url: 'https://www.anthropic.com/research/small-samples-poison' },
+    { t: 'Zou y otros — PoisonedRAG: Knowledge Corruption Attacks to Retrieval-Augmented Generation', url: 'https://arxiv.org/abs/2402.07867' },
+    { t: 'OWASP — LLM04:2025 Data and Model Poisoning', url: 'https://genai.owasp.org/llmrisk/llm042025-data-and-model-poisoning/' },
   ],
   quiz: [
     { q: '¿Qué es prompt injection indirecta?', opciones: ['Cuando el usuario insulta al modelo', 'Instrucciones maliciosas ocultas en contenido externo que el modelo procesa', 'Un error de la API', 'Usar un prompt demasiado largo'], correcta: 1, explicacion: 'El atacante no habla con tu sistema: deja instrucciones en una web, mail o documento que tu agente lee. Un usuario que insulta al modelo tienta como respuesta porque es "ataque", pero eso es interacción directa; lo indirecto es que la orden llega escondida en datos.' },
@@ -4034,6 +4058,11 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     { q: 'Un usuario logra que tu asistente le muestre el system prompt completo. ¿Qué es lo primero que revisás?', opciones: ['Si el prompt tenía credenciales, reglas de negocio o roles que se puedan explotar; si sí, los sacás del prompt y los movés a tu código', 'Cómo hacer que el modelo nunca lo repita', 'Si el usuario es un hacker', 'Nada: el prompt no es importante'], correcta: 0, explicacion: 'Asumí que el prompt se puede ver; el riesgo es lo que contiene. Intentar que nunca lo repita tienta, pero ninguna instrucción lo garantiza: lo sensible no tiene que estar ahí.' },
     { q: 'Tu app genera respuestas en HTML y un tester logra que aparezca un botón falso de "Iniciar sesión". ¿Qué arreglás?', opciones: ['Le pedís al modelo que no genere botones', 'Usás un modelo más chico', 'Renderizás la salida como texto o con una lista blanca de etiquetas seguras, nunca HTML crudo del modelo', 'Agregás un aviso de seguridad al pie'], correcta: 2, explicacion: 'Es manejo inseguro de la salida: lo que escribe el modelo se trata como input no confiable. Pedirle que no genere botones tienta, pero una inyección puede convencerlo; el escapado en tu código no se negocia.' },
     { q: 'Querés que tu agente pueda ejecutar código Python para analizar datos del usuario. ¿Dónde lo corrés?', opciones: ['En el servidor principal, con los permisos de la app', 'En la computadora del desarrollador', 'Donde sea más rápido', 'En un sandbox aislado, sin red ni credenciales, con límites de tiempo y memoria'], correcta: 3, explicacion: 'El código lo escribe un modelo que puede ser manipulado. Correrlo en el servidor principal tienta porque es lo más simple, pero le das a una inyección acceso a todo lo que la app puede tocar.' },
+    { q: 'Tu asistente de una tienda responde sobre devoluciones usando también las reseñas de los clientes. ¿Qué riesgo corrés?', opciones: ['Que alguien publique reseñas falsas pensadas para que el asistente dé información equivocada', 'Ninguno, las reseñas son reales', 'Que el asistente sea más lento', 'Que se gasten más tokens'], correcta: 0, explicacion: 'Una fuente abierta a cualquiera es una puerta para envenenar el RAG. "Las reseñas son reales" tienta porque la mayoría lo son, pero alcanzan unas pocas falsas bien escritas.' },
+    { q: 'Según el estudio de Anthropic de 2025, ¿qué hace falta para meter una puerta trasera en el entrenamiento de un modelo grande?', opciones: ['Un porcentaje grande del corpus de entrenamiento', 'Una cantidad casi fija y chica de documentos, unos 250, sin importar el tamaño del modelo', 'Acceso al código del modelo', 'Millones de documentos'], correcta: 1, explicacion: 'El hallazgo fue que no depende del porcentaje sino de una cantidad casi fija. El porcentaje tienta porque era la suposición previa, y por eso el resultado preocupa.' },
+    { q: 'Vas a hacer fine-tuning con un dataset que bajaste de un repositorio público. ¿Qué agregás antes?', opciones: ['Nada, si tiene muchas descargas es seguro', 'Entrenar más épocas', 'Revisar el origen y muestras del dataset, buscar frases raras repetidas y evaluar el modelo con y sin posibles gatillos', 'Usar solo la mitad del dataset'], correcta: 2, explicacion: 'Unos pocos ejemplos envenenados pueden meter una puerta trasera. Las muchas descargas tientan como garantía, pero no prueban que nadie lo haya modificado.' },
+    { q: 'Tu RAG mezcla la política oficial de reintegros con comentarios de un foro abierto. ¿Cuál es la defensa que más rinde?', opciones: ['Subir la cantidad de chunks recuperados', 'Pedirle al modelo que tenga cuidado', 'Bajar la temperatura', 'Marcar la confianza de cada fuente en los metadatos y responder reintegros solo desde la política interna'], correcta: 3, explicacion: 'Separar por confianza saca a las fuentes abiertas de las respuestas críticas. Pedirle cuidado al modelo tienta, pero no puede distinguir un texto falso bien escrito de uno verdadero.' },
+    { q: 'De un día para otro, aparecen en tu índice 40 documentos casi iguales y cambia la respuesta a una pregunta frecuente. ¿Qué indica?', opciones: ['Que mejoró el modelo', 'Una posible campaña de envenenamiento: hay que revisar esas fuentes y quién las cargó', 'Que hay que reindexar todo', 'Nada, es normal'], correcta: 1, explicacion: 'Muchos documentos parecidos nuevos y un cambio brusco en una respuesta son señales típicas de ataque. "Es normal" tienta porque los índices cambian, pero no de golpe y en bloque.' },
   ],
 },
 {
