@@ -3230,6 +3230,7 @@ trainer.train()</code></pre>
     'Manejar datos personales en producción: minimizar, enmascarar, separar por usuario y retener poco',
     'Instrumentar trazas en apps con LLMs y agentes para depurar, optimizar latencia y medir costos',
     'Bajar costo sin perder calidad con routing y cascadas de modelos, calibrados con evals',
+    'Calcular el costo por tarea y por usuario, compararlo con el precio y elegir las palancas que bajan el costo',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -3450,6 +3451,42 @@ def responder(pregunta, usuario):
         <li><strong>El caché de prompts cambia la cuenta:</strong> si el modelo grande trabaja con un prefijo largo cacheado, puede salir más barato de lo que parece. Compará con precios reales de tu tráfico.</li>
       </ul>
     ` },
+    { titulo: 'Las cuentas del producto: costo por tarea, por usuario y margen', html: `
+      <p class="idea">Pensalo así: un restaurante no sabe si gana plata mirando la factura total del gas. Necesita saber cuánto le cuesta cada plato y cuántos platos pide cada cliente. Con un producto de IA pasa lo mismo: la factura del proveedor no te dice nada hasta que la convertís en <strong>costo por tarea</strong> y <strong>costo por usuario</strong>, y lo comparás con lo que cobrás.</p>
+      <p><strong>1. Costo por tarea.</strong> Una tarea es lo que el usuario percibe como una unidad: responder un ticket, resumir un documento. Sumá todas las llamadas que dispara, incluidos los reintentos y las vueltas del agente. Con precios de ejemplo (USD 3 por millón de tokens de entrada y USD 15 por millón de salida):</p>
+      <pre><code>Responder un ticket: 2.000 tokens de entrada (1.500 son el system prompt
+fijo y 500 el ticket) y 300 tokens de salida.
+
+Sin caché:  2.000 × 3 / 1.000.000  = USD 0,0060   (entrada)
+            300 × 15 / 1.000.000   = USD 0,0045   (salida)
+            Total                  = USD 0,0105 por llamada
+
+Con caché del system prompt (la lectura cuesta 0,1 del precio de entrada):
+            1.500 × 0,3 / 1.000.000 = USD 0,00045
+            500 × 3 / 1.000.000     = USD 0,0015
+            salida                  = USD 0,0045
+            Total                   = USD 0,00645 por llamada
+
+Con 1,3 llamadas por tarea (reintentos y pasos extra):
+            sin caché: USD 0,01365  ·  con caché: USD 0,008385</code></pre>
+      <p>Fijate que la salida pesa casi tanto como toda la entrada, aunque sean muchos menos tokens: cada token de salida cuesta 5 veces más. Acortar las respuestas suele ahorrar más que acortar el prompt.</p>
+      <p><strong>2. Costo por usuario.</strong> Multiplicá por las tareas que hace cada usuario por mes, y no mires solo el promedio: los usuarios intensos mandan.</p>
+      <table>
+        <tr><th>Usuario</th><th>Tareas por mes</th><th>Sin caché</th><th>Con caché</th></tr>
+        <tr><td>Típico</td><td>40</td><td>USD 0,55</td><td>USD 0,34</td></tr>
+        <tr><td>Intenso (el 5% que más usa)</td><td>400</td><td>USD 5,46</td><td>USD 3,35</td></tr>
+      </table>
+      <p><strong>3. Margen.</strong> Si el plan cuesta USD 5 por mes, el usuario típico deja buen margen, pero el intenso <strong>te hace perder plata sin caché</strong> (USD 5,46 de costo contra USD 5 de ingreso). Es la razón de ser de las cuotas por usuario que viste en este módulo: no son solo seguridad, son la cuenta que cierra el negocio.</p>
+      <p><strong>Las palancas, de la más barata a la más cara de implementar:</strong></p>
+      <ol>
+        <li><strong>Caché de prompts</strong> para todo lo que se repite al principio (system prompt, documentos fijos).</li>
+        <li><strong>Respuestas más cortas</strong>: pedí el formato justo; la salida es lo más caro.</li>
+        <li><strong>Procesamiento por lotes</strong> para lo que no necesita respuesta inmediata (resúmenes nocturnos, clasificar el histórico): en Anthropic tiene 50% de descuento en entrada y salida.</li>
+        <li><strong>Routing</strong>: el modelo chico para las tareas fáciles.</li>
+        <li><strong>Cuotas o planes por uso</strong> para los usuarios intensos.</li>
+      </ol>
+      <p>Medí esto en producción, no en la planilla: registrá tokens y costo por llamada (lo viste en observabilidad), agrupalos por tarea y por usuario, y mirá cada mes el p95 de costo por usuario además del promedio.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -3462,6 +3499,7 @@ def responder(pregunta, usuario):
     'Simulá una migración de modelo: corré tus evals sobre 50 casos con el modelo actual y con el candidato. Anotá en una tabla cuántos casos mejoran, empeoran y quedan igual, leé los que empeoran y escribí qué cambiarías del prompt antes de pasar a un canary.',
     'Calculá el costo real de tu app con una semana de registros: tokens de entrada, de salida y cacheados por pedido, multiplicados por los precios vigentes. Compará el total con la factura del proveedor, anotá la diferencia y explicá de dónde sale.',
     'Medí la latencia p50, p95 y p99 de tu app con 200 pedidos reales. Con las trazas, identificá qué paso explica la cola (los pedidos del p99), aplicá una mejora concreta y volvé a medir los tres percentiles.',
+    'Con los logs de tu app (o 50 llamadas de prueba), calculá el costo promedio por tarea contando reintentos, y el costo por usuario típico y del 5% más intenso. Compará con lo que cobrarías y anotá cuánto bajan los números si activás caché en el system prompt.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -3475,6 +3513,7 @@ def responder(pregunta, usuario):
     { t: 'Documentación de prompt caching de Claude', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-caching' },
     { t: 'RouteLLM — Learning to Route LLMs with Preference Data (paper)', url: 'https://arxiv.org/abs/2406.18665' },
     { t: 'FrugalGPT — reducir costo con cascadas de LLMs (paper)', url: 'https://arxiv.org/abs/2305.05176' },
+    { t: 'Anthropic — Precios: caché de prompts y procesamiento por lotes', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -3513,6 +3552,11 @@ def responder(pregunta, usuario):
     { q: 'Tu proveedor principal devuelve errores 529 (sobrecarga) durante 10 minutos. Tenés un modelo de respaldo de otro proveedor. ¿Cómo lo usás bien?', opciones: ['Cambiás todo al respaldo para siempre', 'Reintentás el principal en un bucle sin pausa', 'Reintentos con backoff y, si siguen fallando, pasás al respaldo ya evaluado con tus evals, registrando qué respondió cada uno', 'Le mostrás el error al usuario y listo'], correcta: 2, explicacion: 'El respaldo tiene que estar probado de antemano: si nunca lo evaluaste, puede responder peor justo cuando más lo necesitás. Reintentar sin pausa tienta pero suma carga a un servicio que ya está sobrecargado.' },
     { q: 'Un cliente grande pide que sus datos no se guarden más de 7 días, pero tus trazas se guardan 90. ¿Qué hacés?', opciones: ['Nada: las trazas son internas', 'Borrás todas las trazas de todos los clientes', 'Le pedís al modelo que olvide sus datos', 'Configurás retención por cliente (o enmascarás sus datos antes de guardar) y lo verificás con una prueba'], correcta: 3, explicacion: 'La retención es una política de tu sistema, no del modelo. Borrar todo tienta porque cumple, pero te deja sin forma de depurar a los demás clientes.' },
     { q: 'Querés pasar el 100% del tráfico a un prompt nuevo que ganó en tus evals offline. ¿Cuál es el camino más seguro?', opciones: ['Canary al 5% con las mismas métricas que el estable, subir de a poco y tener el rollback listo en la configuración', 'Cambiar todo el viernes a la tarde', 'Cambiar todo: ya ganó en las evals', 'Mandarlo solo a los usuarios nuevos sin medir'], correcta: 0, explicacion: 'Las evals offline no cubren todo el tráfico real. "Ya ganó en las evals" tienta, pero el canary es lo que detecta los casos que tu dataset no tenía, con poco daño si algo sale mal.' },
+    { q: 'Tu plan cuesta USD 5 por mes. El usuario promedio te cuesta USD 0,55, pero el 5% que más usa te cuesta USD 5,46. ¿Qué concluís?', opciones: ['Que con esos usuarios intensos perdés plata: necesitás caché, cuotas o un plan por uso', 'Que todo está bien porque el promedio es bajo', 'Que hay que subirle el precio a todos', 'Que el modelo está mal configurado'], correcta: 0, explicacion: 'El promedio esconde a los que más gastan, y ahí el costo supera al ingreso. "El promedio es bajo" tienta, pero el negocio se rompe en la cola, no en el promedio.' },
+    { q: 'Una tarea usa 2.000 tokens de entrada y 300 de salida, con precios de USD 3 y USD 15 por millón. ¿Por qué la salida pesa casi tanto como la entrada?', opciones: ['Porque hay un error en la cuenta', 'Porque cada token de salida cuesta 5 veces más que uno de entrada', 'Porque la salida se cobra dos veces', 'Porque la entrada tiene descuento siempre'], correcta: 1, explicacion: '300 × 15 se acerca a 2.000 × 3 porque el precio por token de salida es 5 veces mayor. Que la entrada tenga descuento siempre tienta, pero el descuento existe solo si usás caché.' },
+    { q: 'Tenés que resumir 200.000 conversaciones viejas para un informe que se entrega la semana que viene. ¿Qué usás para bajar el costo?', opciones: ['Un modelo más grande', 'Llamadas en tiempo real en paralelo', 'El procesamiento por lotes, que tiene descuento porque no necesita respuesta inmediata', 'Subir la temperatura'], correcta: 2, explicacion: 'Si no hace falta la respuesta al instante, los lotes cuestan la mitad. Las llamadas en paralelo tientan porque terminan antes, pero pagan el precio completo sin necesidad.' },
+    { q: 'Tu system prompt fijo tiene 1.500 tokens y se repite en cada llamada. ¿Qué palanca probás primero?', opciones: ['Escribirlo en inglés', 'Borrarlo', 'Pasar a un modelo más grande', 'La caché de prompts: las lecturas cuestan una fracción del precio de entrada'], correcta: 3, explicacion: 'Lo que se repite al principio es ideal para caché. Borrarlo tienta porque ahorra todo, pero perdés las instrucciones que hacen funcionar la app.' },
+    { q: 'Calculaste el costo de una tarea con una sola llamada al modelo, pero tu agente a veces reintenta o da pasos extra. ¿Qué corregís?', opciones: ['Contar todas las llamadas que dispara la tarea, incluidos reintentos y pasos del agente', 'Nada, los reintentos son gratis', 'Desactivar los reintentos', 'Usar solo el costo de la salida'], correcta: 0, explicacion: 'Cada reintento y cada paso se cobran: con 1,3 llamadas por tarea el costo sube 30%. "Los reintentos son gratis" tienta porque el usuario no los ve, pero el proveedor los factura.' },
   ],
 },
 {

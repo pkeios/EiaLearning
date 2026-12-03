@@ -203,6 +203,8 @@ window.GLOSARIO = [
   { t: 'Logs', d: 'El registro escrito de lo que va pasando en una app, para poder revisarlo después.', m: 'produccion' },
   { t: 'Rollback', d: 'Volver a la versión anterior de una app cuando la nueva falla.', m: 'produccion' },
   { t: 'Hash', d: 'Una cuenta que convierte un dato (como un nombre de usuario) en un código fijo: el mismo dato da siempre el mismo código.', m: 'produccion' },
+  { t: 'Costo por tarea', d: 'Lo que cuesta, sumando todas las llamadas al modelo (con reintentos y pasos del agente), completar una unidad que el usuario percibe, como responder un ticket.', m: 'produccion' },
+  { t: 'Procesamiento por lotes', d: 'Mandar muchos pedidos juntos para que el proveedor los resuelva en las horas siguientes, a cambio de un descuento. Sirve para lo que no necesita respuesta inmediata.', m: 'produccion' },
   { t: 'Sandbox', d: 'Un entorno aislado, como una computadora dentro de otra, donde un programa puede ejecutarse sin tocar nada importante.', m: 'seguridad' },
   { t: 'Paper', d: 'Un artículo de investigación científica.', m: 'proyecto' },
 ];
