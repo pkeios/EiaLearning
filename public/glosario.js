@@ -186,6 +186,8 @@ window.GLOSARIO = [
   { t: 'Agent Skill', d: 'Carpeta con un archivo SKILL.md (nombre, descripción e instrucciones) y archivos de apoyo que un agente carga solo cuando la tarea lo pide.', m: 'agentes' },
   { t: 'Divulgación progresiva', d: 'Cargar información en niveles: primero un resumen corto, el detalle solo si hace falta. Así funcionan las skills: nombre y descripción al arrancar, el resto al activarse.', m: 'agentes' },
   { t: 'CI', d: 'Integración continua: pruebas automáticas que corren solas cada vez que alguien sube un cambio al código. Si fallan, frenan el cambio.', m: 'evals' },
+  { t: 'Saturación de un benchmark', d: 'Cuando los mejores modelos sacan notas casi perfectas o casi iguales en una prueba, que ya no sirve para distinguirlos.', m: 'evals' },
+  { t: 'LMArena (Chatbot Arena)', d: 'Ranking de modelos armado con votos de personas que comparan dos respuestas anónimas y eligen la mejor. Mide preferencia general, no una tarea concreta.', m: 'evals' },
   { t: 'Producción', d: 'Cuando una app ya la usan personas reales, a diferencia de las pruebas.', m: 'produccion' },
   { t: 'Deploy', d: 'Publicar una versión nueva de una app para que la usen los usuarios.', m: 'produccion' },
   { t: 'Logs', d: 'El registro escrito de lo que va pasando en una app, para poder revisarlo después.', m: 'produccion' },

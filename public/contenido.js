@@ -2515,6 +2515,7 @@ description: Arma el informe mensual de ventas en el formato de la empresa,
     'Evaluar agentes con tareas aisladas, calificación por resultado, lectura de transcripciones y evals de capacidad y de regresión',
     'Evaluar en producción con señales de usuarios, monitoreo de drift y tests A/B bien diseñados',
     'Construir y validar un juez LLM: sesgos conocidos, etiquetas binarias con crítica y medición del acuerdo con un experto',
+    'Leer benchmarks públicos (contaminación, saturación, ruido) y usarlos solo para preseleccionar modelos antes de tus evals',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -2737,6 +2738,29 @@ tasa de verdaderos negativos = VN / (VN + FP)   # detecta lo que está mal</code
       <p>Si la tasa de verdaderos negativos es baja, tu juez deja pasar justo lo que querés atrapar. Juntá suficientes casos de cada clase (Husain sugiere del orden de 30 a 50 por etiqueta en cada conjunto) para que la medición signifique algo.</p>
       <p class="suave">Regla práctica: lo que se puede verificar con código (formato, que la cita exista, que el SQL corra) va con código; el juez LLM queda para lo subjetivo, y siempre con su acuerdo medido.</p>
     ` },
+    { titulo: 'Benchmarks públicos: cómo leerlos sin engañarte', html: `
+      <p class="idea">Pensalo así: un ranking de autos te dice cuál acelera más rápido en una pista, pero no cuál conviene para repartir pedidos por calles de tierra. Los benchmarks públicos sirven para armar una lista corta de modelos; la decisión final sale de tus propias evals, con tus datos.</p>
+      <p>Un <strong>benchmark</strong> es una prueba estándar y pública: un conjunto fijo de tareas con respuesta conocida, que todos los modelos rinden igual. Tres tipos que vas a ver en cada anuncio de un modelo nuevo:</p>
+      <table>
+        <tr><th>Benchmark</th><th>Qué mide</th><th>Cuidado</th></tr>
+        <tr><td>Preguntas de opción múltiple (por ejemplo MMLU)</td><td>Conocimiento general en muchas materias</td><td>Varios ya están <strong>saturados</strong>: los mejores modelos sacan notas casi iguales</td></tr>
+        <tr><td>SWE-bench Verified</td><td>Resolver 500 problemas reales de repositorios de GitHub en Python, revisados por personas para que sean claros y resolubles; la solución cuenta si pasa los tests</td><td>Mide programación en Python con una forma de trabajo concreta: no predice cómo rinde con tu código</td></tr>
+        <tr><td>LMArena (antes Chatbot Arena)</td><td>Preferencia humana: dos respuestas anónimas, la persona vota cuál es mejor y con miles de votos se arma un ranking (modelo de Bradley-Terry)</td><td>Mide qué le gusta a la gente en general; el estilo y el largo influyen, y no es tu dominio</td></tr>
+      </table>
+      <p><strong>Tres trampas al leerlos:</strong></p>
+      <ol>
+        <li><strong>Contaminación:</strong> si las preguntas del benchmark estaban en los textos de entrenamiento, el modelo puede recordar la respuesta en vez de razonarla. La nota mide memoria, no capacidad. Una señal: el modelo rinde mucho mejor en las preguntas públicas que en versiones reescritas de las mismas preguntas. Por eso tu dataset privado, que nunca se publicó, es más confiable que cualquier ranking.</li>
+        <li><strong>Diferencias dentro del ruido:</strong> 88,4% contra 88,9% en un benchmark de pocos cientos de preguntas casi nunca es una diferencia real. Es lo que viste con el error estándar: si los intervalos se superponen, no podés decir que uno es mejor.</li>
+        <li><strong>No es tu tarea:</strong> un modelo puede liderar en matemática y rendir menos en clasificar reclamos en español. El benchmark más útil es el que más se parece a lo que vas a hacer.</li>
+      </ol>
+      <p><strong>Cómo usarlos bien:</strong> elegí 2 o 3 candidatos mirando los benchmarks parecidos a tu tarea, el precio y la latencia. Después corré tus evals con los mismos casos para todos y decidí con tus números.</p>
+      <pre><code>Tarea: clasificar reclamos de clientes en español (200 casos propios)
+Modelo A: 91% de acierto (±2%) · USD 3 por millón de tokens · 0,8 s
+Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
+→ La diferencia de acierto está dentro del ruido.
+→ Elegís B: igual de bueno para tu tarea, más barato y más rápido.</code></pre>
+      <p>Por ejemplo, si el modelo A estaba bastante más arriba en LMArena, eso no cambia la decisión: en tu tarea, con tus casos, rinden igual.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -2747,6 +2771,7 @@ tasa de verdaderos negativos = VN / (VN + FP)   # detecta lo que está mal</code
     'Armá 20 tareas para tu agente, cada una con estado inicial limpio y solución de referencia. Calificá por resultado con chequeos en código y un juez para lo subjetivo, corré 3 intentos por tarea y reportá pass@1, pass^3 y el diagnóstico de 5 transcripciones que hayas leído.',
     'Agregá a tu app un pulgar arriba o abajo y el registro de señales implícitas (reformulaciones, pedidos de hablar con una persona, respuestas copiadas). Después de una semana calculá las tasas, revisá 20 trazas con señales negativas y convertí los fallos en casos de eval.',
     'Construí un juez LLM para una cualidad de tu app (por ejemplo, "responde exactamente lo que se preguntó"). Etiquetá con críticas 30 casos para el prompt y otros 60 aparte (al menos 20 que fallen). Medí las tasas de verdaderos positivos y negativos, probá el sesgo de posición evaluando pares en los dos órdenes y anotá cuántas iteraciones del prompt necesitaste.',
+    'Elegí 2 modelos y buscá su posición en un benchmark público parecido a tu tarea. Después corré 50 casos de tu propio dataset con los dos, calculá el acierto con su error estándar y anotá si el orden de tu eval coincide con el del ranking.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -2760,6 +2785,9 @@ tasa de verdaderos negativos = VN / (VN + FP)   # detecta lo que está mal</code
     { t: 'Anthropic — A statistical approach to model evaluations', url: 'https://www.anthropic.com/research/statistical-approach-to-model-evals' },
     { t: 'τ-bench: agentes con herramientas y usuarios (paper, introduce pass^k)', url: 'https://arxiv.org/abs/2406.12045' },
     { t: 'Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (paper)', url: 'https://arxiv.org/abs/2306.05685' },
+    { t: 'Chiang y otros — Chatbot Arena: An Open Platform for Evaluating LLMs by Human Preference', url: 'https://arxiv.org/abs/2403.04132' },
+    { t: 'OpenAI — Introducing SWE-bench Verified', url: 'https://openai.com/index/introducing-swe-bench-verified/' },
+    { t: 'Cheng y otros — A Survey on Data Contamination for Large Language Models', url: 'https://arxiv.org/abs/2502.14425' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -2793,6 +2821,11 @@ tasa de verdaderos negativos = VN / (VN + FP)   # detecta lo que está mal</code
     { q: '¿Por qué conviene que el juez decida pasa o no pasa con una crítica, en vez de un puntaje de 1 a 5?', opciones: ['Porque lo binario con crítica es accionable y calibrable; nadie sabe qué separa un 3 de un 4', 'Porque los modelos no saben contar hasta 5', 'Porque es más barato en tokens', 'Porque las escalas están prohibidas'], correcta: 0, explicacion: 'Las escalas sin calibrar suelen no correlacionar con el juicio del experto. El ahorro de tokens no es el motivo.' },
     { q: 'Usaste los mismos 30 casos etiquetados como ejemplos en el prompt del juez y para medir su acuerdo con el experto. ¿Cuál es el problema?', opciones: ['Ninguno, son buenos casos', 'Que 30 son demasiados', 'Que el experto se cansa', 'El acuerdo queda inflado: el juez ya vio esas respuestas; la medición tiene que usar casos separados'], correcta: 3, explicacion: 'Es como tomar examen con las preguntas resueltas en clase. La medición vale solo con casos que el juez no vio en su prompt.' },
     { q: 'Tenés que evaluar si una consulta SQL generada devuelve las filas correctas. ¿Usás un juez LLM?', opciones: ['Sí, siempre es lo más preciso', 'No: la corrés contra una base de prueba y comparás el resultado; el juez queda para lo que no se puede chequear con código', 'Sí, con escala de 1 a 10', 'No hace falta evaluar SQL'], correcta: 1, explicacion: 'Los jueces tienen razonamiento limitado y pueden aprobar algo incorrecto que suena bien. Si hay un chequeo determinista, gana.' },
+    { q: 'Tenés que elegir un modelo para clasificar reclamos en español. ¿Qué hacés con los benchmarks públicos?', opciones: ['Los usás para preseleccionar 2 o 3 candidatos y decidís con tus propias evals sobre tus casos', 'Elegís el primero de LMArena', 'Elegís el que más saca en MMLU', 'Los ignorás por completo'], correcta: 0, explicacion: 'Sirven para armar la lista corta; la decisión sale de tus datos. El primero de LMArena tienta porque es "el mejor", pero mide preferencia general, no tu tarea.' },
+    { q: 'Un modelo nuevo saca 88,9% en un benchmark de 300 preguntas y el tuyo actual 88,4%. ¿Qué concluís?', opciones: ['Que el nuevo es claramente mejor', 'Que la diferencia probablemente está dentro del ruido: necesitás el error estándar o tus propias evals', 'Que el benchmark está roto', 'Que tenés que cambiar ya'], correcta: 1, explicacion: 'Con pocos cientos de preguntas, medio punto cae dentro del error estándar. "Claramente mejor" tienta porque el número es más alto, pero los intervalos se superponen.' },
+    { q: 'Un modelo saca muy buena nota en las preguntas públicas de un benchmark, pero rinde mucho peor cuando reescribís esas mismas preguntas con otras palabras. ¿Qué sospechás?', opciones: ['Que el modelo es más inteligente que el benchmark', 'Que las preguntas reescritas son más fáciles', 'Contaminación: las preguntas públicas pudieron estar en su entrenamiento y las recuerda', 'Que falta el system prompt'], correcta: 2, explicacion: 'Si cae al cambiar la redacción, la nota medía memoria y no capacidad. Que las reescritas sean más fáciles tienta como explicación, pero entonces rendiría mejor en ellas, no peor.' },
+    { q: 'Tu jefe quiere elegir el modelo del agente de programación de la empresa solo por su puntaje en SWE-bench Verified. ¿Qué le advertís?', opciones: ['Que SWE-bench no tiene revisión humana', 'Que SWE-bench mide preferencia de usuarios', 'Que es mejor mirar MMLU', 'Que mide problemas de repositorios de Python con una forma de trabajo concreta: conviene probar los candidatos con tareas de tu propio código'], correcta: 3, explicacion: 'Es un buen punto de partida, pero no es tu código ni tu lenguaje. Decir que no tiene revisión humana tienta, pero la versión Verified justamente fue revisada por personas.' },
+    { q: 'Dos modelos rinden igual en tus 200 casos (91% y 90%, con ±2%), pero uno cuesta casi 8 veces más y es más lento. ¿Qué elegís?', opciones: ['El más caro, porque está más arriba en los rankings', 'El más barato y rápido: en tu tarea la diferencia de acierto está dentro del ruido', 'Los dos, uno para cada día', 'Ninguno: esperás al próximo modelo'], correcta: 1, explicacion: 'Si el acierto es igual dentro del ruido, deciden el costo y la latencia. El ranking tienta, pero mide otra cosa: con tus casos, rinden igual.' },
   ],
 },
 {
