@@ -114,7 +114,7 @@ Mostrame la tabla con el resultado y explicame en una frase cómo lo calculaste.
     "Escribir un diccionario de datos que explique cada columna",
   ],
   lecciones: [
-    { titulo: "Una planilla ordenada: una fila por caso, una columna por dato", html: `
+    { titulo: "Una planilla ordenada: una fila por caso, una columna por dato", video: { id: "UOwlO0FpAUE", t: "¿Qué son las variables estadísticas? · LearnFree en Español (3:10)" }, html: `
       <p class="idea">Una planilla ordenada es como un fichero bien armado: cada ficha es un caso y todas las fichas tienen los mismos casilleros. Si mezclás totales, títulos y notas en el medio, ni vos ni la IA pueden contar bien.</p>
       <p>Para que una planilla se pueda analizar, tiene que cumplir tres reglas. A esto se le dice <strong>tabla ordenada</strong>:</p>
       <ol>
@@ -311,7 +311,7 @@ Entrega: una tabla por mes, un gráfico de líneas y 2 frases de conclusión.</c
     "Decidir si una muestra alcanza para sacar una conclusión",
   ],
   lecciones: [
-    { titulo: "Promedio, mediana y rango: cuál usar", html: `
+    { titulo: "Promedio, mediana y rango: cuál usar", video: { id: "QLc1bk_TqSg", t: "Impacto en la media y la mediana de un valor atípico · Khan Academy en Español (4:10)" }, html: `
       <p class="idea">Si en una reunión hay nueve personas que ganan un sueldo normal y entra el dueño de la empresa, el sueldo promedio de la sala se dispara, aunque nadie más gane distinto. La mediana, en cambio, casi no se mueve. Por eso hay que saber cuál mirar.</p>
       <ul>
         <li><strong>Promedio</strong> (o media): sumás todos los valores y dividís por cuántos son.</li>
@@ -351,7 +351,7 @@ Rango:    29.400 - 1.300 = 28.100</code></pre>
       <pre><code>Para comparar sucursales, calculá el total, la cantidad de ventas
 y el ticket promedio de cada una. Decime qué explica más la diferencia:
 cuántas ventas hay o cuánto se gasta en cada una.</code></pre>` },
-    { titulo: "Que dos cosas suban juntas no prueba que una cause la otra", html: `
+    { titulo: "Que dos cosas suban juntas no prueba que una cause la otra", video: { id: "h01rR3M1OT8", t: "Correlación y causalidad · Khan Academy en Español (10:48)" }, html: `
       <p class="idea">En verano se venden más helados y también hay más gente que se ahoga en el mar. Los helados no ahogan a nadie: las dos cosas suben por el calor. Cuando dos números se mueven juntos, puede haber una tercera cosa detrás.</p>
       <p><strong>Correlación</strong> es que dos cosas suban o bajen juntas. <strong>Causalidad</strong> es que una provoque la otra. La IA, y las personas, saltan muy rápido de una a otra.</p>
       <p><strong>Un ejemplo de La Esquina:</strong> de enero a junio, en Norte subieron a la vez las ventas y el pago con QR. ¿El QR hizo vender más? Puede ser, pero también puede ser que Norte esté en un barrio que crece, o que todo el mundo use más QR con el tiempo. Los datos muestran que van juntos; no muestran por qué.</p>
@@ -369,7 +369,7 @@ cuántas ventas hay o cuánto se gasta en cada una.</code></pre>` },
         <li>Cuando compares dos opciones, mirá también por grupos (por sucursal, por tipo de cliente).</li>
         <li>Pedile a la IA: "¿Qué otras explicaciones hay, además de la causa directa?".</li>
       </ul>` },
-    { titulo: "Pocos casos, mucho azar: cuándo una muestra alcanza", html: `
+    { titulo: "Pocos casos, mucho azar: cuándo una muestra alcanza", video: { id: "r6BvP0hMzd0", t: "Qué es el muestreo · LearnFree en Español (2:43)" }, html: `
       <p class="idea">Si tirás una moneda 4 veces y sale cara 3, no pensás que la moneda está cargada. Con pocos casos, el azar hace mucho ruido. Con los datos del trabajo pasa lo mismo, aunque se nos olvide.</p>
       <p>Una <strong>muestra</strong> es la parte de los casos que estás mirando: 10 clientes encuestados de los 2.000 que tenés, o la última semana de ventas. Con una <strong>muestra chica</strong>, el resultado puede cambiar mucho solo por casualidad.</p>
       <table>
@@ -629,7 +629,7 @@ son? ¿Pasa lo mismo otros meses? Si es un grupo chico, decímelo.</code></pre>`
     "Pedirle a la IA un gráfico con instrucciones precisas y revisarlo antes de usarlo",
   ],
   lecciones: [
-    { titulo: "Elegir el gráfico: qué querés mostrar", html: `
+    { titulo: "Elegir el gráfico: qué querés mostrar", video: { id: "Uj2C9Hu0or4", t: "Diagrama de barras · LearnFree en Español (4:29)" }, html: `
       <p class="idea">Un gráfico es una respuesta dibujada. Primero decidís qué querés que la otra persona vea en dos segundos; después elegís la forma que lo muestra mejor. Al revés casi nunca sale bien.</p>
       <table>
         <tr><th>Querés mostrar...</th><th>Usá</th><th>Ejemplo con La Esquina</th></tr>
@@ -647,7 +647,7 @@ son? ¿Pasa lo mismo otros meses? Si es un grupo chico, decímelo.</code></pre>`
       <p><strong>Ordená las barras de mayor a menor</strong> (salvo que tengan un orden natural, como los meses). Así el lector ve el ranking sin esfuerzo.</p>
       <p><strong>Una idea por gráfico.</strong> Si querés mostrar que Norte creció y además que el QR sube, son dos gráficos. Un gráfico con todo junto no muestra nada.</p>
       <p>Este módulo se apoya en el libro <em>Storytelling con datos</em>, de Cole Nussbaumer Knaflic: es el clásico para aprender a mostrar datos en el trabajo, y tiene un tomo de ejercicios prácticos.</p>` },
-    { titulo: "Limpiar el gráfico y pedírselo bien a la IA", html: `
+    { titulo: "Limpiar el gráfico y pedírselo bien a la IA", video: { id: "RIzVilhbkvk", t: "Gráficas de línea engañosas · Khan Academy en Español (4:55)" }, html: `
       <p class="idea">Un buen gráfico se parece a una buena vidriera: muestra lo importante y saca lo que distrae. Cada línea, color o etiqueta que no ayuda a entender es ruido.</p>
       <p><strong>Cinco arreglos que casi siempre mejoran un gráfico:</strong></p>
       <ol>
