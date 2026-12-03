@@ -826,6 +826,7 @@ for i in [0, 1, 3]:
     'Entender el aprendizaje contrastivo con el que se entrenan los modelos de embeddings y CLIP',
     'Estimar la memoria de entrenamiento y usar acumulación de gradientes, checkpointing y paralelismo para entrar en el hardware',
     'Aplicar transfer learning: congelar capas, entrenar una cabeza nueva y ajustar con learning rates diferenciados',
+    'Explicar cómo entrena y genera un modelo de difusión (ruido, pasos, espacio latente y guía sin clasificador)',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', html: `
@@ -1036,6 +1037,29 @@ opt = torch.optim.AdamW([
         <li><strong>Empezá por la opción más barata</strong> (extractor de features) y subí solo si las métricas lo justifican.</li>
       </ul>
       <p>Es la misma idea que vas a ver con LLMs: el fine-tuning y LoRA son transfer learning sobre un modelo de lenguaje. Y los embeddings más un clasificador, que viste en Machine Learning clásico, son la versión "extractor de features".</p>` },
+    { titulo: 'Modelos de difusión: generar imágenes a partir de ruido', html: `
+      <p class="idea">Pensalo así: si mirás una foto con un poco de estática, podés adivinar cómo era sin la estática. Un modelo de difusión aprende a sacar un poquito de ruido por vez. Si lo hacés muchas veces seguidas, partiendo de estática pura, termina apareciendo una imagen que nunca existió.</p>
+      <p>Los LLMs generan texto token por token. Las imágenes de Stable Diffusion, DALL·E o Midjourney salen de otra familia: los <strong>modelos de difusión</strong>. La idea del paper DDPM (Ho y otros, 2020) tiene dos procesos:</p>
+      <ul>
+        <li><strong>Hacia adelante (fijo, no se aprende):</strong> a una imagen real le sumás ruido gaussiano en muchos pasos (1.000 en DDPM) hasta que queda ruido puro.</li>
+        <li><strong>Hacia atrás (lo que se aprende):</strong> una red recibe una imagen con ruido y el número de paso, y predice el ruido que se le agregó. Restándolo de a poco se vuelve a una imagen.</li>
+      </ul>
+      <p>El entrenamiento es sorprendentemente simple: elegís un paso al azar, ensuciás la imagen con ruido conocido y le pedís a la red que lo adivine. La pérdida es el error cuadrático entre el ruido real y el predicho:</p>
+      <pre><code>t = torch.randint(0, T, (batch,))                 # un paso al azar por imagen
+ruido = torch.randn_like(x0)                      # ruido gaussiano conocido
+a = alpha_bar[t].view(-1, 1, 1, 1)                # cuánta señal queda en el paso t
+xt = a.sqrt() * x0 + (1 - a).sqrt() * ruido       # imagen ensuciada
+pred = modelo(xt, t, texto)                       # la red adivina el ruido
+loss = F.mse_loss(pred, ruido)</code></pre>
+      <p><strong>Generar</strong> es el camino inverso: arrancás de ruido puro y aplicás la red muchas veces. Con 1.000 pasos es lento; los <strong>samplers</strong> modernos (las estrategias para recorrer esos pasos) logran buenas imágenes con 20 a 50, y por eso esa cantidad es un parámetro que vas a ver en todas las librerías.</p>
+      <p><strong>Difusión latente.</strong> Trabajar sobre los píxeles de una imagen grande es carísimo. Stable Diffusion (Rombach y otros, 2022) primero comprime la imagen con un <strong>autoencoder</strong> (una red que la achica a una representación más chica, el <em>espacio latente</em>, y la puede volver a agrandar) y hace toda la difusión ahí. Al final, el decodificador vuelve a píxeles.</p>
+      <p><strong>Condicionar con texto.</strong> El prompt pasa por un codificador de texto (en Stable Diffusion 1, el de CLIP, que viste en la lección de aprendizaje contrastivo) y la red lo mira con atención cruzada en cada paso.</p>
+      <p><strong>Guía sin clasificador</strong> (classifier-free guidance, Ho y Salimans, 2022). Durante el entrenamiento, a veces se borra el prompt, así la misma red aprende a predecir con y sin texto. Al generar se calculan las dos predicciones y se exagera la diferencia:</p>
+      <pre><code>pred = pred_sin_texto + escala * (pred_con_texto - pred_sin_texto)</code></pre>
+      <p>Con más escala, la imagen se apega más al prompt pero pierde variedad y puede verse forzada; con poca, es variada pero se aleja del pedido. En Stable Diffusion se suele usar alrededor de 7,5.</p>
+      <p>Por ejemplo, si las imágenes de tu app salen "quemadas" y todas parecidas, lo primero que bajás es la escala de guía; si salen borrosas o a medio hacer, subís la cantidad de pasos del sampler.</p>
+      <p>Los modelos más nuevos reemplazan la red original (una U-Net, una red convolucional) por un Transformer (DiT, Peebles y Xie, 2022): la misma arquitectura que ya conocés, aplicada a trozos de la imagen latente.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1045,6 +1069,7 @@ opt = torch.optim.AdamW([
     'Afiná un modelo chico de Sentence Transformers con 1.000 pares consulta-documento de tu dominio, usando una loss contrastiva con los negativos del batch. Medí recall@5 sobre 100 consultas de test antes y después del ajuste.',
     'Estimá la memoria para entrenar completo un modelo de 1B y uno de 7B con Adam en precisión mixta, y compará con LoRA. Después, en un entrenamiento chico, activá acumulación de gradientes y comprobá que las curvas se parecen a las de un batch grande real.',
     'Con unas 300 imágenes de 3 clases, entrená un clasificador sobre una ResNet preentrenada de dos formas: solo la cabeza nueva, y después también la última etapa con un learning rate más chico. Compará exactitud en validación y tiempo de entrenamiento contra entrenar la misma red desde cero.',
+    'Con la librería diffusers, generá la misma imagen (mismo prompt y misma semilla) con escala de guía 2, 7,5 y 15, y con 10, 25 y 50 pasos. Armá una grilla de 9 imágenes y anotá en cuál combinación la imagen sigue mejor el prompt sin verse forzada.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1058,6 +1083,10 @@ opt = torch.optim.AdamW([
     { t: 'Sentence Transformers — Cómo entrenar modelos de embeddings', url: 'https://www.sbert.net/docs/sentence_transformer/training_overview.html' },
     { t: 'AdamW: Decoupled Weight Decay Regularization (paper)', url: 'https://arxiv.org/abs/1711.05101' },
     { t: 'Deep Learning Book (Goodfellow et al.)', url: 'https://www.deeplearningbook.org/' },
+    { t: 'Ho y otros — Denoising Diffusion Probabilistic Models (DDPM)', url: 'https://arxiv.org/abs/2006.11239' },
+    { t: 'Rombach y otros — High-Resolution Image Synthesis with Latent Diffusion Models', url: 'https://arxiv.org/abs/2112.10752' },
+    { t: 'Ho y Salimans — Classifier-Free Diffusion Guidance', url: 'https://arxiv.org/abs/2207.12598' },
+    { t: 'Hugging Face — documentación de Diffusers', url: 'https://huggingface.co/docs/diffusers/index' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1093,6 +1122,13 @@ opt = torch.optim.AdamW([
     { q: 'Querés afinar un modelo de embeddings para tu dominio legal y tenés pares (pregunta, artículo correcto). ¿Qué agregás para que distinga artículos parecidos?', opciones: ['Más pares elegidos al azar', 'Textos más cortos', 'Una temperatura alta', 'Negativos difíciles: para cada pregunta, artículos parecidos pero incorrectos'], correcta: 3, explicacion: 'Los negativos al azar ya son fáciles de separar y no enseñan la distinción fina. Más pares al azar tienta porque suma datos, pero no los datos que el modelo necesita.' },
     { q: 'Entrenás en una GPU de 24 GB y te quedás sin memoria con batch 64. Necesitás que el gradiente equivalga a ese batch. ¿Qué hacés?', opciones: ['Acumulación de gradientes: 4 micro-batches de 16 y una actualización', 'Bajás el batch a 16 y no cambiás nada más', 'Desactivás el optimizador', 'Comprás otra GPU antes de probar nada'], correcta: 0, explicacion: 'Acumular reproduce el gradiente de 64 con la memoria de 16. Bajar el batch sin más tienta porque entra en memoria, pero cambia la dinámica del entrenamiento y quizás el learning rate ya no sirva.' },
     { q: 'Al pasar tu entrenamiento de fp32 a fp16, la loss se vuelve NaN a los pocos pasos. Tu GPU soporta bf16. ¿Qué probás?', opciones: ['Volver a fp32 para siempre', 'Subir el learning rate', 'Usar bf16, que tiene el mismo rango que fp32 y no desborda tan fácil', 'Sacar la normalización'], correcta: 2, explicacion: 'fp16 tiene poco rango y los valores grandes desbordan. Volver a fp32 tienta porque funcionaba, pero usa el doble de memoria y es más lento cuando bf16 resuelve el problema.' },
+    { q: 'Durante el entrenamiento de un modelo de difusión, ¿qué le pedís que prediga a la red?', opciones: ['La imagen final directamente', 'El prompt que generó la imagen', 'El ruido que se le agregó a la imagen en ese paso', 'La clase de la imagen'], correcta: 2, explicacion: 'Se ensucia la imagen con ruido conocido y la red aprende a adivinarlo; la pérdida compara ruido real y predicho. La imagen final tienta porque es el objetivo, pero se llega a ella restando ruido paso a paso.' },
+    { q: 'Tus imágenes salen "quemadas", con colores exagerados y todas muy parecidas. ¿Qué bajás primero?', opciones: ['La cantidad de pasos', 'La resolución', 'El tamaño del prompt', 'La escala de guía sin clasificador'], correcta: 3, explicacion: 'Una escala alta exagera la diferencia con y sin texto: se apega al prompt pero pierde variedad y se ve forzada. Los pasos tientan, pero muy pocos pasos dan imágenes borrosas, no quemadas.' },
+    { q: '¿Por qué Stable Diffusion hace la difusión en el espacio latente y no sobre los píxeles?', opciones: ['Porque es mucho más barato: el autoencoder comprime la imagen y la difusión trabaja sobre una representación chica', 'Porque los píxeles no tienen ruido', 'Porque así no necesita texto', 'Porque el espacio latente tiene más resolución'], correcta: 0, explicacion: 'Comprimir primero reduce mucho el cómputo de cada paso. "Más resolución" tienta, pero es al revés: el latente es más chico y el decodificador vuelve a la resolución completa al final.' },
+    { q: 'Si querés usar guía sin clasificador al generar, ¿qué tenés que hacer durante el entrenamiento?', opciones: ['Se entrena un clasificador aparte', 'A veces se borra el prompt, para que la misma red aprenda a predecir con y sin texto', 'Se usan solo imágenes sin texto', 'Se duplica la cantidad de pasos'], correcta: 1, explicacion: 'La misma red aprende las dos predicciones y al generar se combinan. El clasificador aparte tienta por el nombre, pero esta técnica justamente prescinde de él.' },
+    { q: 'Tenés que generar imágenes de alta resolución y difundir sobre los píxeles es demasiado caro para tu GPU. ¿Qué enfoque usás?', opciones: ['Bajar la escala de guía', 'Sacar el texto del entrenamiento', 'Usar menos imágenes de entrenamiento', 'Difusión latente: comprimir con un autoencoder y difundir en el espacio latente'], correcta: 3, explicacion: 'Es justo lo que hace Stable Diffusion para abaratar cada paso. Bajar la escala de guía tienta porque es un parámetro fácil, pero no cambia cuánto cómputo cuesta cada paso.' },
+    { q: 'Tus imágenes salen borrosas y a medio hacer, aunque siguen bien el prompt. ¿Qué subís primero?', opciones: ['La cantidad de pasos del sampler', 'La escala de guía', 'El largo del prompt', 'La temperatura del modelo de texto'], correcta: 0, explicacion: 'Con muy pocos pasos el ruido no termina de sacarse. La escala de guía tienta, pero el prompt ya se sigue bien: el problema es que faltan pasos.' },
+    { q: 'Tu app genera imágenes con 1.000 pasos y tarda demasiado. ¿Qué probás?', opciones: ['Subir la escala de guía', 'Sacar el codificador de texto', 'Un sampler moderno con 20 a 50 pasos', 'Entrenar con más imágenes'], correcta: 2, explicacion: 'Los samplers modernos logran buenas imágenes con muchos menos pasos. La escala de guía tienta porque es otro parámetro de generación, pero cambia cuánto se apega al prompt, no la velocidad.' },
   ],
 },
 {
