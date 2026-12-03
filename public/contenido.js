@@ -3803,6 +3803,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Escribir respuestas pensadas para escucharse, no para leerse',
     'Llamar herramientas sin silencios y conectar el agente a la red telefónica (μ-law a 8 kHz, clear y mark)',
     'Normalizar el texto antes del TTS, corregir pronunciaciones con SSML y usar voces clonadas con consentimiento',
+    'Evaluar un agente de voz con llamadas simuladas que varían voz, ruido y contenido, y medir resultados de punta a punta',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -3930,12 +3931,37 @@ await websocket.send(json.dumps({
       <p><strong>Clonar voces.</strong> Hoy se puede copiar una voz con pocos minutos de audio. Usala solo con el consentimiento escrito de esa persona, y avisá al usuario que habla con un agente de IA. También hay reglas legales: en Estados Unidos, la FCC (el regulador de telecomunicaciones) declaró en febrero de 2024 que las voces generadas con IA cuentan como "voces artificiales" para su ley de llamadas automáticas, así que esas llamadas necesitan consentimiento previo. Cada país tiene sus normas: consultá con quien lleva lo legal antes de lanzar.</p>
       <p>Por ejemplo, un agente de turnos médicos: normaliza la fecha y la hora en código, usa <code>sub</code> para que "Dr." suene "doctor", confirma el turno en voz alta y se presenta como asistente virtual al atender.</p>
     ` },
+    { titulo: 'Probar un agente de voz antes de lanzarlo: llamadas simuladas', html: `
+      <p class="idea">Pensalo así: antes de abrir un call center, nadie atiende la primera llamada real sin ensayar. Se hacen simulacros con clientes de mentira: el apurado, el que habla bajito, el que llama desde el colectivo. Con un agente de voz se hace lo mismo, pero automatizado, para poder repetirlo en cada cambio.</p>
+      <p>Probar a mano, llamando vos desde la oficina, engaña: hablás claro, sin ruido, y sabés qué espera el agente. El paper VoiceBench (2024) lo muestra con números: las evaluaciones de asistentes de voz solían usar audio limpio, y el rendimiento cae cuando varían <strong>quién habla</strong> (acento, edad, velocidad), <strong>el ambiente</strong> (ruido, eco, mala señal) y <strong>el contenido</strong> (titubeos, frases cortadas, cambios de idea).</p>
+      <p><strong>El simulador de llamadas.</strong> Un <strong>usuario simulado</strong> es un LLM que hace de cliente siguiendo un guion, más un TTS que lo convierte en audio y lo manda al agente como si fuera una llamada real:</p>
+      <pre><code>Persona: Marta, 70 años, habla despacio y hace pausas largas.
+Objetivo: cambiar el turno del martes al jueves.
+Comportamiento: no sabe su número de afiliada de memoria;
+  interrumpe una vez al agente para preguntar el horario.
+Ambiente: ruido de televisión de fondo.
+Éxito: el turno queda en jueves y el agente confirma fecha y hora.</code></pre>
+      <p>Armá entre 30 y 50 escenarios que cubran tus casos reales (tomalos de las llamadas que más se repiten) y combinalos con variaciones de voz y de ruido. Para el ruido, mezclá grabaciones de calle, cocina o colectivo con el audio del usuario simulado.</p>
+      <p><strong>Qué medir en cada llamada:</strong></p>
+      <table>
+        <tr><th>Métrica</th><th>Cómo se mide</th></tr>
+        <tr><td>Tarea completada</td><td>Revisás el estado final (el turno quedó en jueves), no lo que dijo el agente</td></tr>
+        <tr><td>Latencia de boca a oído</td><td>Mediana y p95 de todos los turnos</td></tr>
+        <tr><td>Cortes al usuario</td><td>Veces que el agente habló mientras el usuario seguía hablando</td></tr>
+        <tr><td>Datos críticos confirmados</td><td>Si repitió en voz alta números y fechas antes de actuar</td></tr>
+        <tr><td>WER por segmento</td><td>Con ruido y sin ruido, por acento</td></tr>
+      </table>
+      <p>Igual que en las evals de agentes, el resultado se mira en el <strong>estado final</strong> (la base de datos), y la transcripción se lee para entender por qué falló. Un LLM juez puede revisar cosas más difusas, como si fue amable o si dio información de más, pero calibralo antes con llamadas que etiquetaste vos.</p>
+      <p><strong>Cuándo correrlo:</strong> antes de cada cambio de prompt, de modelo, de voz o de proveedor de STT. Por ejemplo, cambiás a un STT más barato y en tus 40 escenarios la tarea completada baja de 92% a 81%, casi todo en los escenarios con ruido de calle: ahora sabés exactamente qué perdés por el ahorro antes de que lo sufra un cliente.</p>
+      <p>Y no reemplaza escuchar llamadas reales: cada semana, escuchá una muestra y convertí los fallos nuevos en escenarios del simulador.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
     'Armá un agente de voz en cascada (STT, LLM y TTS) con streaming y medí en 20 turnos el tiempo desde que dejás de hablar hasta que empieza el audio: mediana y p95. Después desactivá el streaming del LLM y compará.',
     'Agregá a tu agente de voz una herramienta que tarde 3 segundos a propósito. Medí en 10 turnos cuántos segundos de silencio escucha el usuario sin frase puente y con frase puente, y anotá la mediana de cada caso.',
     'Escribí 15 frases de tu dominio con montos, fechas, horas y siglas, y pasalas por tu TTS sin normalizar y normalizadas en código. Anotá cuántas suenan mal en cada caso.',
+    'Armá 10 escenarios de usuario simulado (persona, objetivo, comportamiento, ambiente y criterio de éxito) y corrélos contra tu agente con y sin ruido de fondo. Anotá la tasa de tareas completadas y los cortes al usuario en cada caso.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -3944,6 +3970,7 @@ await websocket.send(json.dumps({
     { t: 'Twilio — Media Streams: mensajes del WebSocket (formato μ-law, media, mark y clear)', url: 'https://www.twilio.com/docs/voice/media-streams/websocket-messages' },
     { t: 'W3C — Speech Synthesis Markup Language (SSML) 1.1', url: 'https://www.w3.org/TR/speech-synthesis11/' },
     { t: 'Apple — PolyNorm: normalización de texto para TTS con LLMs', url: 'https://arxiv.org/abs/2511.03080' },
+    { t: 'Chen y otros — VoiceBench: Benchmarking LLM-Based Voice Assistants', url: 'https://arxiv.org/abs/2410.17196' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -3967,6 +3994,11 @@ await websocket.send(json.dumps({
     { q: 'Tu agente pronuncia mal el apellido de un médico que aparece en todas las llamadas. ¿Qué usás?', opciones: ['Lo escribís en mayúsculas', 'Un break antes del apellido', 'Lo sacás de las respuestas', 'La etiqueta phoneme de SSML o el diccionario de pronunciación del proveedor'], correcta: 3, explicacion: 'Phoneme fija la pronunciación exacta de una palabra. El break tienta porque también es SSML, pero solo agrega una pausa, no cambia cómo suena la palabra.' },
     { q: 'Tu agente dice la fecha 03/04 como "cuatro de marzo" a usuarios argentinos. ¿Qué pasó?', opciones: ['El TTS interpretó la fecha con el orden de Estados Unidos: indicá el formato (por ejemplo say-as con dmy) o normalizala en código', 'El STT se equivocó', 'La fecha está mal cargada', 'Falta una frase puente'], correcta: 0, explicacion: 'Sin indicación, el TTS adivina el orden de la fecha. El STT tienta, pero transcribe lo que dice el usuario, no lo que lee el agente.' },
     { q: 'Marketing quiere que el agente use la voz clonada de un actor famoso que vio en un video, sin contactarlo. ¿Qué respondés?', opciones: ['Que se puede si el audio es público', 'Que hace falta el consentimiento escrito del actor, avisar que es una IA y revisar las normas del país', 'Que alcanza con cambiarle un poco el tono', 'Que solo importa si la llamada es de noche'], correcta: 1, explicacion: 'Clonar una voz sin permiso es usar la identidad de otro, y hay normas sobre voces artificiales en llamadas. Que el audio sea público tienta, pero público no significa que autorizó copiar su voz.' },
+    { q: 'Probaste tu agente de voz llamando vos 20 veces desde la oficina y anduvo perfecto. ¿Qué falta antes de lanzarlo?', opciones: ['Nada, 20 llamadas alcanzan', 'Probar con variaciones reales: otras voces y acentos, ruido de fondo y frases cortadas, por ejemplo con usuarios simulados', 'Cambiar la voz del TTS', 'Subir la temperatura'], correcta: 1, explicacion: 'En la oficina hablás claro y sin ruido: no representa a tus usuarios. "Alcanzan" tienta porque salió perfecto, pero VoiceBench muestra que el rendimiento cae justo con esas variaciones.' },
+    { q: 'En una llamada simulada, el agente dijo "listo, te cambié el turno al jueves". ¿Cómo verificás si la tarea se completó?', opciones: ['Con lo que dijo el agente', 'Con el WER', 'Con la latencia', 'Revisando el estado final: si en la base de datos el turno quedó en jueves'], correcta: 3, explicacion: 'Lo que cuenta es el resultado real, no lo que el agente afirma. Confiar en lo que dijo tienta, pero un agente puede decir "listo" sin haber llamado a la herramienta.' },
+    { q: 'Cambiás a un STT más barato y en tus 40 escenarios la tarea completada baja de 92% a 81%. ¿Qué revisás primero?', opciones: ['En qué escenarios cayó: por ejemplo, si son los de ruido o un acento, para saber exactamente qué perdés', 'El prompt del agente', 'La voz del TTS', 'Nada: 81% es suficiente'], correcta: 0, explicacion: 'Separar por segmento muestra qué usuarios sufren el cambio y te deja decidir con datos. El prompt tienta porque suele ser el sospechoso, pero lo único que cambiaste fue el STT.' },
+    { q: '¿Qué es un usuario simulado en las pruebas de un agente de voz?', opciones: ['Un tester humano que llama todos los días', 'Una grabación fija que se reproduce siempre igual', 'Un LLM que hace de cliente siguiendo un guion, con un TTS que lo convierte en audio', 'Un modelo que transcribe las llamadas'], correcta: 2, explicacion: 'El LLM actúa la persona y el objetivo, y el TTS lo hace sonar como una llamada. La grabación fija tienta, pero no puede reaccionar a lo que responde el agente.' },
+    { q: 'Querés usar un LLM juez para evaluar si tu agente de voz fue amable en las llamadas simuladas. ¿Qué hacés antes?', opciones: ['Nada: el juez siempre acierta', 'Usar un juez más grande', 'Pedirle que sea estricto', 'Calibrarlo con llamadas que etiquetaste vos y medir cuánto coincide'], correcta: 3, explicacion: 'Sin comparar con tus etiquetas no sabés si el juez mide lo que querés. Un juez más grande tienta, pero también puede equivocarse siempre para el mismo lado.' },
   ],
 },
 {
