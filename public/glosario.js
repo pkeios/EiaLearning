@@ -113,6 +113,8 @@ window.GLOSARIO = [
   { t: 'G.711 μ-law (PCMU)', d: 'Códec de la red telefónica: audio a 8.000 muestras por segundo, comprimido. Es el formato en que Twilio y otras plataformas mandan las llamadas.', m: 'voz' },
   { t: 'Códec', d: 'La forma de comprimir y descomprimir audio (o video) para mandarlo por una red. Ejemplos: G.711, Opus, MP3.', m: 'voz' },
   { t: 'Frase puente', d: 'Algo corto que dice un agente de voz mientras espera una herramienta lenta ("dame un segundo que me fijo"), para que el silencio no parezca una falla.', m: 'voz' },
+  { t: 'Normalización de texto (TTS)', d: 'Convertir lo escrito en su forma hablada antes de sintetizar: números, montos, fechas, horas y siglas, según las reglas de cada país.', m: 'voz' },
+  { t: 'SSML', d: 'Speech Synthesis Markup Language: estándar del W3C con etiquetas para indicarle al sintetizador cómo leer (fechas, pausas, pronunciación exacta).', m: 'voz' },
   { t: 'Accuracy', d: 'Porcentaje de aciertos sobre el total. Engaña cuando una opción es mucho más común: un detector de spam que dice siempre "no es spam" puede acertar 99% y no servir.', m: 'ml-clasico' },
   { t: 'Bagging', d: 'Entrenar muchos modelos, cada uno con una muestra al azar de los datos, y promediar sus respuestas. Los errores de cada uno se compensan.', m: 'ml-clasico' },
   { t: 'F1', d: 'Un solo número que resume precision y recall. Solo es alto si las dos son altas.', m: 'ml-clasico' },

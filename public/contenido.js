@@ -3731,6 +3731,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Diseñar la detección de fin de turno y el manejo de interrupciones',
     'Escribir respuestas pensadas para escucharse, no para leerse',
     'Llamar herramientas sin silencios y conectar el agente a la red telefónica (μ-law a 8 kHz, clear y mark)',
+    'Normalizar el texto antes del TTS, corregir pronunciaciones con SSML y usar voces clonadas con consentimiento',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -3829,17 +3830,49 @@ await websocket.send(json.dumps({
       </ul>
       <p>Por ejemplo, un agente que consulta saldos: al atender busca al cliente por su número, dice "Hola, Laura, ¿en qué te ayudo?", ante "¿cuánto debo?" contesta "Ya me fijo" mientras llama a la herramienta, y si la consulta pasa de 3 segundos ofrece llamarla después.</p>
     ` },
+    { titulo: 'La voz que habla: normalizar, pronunciar bien y clonar con permiso', html: `
+      <p class="idea">Pensalo así: si le das a un locutor un papel que dice "Su saldo es $1.500 al 3/4", va a dudar. ¿Mil quinientos pesos o uno punto quinientos? ¿Tres de abril o tres cuartos? El TTS tiene la misma duda y la resuelve adivinando. Tu trabajo es dejarle el texto escrito como se dice.</p>
+      <p><strong>Normalización de texto.</strong> Es convertir lo escrito en su forma hablada: números, montos, fechas, horas, siglas y abreviaturas. Los TTS traen reglas automáticas, pero se equivocan justo en lo que más importa, y dependen del país: "3/4" es el 3 de abril en Argentina y el 4 de marzo en Estados Unidos.</p>
+      <table>
+        <tr><th>Escrito</th><th>Cómo tiene que sonar</th><th>Error típico del TTS</th></tr>
+        <tr><td>$1.500</td><td>mil quinientos pesos</td><td>"uno punto quinientos dólares"</td></tr>
+        <tr><td>03/04/2026</td><td>tres de abril de dos mil veintiséis</td><td>leer la fecha al estilo de Estados Unidos</td></tr>
+        <tr><td>10:30 h</td><td>diez y media</td><td>"uno cero tres cero hache"</td></tr>
+        <tr><td>DNI · AFIP</td><td>"de ene i" (letra por letra) · "afip" (como palabra)</td><td>al revés</td></tr>
+      </table>
+      <p>Para los datos críticos, no confíes en el modelo ni en el TTS: normalizá en código, con reglas para tu país, justo antes de mandar el texto a sintetizar. Si usás un LLM como normalizador, pedile que devuelva <strong>solo</strong> el texto normalizado: cualquier comentario de más se va a leer en voz alta.</p>
+      <p><strong>SSML</strong> (Speech Synthesis Markup Language) es un estándar del W3C para darle instrucciones al TTS con etiquetas dentro del texto. Las más útiles:</p>
+      <pre><code>&lt;speak&gt;
+  Tu turno es el
+  &lt;say-as interpret-as="date" format="dmy"&gt;03/04/2026&lt;/say-as&gt;.
+  Traé tu &lt;sub alias="de ene i"&gt;DNI&lt;/sub&gt;.
+  &lt;break time="300ms"/&gt; ¿Te lo repito?
+&lt;/speak&gt;</code></pre>
+      <ul>
+        <li><code>say-as</code>: indica cómo interpretar algo (fecha, número, letra por letra).</li>
+        <li><code>sub</code>: dice otra cosa en lugar del texto escrito.</li>
+        <li><code>phoneme</code>: fija la pronunciación exacta de una palabra difícil, como un apellido o una marca.</li>
+        <li><code>break</code>: agrega una pausa.</li>
+      </ul>
+      <p>Cada proveedor soporta una parte distinta de SSML, y algunos tienen en cambio diccionarios de pronunciación propios: revisá la documentación del tuyo antes de diseñar.</p>
+      <p><strong>Elegir la voz.</strong> Probá las voces candidatas con 20 frases reales de tu dominio (nombres de calles, productos, montos) y pedile a 5 personas que puntúen cada una del 1 al 5. Medí también el tiempo hasta el primer audio: una voz hermosa que tarda medio segundo más se nota en cada turno.</p>
+      <p><strong>Clonar voces.</strong> Hoy se puede copiar una voz con pocos minutos de audio. Usala solo con el consentimiento escrito de esa persona, y avisá al usuario que habla con un agente de IA. También hay reglas legales: en Estados Unidos, la FCC (el regulador de telecomunicaciones) declaró en febrero de 2024 que las voces generadas con IA cuentan como "voces artificiales" para su ley de llamadas automáticas, así que esas llamadas necesitan consentimiento previo. Cada país tiene sus normas: consultá con quien lleva lo legal antes de lanzar.</p>
+      <p>Por ejemplo, un agente de turnos médicos: normaliza la fecha y la hora en código, usa <code>sub</code> para que "Dr." suene "doctor", confirma el turno en voz alta y se presenta como asistente virtual al atender.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
     'Armá un agente de voz en cascada (STT, LLM y TTS) con streaming y medí en 20 turnos el tiempo desde que dejás de hablar hasta que empieza el audio: mediana y p95. Después desactivá el streaming del LLM y compará.',
     'Agregá a tu agente de voz una herramienta que tarde 3 segundos a propósito. Medí en 10 turnos cuántos segundos de silencio escucha el usuario sin frase puente y con frase puente, y anotá la mediana de cada caso.',
+    'Escribí 15 frases de tu dominio con montos, fechas, horas y siglas, y pasalas por tu TTS sin normalizar y normalizadas en código. Anotá cuántas suenan mal en cada caso.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
     { t: 'Twilio — A Guide to Core Latency in AI Voice Agents', url: 'https://www.twilio.com/en-us/blog/developers/best-practices/guide-core-latency-ai-voice-agents' },
     { t: 'LiveKit — Voice agent architecture: STT, LLM y TTS', url: 'https://livekit.com/blog/voice-agent-architecture-stt-llm-tts-pipelines-explained' },
     { t: 'Twilio — Media Streams: mensajes del WebSocket (formato μ-law, media, mark y clear)', url: 'https://www.twilio.com/docs/voice/media-streams/websocket-messages' },
+    { t: 'W3C — Speech Synthesis Markup Language (SSML) 1.1', url: 'https://www.w3.org/TR/speech-synthesis11/' },
+    { t: 'Apple — PolyNorm: normalización de texto para TTS con LLMs', url: 'https://arxiv.org/abs/2511.03080' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -3858,6 +3891,11 @@ await websocket.send(json.dumps({
     { q: 'El usuario interrumpe al agente por teléfono: tu código deja de mandar audio, pero el usuario sigue escuchando dos segundos más de respuesta. ¿Qué falta?', opciones: ['Mandar el mensaje clear para vaciar el audio que quedó en el buffer del proveedor', 'Bajar el volumen del TTS', 'Subir el VAD a 2 segundos', 'Cambiar de voz'], correcta: 0, explicacion: 'El audio ya enviado sigue en el buffer de Twilio hasta que lo vaciás con clear. Subir el VAD tienta porque toca la detección, pero el problema no es detectar la interrupción sino el audio que ya estaba en camino.' },
     { q: 'Tu agente telefónico guarda en el historial respuestas completas aunque el usuario lo haya interrumpido. ¿Cómo sabés qué parte escuchó de verdad?', opciones: ['Por el WER', 'Con los mensajes mark: Twilio te avisa cuándo terminó de sonar cada trozo que marcaste', 'Por la latencia del LLM', 'Preguntándole al usuario'], correcta: 1, explicacion: 'Mark confirma qué audio se reprodujo, y con eso guardás solo lo escuchado. El WER tienta porque mide errores de voz, pero mide la transcripción del usuario, no qué escuchó él.' },
     { q: 'Tu STT tiene 6% de WER con grabaciones de micrófono, pero en llamadas telefónicas reales sube mucho. ¿Qué explicación revisás primero?', opciones: ['Que el LLM responde mal', 'Que el TTS es lento', 'Que a 8 kHz se pierden sonidos agudos: medí el WER con grabaciones de llamadas reales', 'Que falta la frase puente'], correcta: 2, explicacion: 'El audio telefónico pierde información y el WER sube; por eso se mide con llamadas reales. La frase puente tienta porque es de la misma lección, pero tapa silencios de herramientas, no errores de transcripción.' },
+    { q: 'Tu agente lee "Su saldo es $1.500" como "uno punto quinientos dólares". ¿Qué hacés?', opciones: ['Normalizás en código el monto a "mil quinientos pesos" antes de mandarlo al TTS', 'Cambiás la voz', 'Le pedís al usuario que confirme', 'Usás un LLM más grande'], correcta: 0, explicacion: 'Los montos son datos críticos: se pasan a su forma hablada en código, con reglas del país. Cambiar la voz tienta, pero cualquier voz lee mal un texto ambiguo.' },
+    { q: 'Usás un LLM para normalizar el texto antes del TTS y a veces el agente dice en voz alta "Aquí está el texto normalizado:". ¿Qué falló?', opciones: ['El TTS es malo', 'Falta streaming', 'No le pediste que devuelva solo el texto normalizado: todo lo que devuelve se lee', 'El VAD está muy sensible'], correcta: 2, explicacion: 'Lo que devuelve el normalizador va directo al TTS, así que tiene que ser solo el texto. Culpar al TTS tienta, pero el TTS lee exactamente lo que recibe.' },
+    { q: 'Tu agente pronuncia mal el apellido de un médico que aparece en todas las llamadas. ¿Qué usás?', opciones: ['Lo escribís en mayúsculas', 'Un break antes del apellido', 'Lo sacás de las respuestas', 'La etiqueta phoneme de SSML o el diccionario de pronunciación del proveedor'], correcta: 3, explicacion: 'Phoneme fija la pronunciación exacta de una palabra. El break tienta porque también es SSML, pero solo agrega una pausa, no cambia cómo suena la palabra.' },
+    { q: 'Tu agente dice la fecha 03/04 como "cuatro de marzo" a usuarios argentinos. ¿Qué pasó?', opciones: ['El TTS interpretó la fecha con el orden de Estados Unidos: indicá el formato (por ejemplo say-as con dmy) o normalizala en código', 'El STT se equivocó', 'La fecha está mal cargada', 'Falta una frase puente'], correcta: 0, explicacion: 'Sin indicación, el TTS adivina el orden de la fecha. El STT tienta, pero transcribe lo que dice el usuario, no lo que lee el agente.' },
+    { q: 'Marketing quiere que el agente use la voz clonada de un actor famoso que vio en un video, sin contactarlo. ¿Qué respondés?', opciones: ['Que se puede si el audio es público', 'Que hace falta el consentimiento escrito del actor, avisar que es una IA y revisar las normas del país', 'Que alcanza con cambiarle un poco el tono', 'Que solo importa si la llamada es de noche'], correcta: 1, explicacion: 'Clonar una voz sin permiso es usar la identidad de otro, y hay normas sobre voces artificiales en llamadas. Que el audio sea público tienta, pero público no significa que autorizó copiar su voz.' },
   ],
 },
 {
