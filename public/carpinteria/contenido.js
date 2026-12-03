@@ -306,7 +306,7 @@ Total de tabla: 2 x 60 + 2 x 46 = 212 cm → comprar unos 235 cm (10% más)</cod
       </ul>
       <p>Una caja de ingletes de plástico es barata y alcanza para empezar. Con el uso, las ranuras se abren y pierde precisión: cuando pasa, se cambia.</p>
       <p>Por ejemplo, el primer marco suele quedar con una esquina abierta. Casi siempre es porque dos piezas opuestas no miden exactamente lo mismo, no por el ángulo.</p>` },
-    { titulo: "La sierra caladora", html: `
+    { titulo: "La sierra caladora", video: { id: "LwRhMWFRo4A", t: "Cómo usar una sierra caladora · Leroy Merlin España (5:09)" }, html: `
       <p class="idea">La <strong>sierra caladora</strong> es una sierra eléctrica de mano con una hoja chica que sube y baja. Es la herramienta eléctrica de corte más segura para empezar, y la única que corta curvas fácilmente.</p>
       <p><strong>Antes de cortar:</strong></p>
       <ul>
@@ -361,7 +361,7 @@ Total de tabla: 2 x 60 + 2 x 46 = 212 cm → comprar unos 235 cm (10% más)</cod
     "Fijar una repisa a la pared con tarugos, evitando caños y cables",
   ],
   lecciones: [
-    { titulo: "Taladro, mechas y agujero guía", html: `
+    { titulo: "Taladro, mechas y agujero guía", video: { id: "a-o931sGl-g", t: "¿Cómo funcionan los taladros y el martillo? · Bosch Herramientas (5:58)" }, html: `
       <p class="idea">El <strong>taladro atornillador</strong> perfora y atornilla. Es probablemente la herramienta eléctrica más útil para empezar. Lo importante es elegir la mecha correcta y hacer un agujero guía antes de cada tornillo.</p>
       <table>
         <tr><th>Mecha</th><th>Para</th><th>Cómo se reconoce</th></tr>
@@ -377,7 +377,7 @@ Total de tabla: 2 x 60 + 2 x 46 = 212 cm → comprar unos 235 cm (10% más)</cod
       </ul>
       <p><strong>Para perforar bien:</strong> marcá el punto con un punzón o un clavo (así la mecha no patina), sostené el taladro derecho, empezá despacio y después aumentá la velocidad. Para que la mecha no salga astillando la cara de atrás, poné una madera de descarte debajo.</p>
       <p>Por ejemplo, para saber a qué profundidad frenar, pegá una vuelta de cinta de papel en la mecha a la medida que necesitás: cuando la cinta toca la madera, parás.</p>` },
-    { titulo: "Atornillar sin romper nada", html: `
+    { titulo: "Atornillar sin romper nada", video: { id: "dyhQmLcUdBQ", t: "5 consejos para el atornillado perfecto · Bosch Herramientas (5:10)" }, html: `
       <p class="idea">Atornillar parece fácil hasta que la punta se resbala, la cabeza del tornillo se "come" o el tornillo atraviesa la otra cara. Tres ajustes lo evitan: la punta correcta, el embrague y el largo del tornillo.</p>
       <table>
         <tr><th>Ajuste</th><th>Qué hace</th><th>Cómo usarlo</th></tr>
@@ -393,7 +393,7 @@ Comprobá que la segunda pieza tenga más espesor que lo que entra el tornillo
       <p><strong>Tornillos para madera</strong> tienen rosca gruesa. Para aglomerado y MDF hay tornillos específicos, de rosca más ancha, que agarran mejor. En tableros, no atornilles muy cerca del borde: se abre.</p>
       <p><strong>Cola más tornillos:</strong> para uniones firmes, se pone cola vinílica en las superficies que se tocan y se atornilla. El tornillo aprieta mientras la cola seca, y la cola hace la unión mucho más fuerte (módulo 5).</p>
       <p>Por ejemplo, si la cabeza del tornillo empieza a dañarse, pará: cambiá la punta por una que calce mejor o hacé un agujero guía más grande. Seguir apretando la termina de arruinar.</p>` },
-    { titulo: "Fijar algo a la pared", html: `
+    { titulo: "Fijar algo a la pared", video: { id: "k6kEK3PTJJc", t: "Cómo instalar un estante de pared · Leroy Merlin España (1:22)" }, html: `
       <p class="idea">Colgar una repisa es de los primeros trabajos que pide cualquiera. Se hace con <strong>tarugos</strong> (tacos de plástico que se expanden dentro de la pared) y con dos cuidados que no se negocian: no perforar caños ni cables, y elegir tarugos para el peso y el tipo de pared.</p>
       <p><strong>Antes de perforar: caños y cables.</strong></p>
       <ul>
@@ -536,7 +536,7 @@ Comprobá que la segunda pieza tenga más espesor que lo que entra el tornillo
     "Aplicar terminaciones con ventilación y desechar los trapos con aceite sin riesgo de incendio",
   ],
   lecciones: [
-    { titulo: "Lijar bien", html: `
+    { titulo: "Lijar bien", video: { id: "IVV2Ctv3hxs", t: "¿Cómo lijar madera de la mejor forma? ¿Cuál lija usar? · Bosch Herramientas (7:32)" }, html: `
       <p class="idea">La terminación muestra todo lo que dejó la lija: si quedó una raya, el barniz la resalta. Lijar bien es ir de un grano grueso a uno fino, siempre a favor de la veta, sin saltear pasos.</p>
       <p>El <strong>grano</strong> de una lija es el número que indica qué tan fina es: cuanto más alto, más fina.</p>
       <table>
@@ -737,7 +737,7 @@ No incluye: instalación en la pared.</code></pre>
         <li><strong>Costo</strong> (módulo 7), aunque sea para vos: así practicás presupuestar.</li>
       </ol>
       <p>Por ejemplo, para el banquito, decidí primero la altura (unos 45 cm es una altura común para sentarse) y el tamaño del asiento, y recién después calculá el largo de las patas restando el espesor del asiento.</p>` },
-    { titulo: "Construir paso a paso", html: `
+    { titulo: "Construir paso a paso", video: { id: "S3iKJIpT_z0", t: "Cómo hacer una estantería a medida · Leroy Merlin España (3:19)" }, html: `
       <p class="idea">Construir es seguir el plan con paciencia. La mayoría de los errores aparecen por apurarse: cortar sin medir dos veces, encolar sin probar en seco o barnizar sin lijar bien.</p>
       <table>
         <tr><th>Etapa</th><th>Control antes de pasar a la siguiente</th></tr>
