@@ -43,7 +43,7 @@ antes de que se acredite (apuro)."</code></pre>
       <p>En la vida real, un banco no te llama para que hagas cosas en el cajero o en la app. El BCRA lo dice claro: no vayas al cajero, a la app ni al home banking por indicación de quien te llama; la comunicación la tenés que iniciar vos.</p>
       <p><strong>Otra señal: te piden algo que no se pide.</strong> Una clave, un código que te llegó por SMS, una foto de tu DNI, una transferencia "de prueba". Ningún banco ni organismo serio te pide esas cosas por teléfono, mail o mensaje.</p>
       <p>Las cuatro palancas funcionan con cualquiera, incluso con gente que sabe mucho de computación, porque no atacan lo que sabés: atacan lo que sentís en ese momento.</p>` },
-    { titulo: "La regla del minuto y cortar para verificar", html: `
+    { titulo: "La regla del minuto y cortar para verificar", video: { id: "iAv6DMemutc", t: "Cómo evitar estafas virtuales: prestar atención y mantener la tranquilidad · Banco Central de la República Argentina (1:45)" }, html: `
       <p class="idea">El BCRA cierra sus recomendaciones con una idea simple: antes de actuar, tomate un minuto. Y si algo te parece raro, cortá y verificá vos por un canal que conocés.</p>
       <p><strong>La regla del minuto.</strong> Los estafadores necesitan que actúes rápido. Si te tomás un minuto para respirar y pensar, la mayoría de los engaños se caen solos. Ningún trámite real se pierde por esperar un minuto.</p>
       <p><strong>Cortar y verificar.</strong> Si te llaman o te escriben diciendo ser de un lugar, no sigas la conversación ni uses el número o el link que te dan. Cortá y comunicate vos:</p>
@@ -100,7 +100,7 @@ Si era real, lo hacés tranquilo. Si no, te salvaste.</code></pre>` },
     "Decidir dónde guardar tus contraseñas y qué hacer si una se filtró",
   ],
   lecciones: [
-    { titulo: "Una buena contraseña: larga y única", html: `
+    { titulo: "Una buena contraseña: larga y única", video: { id: "88OZOm9Uw6E", t: "Cómo crear una contraseña segura · ESET Latinoamérica (1:22)" }, html: `
       <p class="idea">Una contraseña buena tiene dos cosas: es <strong>larga</strong> y es <strong>única</strong>, es decir, no la usás en ningún otro lado. El largo importa más que los símbolos raros.</p>
       <p>Los programas que adivinan contraseñas prueban millones de combinaciones por segundo, empezando por las más comunes: 123456, el nombre del perro, la fecha de cumpleaños. Cada letra de más multiplica las combinaciones que tienen que probar.</p>
       <table>
@@ -114,7 +114,7 @@ Si era real, lo hacés tranquilo. Si no, te salvaste.</code></pre>` },
       <p><strong>Que sea única.</strong> Este es el error más común: usar la misma contraseña en todos lados. Cuando una página chica sufre una filtración (un robo de datos), los delincuentes prueban esa misma contraseña en tu mail, tu banco y tus redes. Si es la misma, entran en todo. El BCRA también lo recomienda: no repitas la misma clave en distintos servicios.</p>
       <p><strong>La más importante es la del mail.</strong> Con tu mail se pueden recuperar casi todas tus otras cuentas ("¿olvidaste tu contraseña?"). Si alguien entra a tu mail, puede cambiar todas las demás. Por eso, la contraseña del mail tiene que ser la mejor y no estar en ningún otro lado.</p>
       <p>Por ejemplo, si solo vas a cambiar una contraseña hoy, que sea la del mail.</p>` },
-    { titulo: "La verificación en dos pasos", html: `
+    { titulo: "La verificación en dos pasos", video: { id: "6nWOijDWOag", t: "¿Qué es la verificación en dos pasos? · Computer Hoy (1:44)" }, html: `
       <p class="idea">La <strong>verificación en dos pasos</strong> agrega una segunda llave: además de la contraseña, te pide un código que te llega al celular o que genera una app. Aunque alguien sepa tu contraseña, sin ese código no entra.</p>
       <p>Es como una puerta con dos cerraduras: la contraseña es lo que sabés y el celular es lo que tenés. Un ladrón que consiguió una de las dos llaves igual se queda afuera.</p>
       <table>
@@ -195,7 +195,7 @@ Si era real, lo hacés tranquilo. Si no, te salvaste.</code></pre>` },
     "Decidir qué hacer con un adjunto o un código QR que no esperabas, y cómo reportar el mensaje",
   ],
   lecciones: [
-    { titulo: "Las señales de un mensaje falso", html: `
+    { titulo: "Las señales de un mensaje falso", video: { id: "q2oC3XunbS0", t: "Qué es el phishing y cómo protegerse · Vodafone España (1:42)" }, html: `
       <p class="idea">El <strong>phishing</strong> (se pronuncia "fishing", como pescar) es un mensaje que se hace pasar por una empresa o un organismo para que toques un link y escribas tus datos. Tiene señales que se repiten.</p>
       <p>Mirá este SMS:</p>
       <pre><code>CORREO ARGENTINO: Su paquete está retenido por falta de pago
@@ -212,7 +212,7 @@ http://correo-argentino-envios.com.pagos-ar.xyz</code></pre>
       <p>No hace falta que estén todas: con una o dos, ya conviene desconfiar. Y ojo: cada vez hay mensajes falsos muy bien escritos, con logos perfectos. Un mensaje prolijo no es prueba de que sea real.</p>
       <p><strong>Lo que nunca hace una entidad seria:</strong> el BCRA recuerda que no pide datos personales ni bancarios por mail, redes sociales, llamadas ni mensajes, y que los bancos y organismos nunca te piden cambiar claves ni entregar códigos de verificación. Si un mensaje te lo pide, es falso.</p>
       <p>Según el informe de la UFECI de 2024, los mails falsos ya no imitan solo a bancos: cada vez más se hacen pasar por organismos del Estado. Por ejemplo, avisos falsos de ANSES, de multas de tránsito o de devolución de impuestos.</p>` },
-    { titulo: "Leer un link antes de tocarlo", html: `
+    { titulo: "Leer un link antes de tocarlo", video: { id: "dvCEhLZsGdo", t: "Cómo evitar estafas virtuales: desconfiar de los links que recibimos · Banco Central de la República Argentina (0:41)" }, html: `
       <p class="idea">La parte más importante de un link es su <strong>dominio</strong>: el nombre del sitio, justo antes de la primera barra (/). Los estafadores arman direcciones que se parecen a las reales, pero el dominio los delata.</p>
       <p>El dominio se lee de derecha a izquierda desde la primera barra. Lo que manda son las dos últimas partes antes de la barra:</p>
       <pre><code>https://www.bancoejemplo.com.ar/clientes        → bancoejemplo.com.ar   ✔
@@ -310,7 +310,7 @@ https://www.bancoejernplo.com.ar/               → "rn" en vez de "m"    ✘</c
       <p>Muchas veces el mensaje te llega desde la cuenta de un amigo que ya robaron: por eso parece de confianza.</p>
       <p><strong>La regla es una sola:</strong> el código de 6 dígitos de WhatsApp no se le pasa a nadie, nunca. El SMS de WhatsApp lo dice en el mismo mensaje: no compartas este código.</p>
       <p>Por ejemplo, si te llega un código de WhatsApp que no pediste, no hagas nada con él: quiere decir que alguien está intentando entrar con tu número. Si tenés la verificación en dos pasos activada (la próxima lección), no va a poder.</p>` },
-    { titulo: "Configurar WhatsApp para que sea más difícil", html: `
+    { titulo: "Configurar WhatsApp para que sea más difícil", video: { id: "LuiCdFW_ofQ", t: "Cómo usar la verificación en dos pasos en WhatsApp · WhatsApp (1:05)" }, html: `
       <p class="idea">Con tres ajustes que llevan cinco minutos, tu WhatsApp queda mucho más protegido: la verificación en dos pasos, quién te puede agregar a grupos y quién ve tus datos.</p>
       <p><strong>1. Verificación en dos pasos.</strong> Es un PIN de 6 dígitos que elegís vos y que WhatsApp te pide cuando alguien quiere usar tu número en otro celular. Aunque el estafador consiga el código del SMS, sin el PIN no entra.</p>
       <pre><code>WhatsApp → Configuración → Cuenta → Verificación en dos pasos → Activar
@@ -383,7 +383,7 @@ https://www.bancoejernplo.com.ar/               → "rn" en vez de "m"    ✘</c
     "Distinguir una inversión o un trabajo real de una estafa",
   ],
   lecciones: [
-    { titulo: "El falso empleado del banco", html: `
+    { titulo: "El falso empleado del banco", video: { id: "aCw53NFKkVA", t: "Cómo evitar estafas virtuales: 5 recomendaciones de seguridad · Banco Central de la República Argentina (0:48)" }, html: `
       <p class="idea">Es de las estafas más caras: alguien llama haciéndose pasar por tu banco, te asusta con un problema y te guía para que vos mismo le des acceso a tu cuenta o le transfieras la plata.</p>
       <p>Así suele ser la llamada:</p>
       <pre><code>"Le hablamos del área de seguridad del banco. Detectamos un
