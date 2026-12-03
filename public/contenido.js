@@ -2055,6 +2055,7 @@ async def clasificar_todas(resenas):
     'Evaluar un RAG por partes: retrieval, fidelidad, relevancia, exactitud y abstención',
     'Elegir y evaluar estrategias de chunking según el tipo de documentos y de preguntas',
     'Armar una ingesta confiable (OCR, disposición de página, tablas, metadatos) y mantener el índice sincronizado con huellas',
+    'Mejorar la recuperación transformando la consulta: reescritura con contexto, varias consultas, HyDE y descomposición',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -2278,6 +2279,31 @@ for doc_id in indice.ids() - ids_actuales:          # documentos que ya no exist
       <p>Así solo volvés a calcular embeddings de lo que cambió, que es lo caro, y nada viejo queda colgado.</p>
       <p>Por ejemplo, un RAG de recursos humanos respondía mal las vacaciones: el reglamento era un PDF escaneado (el extractor lo leía vacío) y además seguían indexados los chunks de la versión 2024. Pasar las páginas sin texto por OCR y sincronizar con huellas arregló las dos cosas sin tocar el modelo ni el buscador.</p>
     ` },
+    { titulo: 'Transformar la pregunta antes de buscar', html: `
+      <p class="idea">Pensalo así: si en una biblioteca pedís "eso que me dijiste ayer", el bibliotecario no puede buscar nada. Primero tiene que convertir tu pedido en algo que coincida con cómo están escritos los libros. En un RAG, muchas veces el problema no está en el buscador ni en los documentos, sino en la pregunta que le llega.</p>
+      <p>Hasta ahora mejoraste los documentos (chunking, ingesta) y el buscador (híbrido, reranker). Pero hay una distancia entre cómo pregunta la gente y cómo está escrito el conocimiento. El paper "Query Rewriting for Retrieval-Augmented LLMs" (2023) propone agregar un paso: <strong>reescribir, buscar y recién después leer</strong>, en vez de buscar con la pregunta tal cual llega. Las cuatro técnicas más usadas:</p>
+      <table>
+        <tr><th>Técnica</th><th>Qué hace</th><th>Cuándo sirve</th></tr>
+        <tr><td><strong>Reescribir con el contexto</strong></td><td>Un LLM convierte la pregunta en una consulta completa usando la conversación: "¿y para la otra sucursal?" pasa a ser "horario de atención de la sucursal Rosario"</td><td>Siempre que haya conversación de varios turnos</td></tr>
+        <tr><td><strong>Varias consultas</strong></td><td>Generás 3 o 4 formulaciones distintas, buscás con cada una y unís los resultados</td><td>Preguntas vagas o con palabras que no aparecen en los documentos</td></tr>
+        <tr><td><strong>HyDE</strong></td><td>El LLM escribe una respuesta inventada (un documento hipotético), y buscás con el embedding de esa respuesta en vez del de la pregunta</td><td>Preguntas cortas que se parecen poco al texto de los documentos</td></tr>
+        <tr><td><strong>Descomponer</strong></td><td>Partís una pregunta que necesita varios datos en sub-preguntas, buscás cada una y después combinás</td><td>Preguntas de varios saltos: "¿quién es el gerente de la sucursal que más vendió en marzo?"</td></tr>
+      </table>
+      <p><strong>Cómo funciona HyDE.</strong> La pregunta "¿me devuelven la plata si me arrepiento?" se parece poco al texto de una política. Si le pedís al modelo que escriba una respuesta típica ("Podés arrepentirte de la compra dentro de los 10 días y te reintegramos el importe..."), ese texto inventado sí se parece a la política real, y su embedding cae cerca de los documentos correctos. Ojo: la respuesta inventada puede tener datos falsos, pero no importa, porque <strong>solo se usa para buscar</strong>; lo que lee el modelo al final son los documentos reales.</p>
+      <pre><code>pregunta = "¿y para la otra sucursal?"
+
+consulta = llm(f"""Reescribí la última pregunta del usuario como una consulta
+de búsqueda completa y autocontenida, usando la conversación.
+Conversación: {historial}
+Pregunta: {pregunta}
+Devolvé solo la consulta.""")
+# → "horario de atención de la sucursal Rosario"
+
+documentos = buscar(consulta)
+respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
+      <p><strong>El costo.</strong> Cada técnica suma una o varias llamadas al modelo antes de buscar: más latencia y más costo. Usá un modelo chico y rápido para reescribir, y medí con tu eval de recuperación (recall@k) si la mejora lo justifica. Muchas veces alcanza con la reescritura con contexto, la más barata.</p>
+      <p>Por ejemplo, un asistente de una cadena de farmacias fallaba en las preguntas de seguimiento ("¿y abren el domingo?"). Medido con 100 conversaciones, el recall@5 de esas preguntas era 41%. Al reescribir cada pregunta con el contexto de la conversación antes de buscar, subió a 86%.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -2289,6 +2315,7 @@ for doc_id in indice.ids() - ids_actuales:          # documentos que ya no exist
     'Tomá 30 preguntas para tu RAG, 5 de ellas sin respuesta en los documentos. Calculá recall@5, fidelidad con un juez por afirmación, relevancia y tasa de abstención correcta, y clasificá cada fallo como de retrieval, de generación o de cobertura.',
     'Indexá la misma documentación con tres estrategias: tamaño fijo de 256 tokens, tamaño fijo de 1.024 y por secciones de Markdown con el título en cada chunk. Corré las mismas 30 preguntas y compará recall@5 y la calidad de las respuestas de cada una.',
     'Tomá 20 documentos de tu RAG al azar, compará la conversión a texto con el original y anotá cuántos tienen texto vacío, columnas mezcladas o tablas rotas. Después modificá uno, borrá otro y corré tu sincronización: verificá que el índice no tenga chunks de la versión vieja ni del borrado.',
+    'Tomá 30 preguntas de seguimiento de conversaciones reales (del tipo "¿y la otra?") y medí el recall@5 buscando con la pregunta tal cual y buscando con la pregunta reescrita con el contexto. Anotá los dos números y el tiempo extra que suma la reescritura.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -2304,6 +2331,8 @@ for doc_id in indice.ids() - ids_actuales:          # documentos que ya no exist
     { t: 'HNSW: búsqueda aproximada de vecinos con grafos (paper)', url: 'https://arxiv.org/abs/1603.09320' },
     { t: 'Lost in the Middle: How Language Models Use Long Contexts (paper)', url: 'https://arxiv.org/abs/2307.03172' },
     { t: 'IBM Research — Docling Technical Report (conversión de documentos para RAG)', url: 'https://arxiv.org/abs/2408.09869' },
+    { t: 'Gao y otros — Precise Zero-Shot Dense Retrieval without Relevance Labels (HyDE)', url: 'https://arxiv.org/abs/2212.10496' },
+    { t: 'Ma y otros — Query Rewriting for Retrieval-Augmented Large Language Models', url: 'https://arxiv.org/abs/2305.14283' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -2344,6 +2373,11 @@ for doc_id in indice.ids() - ids_actuales:          # documentos que ya no exist
     { q: 'Actualizaron la política de reintegros, reindexaste el documento nuevo y el asistente sigue citando a veces la versión vieja. ¿Qué falló?', opciones: ['El reranker', 'El prompt', 'La temperatura', 'No borraste los chunks de la versión anterior: tenés que sacar todos los chunks del documento antes de agregar la nueva'], correcta: 3, explicacion: 'Agregar sin borrar deja las dos versiones compitiendo en la búsqueda. El prompt tienta, pero ninguna instrucción arregla que el índice tenga texto viejo.' },
     { q: 'Reindexar todos los documentos cada noche cuesta mucho en embeddings, aunque cambia el 2% por día. ¿Qué hacés?', opciones: ['Una sincronización incremental: comparás una huella (hash) de cada documento y solo volvés a procesar los que cambiaron, y borrás los que ya no existen', 'Reindexar una vez por mes', 'Usar embeddings más chicos', 'Dejar de actualizar'], correcta: 0, explicacion: 'Con huellas procesás solo lo nuevo o modificado. Reindexar una vez por mes tienta por barato, pero el índice queda desactualizado semanas.' },
     { q: 'Querés que el asistente cite la página y que cada empleado vea solo los documentos de su área. ¿Qué guardás en cada chunk?', opciones: ['Nada: el modelo lo infiere', 'Solo el texto', 'Metadatos: id del documento, fuente, página, fecha de versión y quién puede verlo', 'El embedding dos veces'], correcta: 2, explicacion: 'Con metadatos citás y filtrás por permisos antes de que el texto llegue al modelo. "El modelo lo infiere" tienta, pero no puede saber la página ni los permisos si no se los guardaste.' },
+    { q: 'Tu RAG responde bien la primera pregunta, pero falla en las de seguimiento como "¿y abren el domingo?". ¿Qué agregás primero?', opciones: ['Reescribir la pregunta con el contexto de la conversación antes de buscar', 'Un modelo de embeddings más grande', 'Más documentos al índice', 'Chunks más chicos'], correcta: 0, explicacion: 'La pregunta sola no dice de qué sucursal ni de qué tema habla; reescrita con el contexto, sí. El modelo de embeddings más grande tienta, pero ningún buscador encuentra lo que la consulta no menciona.' },
+    { q: 'Usás HyDE y la respuesta hipotética que genera el modelo tiene un dato falso. ¿Es un problema?', opciones: ['Sí, el usuario va a ver ese dato', 'Sí, hay que descartar HyDE', 'Depende del idioma', 'No: la respuesta inventada solo se usa para buscar; lo que lee el modelo al final son los documentos reales'], correcta: 3, explicacion: 'En HyDE el texto inventado sirve para ubicar documentos parecidos, no para responder. Que el usuario vea el dato tienta como miedo, pero ese texto nunca llega a la respuesta final.' },
+    { q: 'Un usuario pregunta "¿quién es el gerente de la sucursal que más vendió en marzo?" y tu RAG no encuentra la respuesta en ningún documento. ¿Qué técnica probás?', opciones: ['Descomponer en sub-preguntas: qué sucursal vendió más en marzo, y después quién la gerencia', 'HyDE', 'Bajar la temperatura', 'Chunks más grandes'], correcta: 0, explicacion: 'Es una pregunta de varios saltos: cada dato está en un documento distinto. HyDE tienta porque mejora la búsqueda, pero sigue haciendo una sola búsqueda y no puede juntar dos datos.' },
+    { q: 'Las preguntas de tus usuarios son vagas y usan palabras que no aparecen en los documentos. ¿Qué técnica encaja?', opciones: ['Reescribir con el contexto', 'Descomponer', 'Generar varias formulaciones de la consulta, buscar con cada una y unir los resultados', 'Sacar el reranker'], correcta: 2, explicacion: 'Varias formulaciones aumentan la chance de que alguna coincida con el vocabulario de los documentos. Descomponer tienta, pero sirve cuando faltan varios datos, no cuando la pregunta está mal dicha.' },
+    { q: 'Agregaste varias consultas y HyDE, y la latencia subió de 1 a 3 segundos. ¿Qué hacés?', opciones: ['Lo dejás así, más técnicas siempre es mejor', 'Medís con tu eval de recuperación cuánto mejora cada técnica y te quedás solo con las que justifican el tiempo, usando un modelo chico para reescribir', 'Sacás todas las técnicas', 'Cambiás de base de datos vectorial'], correcta: 1, explicacion: 'Cada técnica cuesta llamadas y tiempo; hay que medir si vale la pena. "Más técnicas siempre es mejor" tienta, pero sin medir podés estar pagando latencia por una mejora mínima.' },
   ],
 },
 {
