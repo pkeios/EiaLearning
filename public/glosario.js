@@ -176,6 +176,8 @@ window.GLOSARIO = [
   { t: 'JSON', d: 'Formato de texto para datos con nombres y valores, como {"nombre": "Ana", "edad": 30}, que cualquier programa sabe leer.', m: 'prompting' },
   { t: 'Markdown', d: 'Formato de texto con símbolos simples (asteriscos, numerales, guiones) que se convierten en negritas, títulos y listas.', m: 'prompting' },
   { t: 'Git', d: 'Programa que guarda el historial de cambios de un proyecto, para poder volver atrás. GitHub es el sitio web donde se comparten esos proyectos.', m: 'prompting' },
+  { t: 'Regresión (en prompts)', d: 'Cuando un cambio arregla un caso pero rompe otros que antes andaban bien. Se detecta corriendo la suite de evals completa antes de publicar.', m: 'prompting' },
+  { t: 'Feature flag', d: 'Interruptor de configuración que activa una versión nueva para una parte de los usuarios y permite volver atrás sin desplegar código.', m: 'prompting' },
   { t: 'API', d: 'La "ventanilla" por la que un programa le pide cosas a otro servicio por internet. Por ejemplo, tu programa le manda una pregunta a Claude y recibe la respuesta.', m: 'apis' },
   { t: 'API key', d: 'Contraseña larga que identifica tu cuenta ante una API. Quien la tenga puede gastar a tu nombre: nunca la publiques ni la subas a GitHub.', m: 'apis' },
   { t: 'SDK', d: 'Librería que ofrece un proveedor para usar su API más fácil, sin armar los pedidos a mano.', m: 'apis' },

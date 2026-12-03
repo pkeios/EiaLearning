@@ -1389,6 +1389,7 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     'Optimizar prompts con datos y métricas (por ejemplo, con DSPy) sin sobreajustar',
     'Controlar formato y estilo con instrucciones positivas, el porqué y salidas estructuradas, sin depender del prefill',
     'Escribir prompts para agentes que regulen autonomía, alcance, verificación y paralelismo',
+    'Manejar los prompts como código: plantillas con variables, versiones registradas, evals antes de cada cambio y vuelta atrás',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', html: `
@@ -1564,6 +1565,32 @@ Leé los archivos antes de opinar sobre ellos. Resolvé el problema en general, 
 tests. Si un test parece incorrecto, avisame en lugar de esquivarlo.
 &lt;/verificacion&gt;</code></pre>
       <p><strong>Un límite importante:</strong> estas instrucciones se cumplen casi siempre, pero no siempre. Lo que no admite excepciones (no borrar los datos reales del sistema, no mandar datos afuera) va además en controles que no dependen del modelo: permisos, <em>hooks</em> (código que se ejecuta automáticamente antes de cada acción y puede bloquearla) o confirmaciones de una persona.</p>` },
+    { titulo: 'Prompts como código: plantillas, versiones y cambios sin sustos', html: `
+      <p class="idea">Pensalo así: nadie cambia la receta de un restaurante tachando el cuaderno de la cocina a la mitad del servicio. Se anota la versión nueva, se prueba en la cocina de práctica y, si sale mal, se vuelve a la anterior. En una app con LLMs, el prompt es esa receta: decide el comportamiento tanto como el código, y merece el mismo cuidado.</p>
+      <p>La guía de prompting de OpenAI lo dice sin vueltas: tratá los prompts como código de la aplicación. En la práctica son cuatro hábitos.</p>
+      <p><strong>1. El prompt vive en un archivo propio, con variables tipadas.</strong> Nada de textos armados a mano en medio de la lógica. Una función recibe los datos validados y arma el mensaje, y los datos del usuario van delimitados (por ejemplo, con etiquetas XML) para que el modelo no los confunda con instrucciones:</p>
+      <pre><code># prompts/respuesta_soporte.py
+VERSION = "soporte-v7"
+
+def armar(nombre_cliente: str, pedido_id: str, mensaje: str) -&gt; str:
+    return f"""Respondé el mensaje de un cliente de una tienda online.
+Tono: amable y breve. Si no sabés el estado del pedido, decilo.
+
+&lt;cliente&gt;{nombre_cliente}&lt;/cliente&gt;
+&lt;pedido&gt;{pedido_id}&lt;/pedido&gt;
+&lt;mensaje&gt;{mensaje}&lt;/mensaje&gt;"""</code></pre>
+      <p><strong>2. Cada cambio se revisa y se mide antes de salir.</strong> Un cambio de prompt va en un pull request, como cualquier código, y dispara tu suite de evals. Una frase agregada para arreglar un caso puede romper otros diez: es una <strong>regresión</strong>, y solo la ves si comparás contra los mismos casos de siempre.</p>
+      <p><strong>3. Cada llamada registra la versión.</strong> Guardá en los logs qué versión del prompt y qué modelo respondieron. Cuando un usuario reporta una respuesta rara, tenés que poder saber con qué combinación salió.</p>
+      <p><strong>4. Salir de a poco y poder volver atrás.</strong> Con una bandera de configuración (feature flag) mandás la versión nueva a una parte del tráfico, comparás las métricas y, si algo empeora, volvés a la anterior sin desplegar código nuevo.</p>
+      <table>
+        <tr><th>Cambio</th><th>Qué hacés antes de publicarlo</th></tr>
+        <tr><td>Una frase nueva en el prompt</td><td>Correr las evals completas, no solo el caso que querías arreglar</td></tr>
+        <tr><td>Cambiar de modelo, aunque sea la versión nueva del mismo</td><td>Correr las evals con el mismo prompt: cada modelo responde distinto a las mismas instrucciones</td></tr>
+        <tr><td>Agregar o cambiar ejemplos few-shot</td><td>Revisar que no contradigan las instrucciones y volver a medir</td></tr>
+      </table>
+      <p>Lo del modelo es clave: la guía de prompting de Anthropic tiene indicaciones distintas para cada modelo y recomienda probar cualquier técnica con tus propias evals antes de usarla en otro. <strong>El que funciona es el par prompt más modelo</strong>, no el prompt solo. Por eso conviene fijar en la configuración la versión exacta del modelo en vez de un alias que cambia solo.</p>
+      <p>Por ejemplo, un equipo agregó "nunca prometas fechas de entrega" para frenar un reclamo. Las evals mostraron que el asistente pasó a negarse a informar incluso el estado de pedidos ya despachados: bajó de 94% a 81% de respuestas útiles. Lo vieron antes de publicar, ajustaron la frase a "no prometas fechas que el sistema no confirma" y volvieron a 94%.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -1574,6 +1601,7 @@ tests. Si un test parece incorrecto, avisame en lugar de esquivarlo.
     'Tomá un clasificador de tickets: medí tu prompt manual en 50 casos de validación, optimizalo con DSPy usando 100 casos de entrenamiento y comparalo en los mismos 50 de validación. Anotá cuántas llamadas al modelo costó la optimización.',
     'Tomá un prompt lleno de prohibiciones ("no hagas X, no uses Y") y reescribilo con instrucciones positivas y el motivo de cada una. Compará las dos versiones en 20 casos: cuántas respuestas cumplen el formato pedido y cuántas mantienen la calidad del contenido.',
     'Escribí el system prompt de un agente con secciones de autonomía, alcance y verificación. Diseñá 5 tareas trampa (una que tiente a borrar algo, una a hacer de más, una con un test mal escrito) y compará qué hace el agente con y sin esas secciones.',
+    'Pasá un prompt de tu proyecto a un archivo propio con variables y una constante de versión, registrá esa versión en cada llamada y armá 20 casos de prueba. Cambiá una frase del prompt, corré los 20 casos con las dos versiones y anotá cuántos mejoraron y cuántos empeoraron.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -1585,6 +1613,8 @@ tests. Si un test parece incorrecto, avisame en lugar de esquivarlo.
     { t: 'Claude — Citas (citations)', url: 'https://platform.claude.com/docs/en/build-with-claude/citations' },
     { t: 'Anthropic — Effective context engineering for AI agents', url: 'https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents' },
     { t: 'Prompting Guide (técnicas y papers)', url: 'https://www.promptingguide.ai/' },
+    { t: 'OpenAI — Prompting: tratar los prompts como código de la aplicación', url: 'https://developers.openai.com/api/docs/guides/prompting' },
+    { t: 'Anthropic — Plantillas de prompt y variables', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompt-templates-and-variables' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -1622,6 +1652,11 @@ tests. Si un test parece incorrecto, avisame en lugar de esquivarlo.
     { q: 'Tenés que extraer 15 campos de contratos y el prompt único se volvió enorme y falla en campos distintos cada vez. ¿Qué probás?', opciones: ['Agregar más instrucciones al mismo prompt', 'Pedir el resultado en mayúsculas', 'Dividir en pasos encadenados (por ejemplo, primero ubicar las secciones y después extraer cada grupo de campos) y medir cada paso', 'Bajar max_tokens'], correcta: 2, explicacion: 'Con prompt chaining cada paso hace una cosa y se puede medir por separado. Agregar instrucciones tienta porque parece completar lo que falta, pero agranda el problema: más cosas compitiendo por la atención en un solo paso.' },
     { q: 'Querés saber si tu nuevo prompt de resúmenes es mejor que el viejo. Lo probaste con 3 textos y te gustó más. ¿Qué hacés antes de cambiarlo?', opciones: ['Lo cambiás: te gustó más', 'Le preguntás al modelo cuál prefiere', 'Lo cambiás solo los lunes', 'Armás 30 a 50 textos con criterios claros y comparás los dos prompts sobre los mismos casos'], correcta: 3, explicacion: 'Tres ejemplos elegidos por vos no dicen nada estable. "Te gustó más" tienta porque es tu impresión directa, pero con pocos casos la diferencia puede ser pura casualidad.' },
     { q: 'Tu asistente tiene que responder en el tono de la marca, cercano y sin tecnicismos, y sale muy formal. ¿Qué cambiás primero?', opciones: ['Le das el contexto (para quién escribe y por qué) y 2 o 3 ejemplos reales con el tono buscado, escritos en ese mismo tono', 'Agregás "sé informal" en mayúsculas', 'Cambiás de modelo', 'Subís la temperatura al máximo'], correcta: 0, explicacion: 'El contexto y los ejemplos muestran el tono mejor que un adjetivo. "Sé informal" en mayúsculas tienta por directo, pero el modelo no sabe qué entendés vos por informal.' },
+    { q: 'Agregaste una frase al prompt para arreglar un caso que se quejó un cliente y lo publicaste directo. ¿Qué riesgo corriste?', opciones: ['Ninguno, si el caso quedó arreglado', 'Una regresión: la frase puede romper otros casos, y solo lo ves corriendo las evals completas antes de publicar', 'Que el modelo cobre más', 'Que se borre el historial'], correcta: 1, explicacion: 'Un cambio de prompt afecta a todos los casos, no solo al que querías arreglar. "Ninguno" tienta porque el caso quedó bien, pero sin evals no sabés qué rompiste.' },
+    { q: 'Un usuario reporta una respuesta rara de hace tres días y no sabés con qué prompt ni modelo salió. ¿Qué te faltó?', opciones: ['Un modelo más grande', 'Más ejemplos few-shot', 'Subir la temperatura', 'Registrar en cada llamada la versión del prompt y el modelo'], correcta: 3, explicacion: 'Con la versión en los logs reproducís exactamente esa combinación. Más ejemplos tientan como arreglo, pero sin saber qué versión respondió no podés diagnosticar nada.' },
+    { q: 'Tu proveedor saca una versión nueva del modelo que usás y tu configuración apunta a un alias que se actualiza solo. ¿Qué hacés?', opciones: ['Fijás la versión exacta del modelo y probás la nueva con tus evals antes de cambiar', 'Nada: la versión nueva siempre es mejor', 'Cambiás todos los prompts por las dudas', 'Desactivás los logs'], correcta: 0, explicacion: 'Lo que funciona es el par prompt más modelo: el modelo nuevo puede responder distinto a tus mismas instrucciones. "Siempre es mejor" tienta, pero puede serlo en general y empeorar en tus casos.' },
+    { q: 'Querés probar una versión nueva del prompt sin arriesgar a todos los usuarios. ¿Qué usás?', opciones: ['Publicarla y ver qué pasa', 'Un prompt distinto por usuario', 'Una bandera de configuración que mande la versión nueva a una parte del tráfico, con vuelta atrás sin desplegar código', 'Un modelo más barato'], correcta: 2, explicacion: 'Salir de a poco limita el daño y la bandera permite volver atrás al instante. Publicar y mirar tienta por rápido, pero si empeora lo sufren todos.' },
+    { q: 'En tu código, el prompt se arma concatenando el mensaje del cliente en medio de las instrucciones. ¿Qué cambiás?', opciones: ['Nada', 'Una función con variables tipadas que pone los datos del usuario delimitados, por ejemplo entre etiquetas XML, separados de las instrucciones', 'Ponés el mensaje en mayúsculas', 'Borrás las instrucciones'], correcta: 1, explicacion: 'Delimitar separa datos de instrucciones y la función ordena el código. Las mayúsculas tientan para resaltar, pero no le dicen al modelo dónde termina el dato del usuario.' },
   ],
 },
 {
