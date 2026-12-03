@@ -1458,6 +1458,7 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     'Controlar formato y estilo con instrucciones positivas, el porqué y salidas estructuradas, sin depender del prefill',
     'Escribir prompts para agentes que regulen autonomía, alcance, verificación y paralelismo',
     'Manejar los prompts como código: plantillas con variables, versiones registradas, evals antes de cada cambio y vuelta atrás',
+    'Elegir, balancear y ordenar ejemplos few-shot, seleccionarlos por parecido y usar auto-consistencia cuando conviene',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
@@ -1659,6 +1660,28 @@ Tono: amable y breve. Si no sabés el estado del pedido, decilo.
       <p>Lo del modelo es clave: la guía de prompting de Anthropic tiene indicaciones distintas para cada modelo y recomienda probar cualquier técnica con tus propias evals antes de usarla en otro. <strong>El que funciona es el par prompt más modelo</strong>, no el prompt solo. Por eso conviene fijar en la configuración la versión exacta del modelo en vez de un alias que cambia solo.</p>
       <p>Por ejemplo, un equipo agregó "nunca prometas fechas de entrega" para frenar un reclamo. Las evals mostraron que el asistente pasó a negarse a informar incluso el estado de pedidos ya despachados: bajó de 94% a 81% de respuestas útiles. Lo vieron antes de publicar, ajustaron la frase a "no prometas fechas que el sistema no confirma" y volvieron a 94%.</p>
     ` },
+    { titulo: 'Ejemplos que ayudan: elegirlos, ordenarlos y hacer votar al modelo', html: `
+      <p class="idea">Pensalo así: si para enseñarle a alguien a clasificar reclamos le mostrás cuatro ejemplos y los cuatro son de "envío", va a pensar que casi todo es "envío". Los ejemplos de un prompt enseñan mucho, pero también enseñan sesgos que no querías.</p>
+      <p>Ya sabés que dar ejemplos (few-shot) suele mejorar las respuestas. Esta lección trata de <strong>qué ejemplos</strong>, <strong>en qué orden</strong> y de una técnica para cuando una sola respuesta no alcanza.</p>
+      <p><strong>1. Los ejemplos pueden sesgar.</strong> El paper "Calibrate Before Use" (2021) mostró que, con los modelos de esa época, cambiar el formato, cuáles ejemplos o incluso <strong>el orden</strong> podía llevar el acierto de casi azar a casi el mejor resultado. Encontraron dos sesgos típicos:</p>
+      <ul>
+        <li><strong>Etiqueta mayoritaria:</strong> el modelo tiende a contestar la categoría que más aparece en los ejemplos.</li>
+        <li><strong>Lo último pesa más:</strong> tiende a repetir la respuesta de los ejemplos que están cerca del final del prompt.</li>
+      </ul>
+      <p>Los modelos actuales son menos sensibles, pero estos efectos siguen apareciendo en tareas de clasificación. Reglas prácticas: ejemplos <strong>balanceados</strong> entre categorías, <strong>variados</strong> (no todos del mismo estilo), en <strong>orden mezclado</strong>, y que incluyan los casos difíciles o ambiguos.</p>
+      <p><strong>2. Elegir los ejemplos según la pregunta.</strong> El paper "What Makes Good In-Context Examples for GPT-3?" (2021) encontró que, en vez de usar siempre los mismos ejemplos, rinde más <strong>buscar los más parecidos</strong> a la pregunta actual con embeddings, igual que en RAG. Si tenés 500 ejemplos etiquetados, para cada pedido buscás los 4 más parecidos y los ponés en el prompt.</p>
+      <pre><code>ejemplos = buscar_parecidos(reclamo_nuevo, banco_de_ejemplos, k=4)
+prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
+      <p><strong>3. Auto-consistencia: hacer votar al modelo.</strong> Para problemas de razonamiento con una sola respuesta correcta, el paper "Self-Consistency" (2022) propuso generar <strong>varias respuestas</strong> con razonamiento (con algo de temperatura, para que salgan caminos distintos) y quedarse con la <strong>más votada</strong>. La idea: hay muchas formas de pensar un problema, pero las correctas tienden a llegar al mismo resultado. En problemas de matemática escolar (GSM8K), sumó cerca de 18 puntos de acierto.</p>
+      <table>
+        <tr><th>Técnica</th><th>Cuándo usarla</th><th>Costo</th></tr>
+        <tr><td>Ejemplos balanceados y mezclados</td><td>Siempre que uses few-shot para clasificar</td><td>Ninguno</td></tr>
+        <tr><td>Ejemplos elegidos por parecido</td><td>Muchas categorías o casos muy distintos entre sí</td><td>Una búsqueda por pedido</td></tr>
+        <tr><td>Auto-consistencia</td><td>Razonamiento con una respuesta única (un número, una opción) donde equivocarse sale caro</td><td>N llamadas en vez de una</td></tr>
+      </table>
+      <p>Como todo en prompting, <strong>medilo con tu eval</strong>: cambiá una cosa por vez (el orden, el balance, la cantidad de votos) y compará con los mismos casos.</p>
+      <p>Por ejemplo, un clasificador de reclamos tenía cuatro ejemplos de "envío" y uno de "facturación", y mandaba a "envío" casi todo lo dudoso. Con dos ejemplos por categoría, en orden mezclado, el acierto en facturación pasó de 62% a 85%.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -1670,6 +1693,7 @@ Tono: amable y breve. Si no sabés el estado del pedido, decilo.
     'Tomá un prompt lleno de prohibiciones ("no hagas X, no uses Y") y reescribilo con instrucciones positivas y el motivo de cada una. Compará las dos versiones en 20 casos: cuántas respuestas cumplen el formato pedido y cuántas mantienen la calidad del contenido.',
     'Escribí el system prompt de un agente con secciones de autonomía, alcance y verificación. Diseñá 5 tareas trampa (una que tiente a borrar algo, una a hacer de más, una con un test mal escrito) y compará qué hace el agente con y sin esas secciones.',
     'Pasá un prompt de tu proyecto a un archivo propio con variables y una constante de versión, registrá esa versión en cada llamada y armá 20 casos de prueba. Cambiá una frase del prompt, corré los 20 casos con las dos versiones y anotá cuántos mejoraron y cuántos empeoraron.',
+    'Armá un clasificador few-shot con dos versiones de ejemplos: una desbalanceada (casi todos de una categoría) y una balanceada y mezclada. Medí con 50 casos el acierto por categoría de cada versión y anotá cuál categoría sufre más con la desbalanceada.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -1683,6 +1707,9 @@ Tono: amable y breve. Si no sabés el estado del pedido, decilo.
     { t: 'Prompting Guide (técnicas y papers)', url: 'https://www.promptingguide.ai/' },
     { t: 'OpenAI — Prompting: tratar los prompts como código de la aplicación', url: 'https://developers.openai.com/api/docs/guides/prompting' },
     { t: 'Anthropic — Plantillas de prompt y variables', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompt-templates-and-variables' },
+    { t: 'Zhao y otros — Calibrate Before Use: Improving Few-Shot Performance of Language Models', url: 'https://arxiv.org/abs/2102.09690' },
+    { t: 'Liu y otros — What Makes Good In-Context Examples for GPT-3?', url: 'https://arxiv.org/abs/2101.06804' },
+    { t: 'Wang y otros — Self-Consistency Improves Chain of Thought Reasoning in Language Models', url: 'https://arxiv.org/abs/2203.11171' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -1725,6 +1752,11 @@ Tono: amable y breve. Si no sabés el estado del pedido, decilo.
     { q: 'Tu proveedor saca una versión nueva del modelo que usás y tu configuración apunta a un alias que se actualiza solo. ¿Qué hacés?', opciones: ['Fijás la versión exacta del modelo y probás la nueva con tus evals antes de cambiar', 'Nada: la versión nueva siempre es mejor', 'Cambiás todos los prompts por las dudas', 'Desactivás los logs'], correcta: 0, explicacion: 'Lo que funciona es el par prompt más modelo: el modelo nuevo puede responder distinto a tus mismas instrucciones. "Siempre es mejor" tienta, pero puede serlo en general y empeorar en tus casos.' },
     { q: 'Querés probar una versión nueva del prompt sin arriesgar a todos los usuarios. ¿Qué usás?', opciones: ['Publicarla y ver qué pasa', 'Un prompt distinto por usuario', 'Una bandera de configuración que mande la versión nueva a una parte del tráfico, con vuelta atrás sin desplegar código', 'Un modelo más barato'], correcta: 2, explicacion: 'Salir de a poco limita el daño y la bandera permite volver atrás al instante. Publicar y mirar tienta por rápido, pero si empeora lo sufren todos.' },
     { q: 'En tu código, el prompt se arma concatenando el mensaje del cliente en medio de las instrucciones. ¿Qué cambiás?', opciones: ['Nada', 'Una función con variables tipadas que pone los datos del usuario delimitados, por ejemplo entre etiquetas XML, separados de las instrucciones', 'Ponés el mensaje en mayúsculas', 'Borrás las instrucciones'], correcta: 1, explicacion: 'Delimitar separa datos de instrucciones y la función ordena el código. Las mayúsculas tientan para resaltar, pero no le dicen al modelo dónde termina el dato del usuario.' },
+    { q: 'Tu clasificador tiene cuatro ejemplos de "envío" y uno de "facturación", y manda a "envío" casi todos los casos dudosos. ¿Qué cambiás?', opciones: ['Agregás más ejemplos de envío', 'Subís la temperatura', 'Sacás los ejemplos', 'Balanceás los ejemplos entre categorías y los ponés en orden mezclado'], correcta: 3, explicacion: 'El modelo tiende a elegir la etiqueta que más aparece en los ejemplos. Sacar los ejemplos tienta para eliminar el sesgo, pero también perdés lo que enseñaban.' },
+    { q: 'Tus ejemplos de few-shot están ordenados por categoría y los tres últimos son de "reclamo". ¿Qué riesgo hay?', opciones: ['Que el modelo tienda a contestar "reclamo" porque lo último pesa más', 'Ninguno, el orden no importa', 'Que el modelo sea más lento', 'Que se gasten más tokens'], correcta: 0, explicacion: 'Los ejemplos cerca del final del prompt influyen más en la respuesta. "El orden no importa" tienta por intuición, pero los estudios mostraron que puede cambiar mucho el acierto.' },
+    { q: 'Tenés 500 reclamos ya etiquetados y más de 30 categorías. ¿Cómo elegís los ejemplos de cada prompt?', opciones: ['Siempre los mismos 4, elegidos a mano', 'Los 30 primeros', 'Buscás los 4 más parecidos al reclamo nuevo con embeddings y los ponés como ejemplos', 'Uno al azar'], correcta: 2, explicacion: 'Elegir por parecido da ejemplos relevantes para cada caso. Los mismos 4 de siempre tientan por simples, pero con 30 categorías casi nunca se parecen al caso nuevo.' },
+    { q: 'Tu sistema calcula descuentos y a veces razona mal. Una respuesta equivocada cuesta caro. ¿Qué técnica probás?', opciones: ['Auto-consistencia: generar varias respuestas con razonamiento y quedarte con la más votada', 'Bajar el largo de la respuesta', 'Pedir la respuesta en mayúsculas', 'Sacar el razonamiento'], correcta: 0, explicacion: 'Con una respuesta única y cara de errar, votar entre varios razonamientos mejora el acierto. Sacar el razonamiento tienta por rápido, pero suele empeorar justo estos problemas.' },
+    { q: 'Querés usar auto-consistencia con 5 respuestas en todos los pedidos de tu chatbot de atención. ¿Qué tenés en cuenta?', opciones: ['Que mejora todo por igual', 'Que cuesta unas 5 veces más y conviene solo donde hay una respuesta única y errar sale caro, midiéndolo con tu eval', 'Que no cambia el costo', 'Que solo funciona en inglés'], correcta: 1, explicacion: 'Cada voto es una llamada más. "Mejora todo por igual" tienta, pero en respuestas abiertas de atención no hay una respuesta única que votar.' },
   ],
 },
 {
