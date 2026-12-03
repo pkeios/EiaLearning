@@ -830,7 +830,7 @@ for i in [0, 1, 3]:
     'Explicar por qué las conexiones residuales y la normalización permiten entrenar redes profundas, y evitar el error de olvidar model.eval()',
   ],
   lecciones: [
-    { titulo: 'Cómo aprende una red neuronal', html: `
+    { titulo: 'Cómo aprende una red neuronal', video: { id: "jKCQsndqEGQ", t: "¿Qué es una red neuronal? Aprendizaje profundo, capítulo 1 · 3Blue1Brown Español (20:51)" }, html: `
       <p class="idea">una red neuronal es una cadena de pasos que transforman números: entra una foto o un texto (convertidos en números) y sale una respuesta. Aprende como alguien que tira al aro: tira, ve por cuánto le erró, corrige un poquito la puntería y vuelve a tirar, miles de veces.</p>
       <p>Cada paso de la cadena es una <strong>capa</strong>, y calcula <code>y = activación(W·x + b)</code>:</p>
       <ul>
@@ -1184,7 +1184,7 @@ class Bloque(nn.Module):
     'Explicar qué son las features y los circuitos de la interpretabilidad y por qué la explicación de un modelo no prueba su proceso real',
   ],
   lecciones: [
-    { titulo: 'De texto a predicción: tokens, embeddings y atención', html: `
+    { titulo: 'De texto a predicción: tokens, embeddings y atención', video: { id: "wjZofJX0v4M", t: "Transformers, the tech behind LLMs · 3Blue1Brown, en inglés (27:14)" }, html: `
       <p class="idea">un LLM es un autocompletar gigante. Corta tu texto en pedacitos, convierte cada pedacito en números y, mirando todo lo anterior, adivina cuál es el pedacito que viene. Después agrega ese y vuelve a adivinar, hasta terminar la respuesta.</p>
       <p>El camino tiene tres etapas:</p>
       <p><strong>1. Tokenización:</strong> el texto se parte en tokens (trozos de palabra) con algoritmos como BPE, que se explica en la última lección del módulo. Un token no es una palabra:</p>
@@ -1210,7 +1210,7 @@ class Bloque(nn.Module):
       <p>d_k es el largo de cada vector key. Se divide por √d_k (su raíz cuadrada) porque, con vectores largos, los productos punto dan números muy grandes. Con números grandes, softmax "se satura": le da casi el 100% a uno solo y el modelo deja de aprender bien.</p>
       <p><strong>Multi-head</strong> (varias cabezas): se hacen varias atenciones en paralelo y cada una aprende a fijarse en algo distinto. Por ejemplo, una en la gramática y otra en a quién se refiere cada pronombre.</p>
       <p>Los LLMs actuales son mayormente <strong>decoder-only</strong> (solo decodificador), entrenados para <strong>predecir el siguiente token</strong>. Usan una <em>máscara causal</em>: cada token solo puede mirar a los anteriores, nunca a los que vienen después, porque eso sería hacer trampa. Generar texto es repetir esa predicción una y otra vez.</p>` },
-    { titulo: 'Cómo se entrena y se usa un LLM', html: `
+    { titulo: 'Cómo se entrena y se usa un LLM', video: { id: "zjkBMFhNj_g", t: "Intro to Large Language Models · Andrej Karpathy, en inglés (59:48)" }, html: `
       <p class="idea">primero el modelo lee una biblioteca enorme y aprende a continuar textos. Después le enseñan con ejemplos a contestar como un asistente, y por último personas le dicen qué respuestas son mejores. Esta lección también cubre sus límites: cuánto puede leer de una vez, por qué a veces inventa y cómo compararlos.</p>
       <p>Un LLM se entrena en etapas:</p>
       <ol>
@@ -1460,7 +1460,7 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     'Manejar los prompts como código: plantillas con variables, versiones registradas, evals antes de cada cambio y vuelta atrás',
   ],
   lecciones: [
-    { titulo: 'Las técnicas que realmente funcionan', html: `
+    { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
       <p class="idea">un <strong>prompt</strong> es el mensaje con instrucciones que le escribís al modelo. Escribirlo bien se parece mucho a pedirle un trabajo a una persona nueva en el equipo: decile qué querés, para qué, mostrale un ejemplo y decile cómo entregarlo.</p>
       <ul>
         <li><strong>Sé claro y directo:</strong> escribí como si se lo explicaras a un colega brillante que no sabe nada de tu proyecto. Decí el objetivo, para quién es y qué es "bien hecho".</li>
@@ -2111,7 +2111,7 @@ docs_vec = embed(chunks)            # una vez, al indexar
 q_vec = embed("¿cómo pido reembolso?")
 top = mas_cercanos(q_vec, docs_vec, k=5)</code></pre>
       <p>La <strong>búsqueda léxica</strong>, la de palabras exactas (su método más usado se llama BM25), sigue siendo excelente para nombres propios, códigos de producto y términos exactos. Una búsqueda por significado puede confundir "error 404" con "error 403"; una por palabras, no. Lo mejor suele ser combinarlas: eso se llama <strong>búsqueda híbrida</strong>.</p>` },
-    { titulo: 'El pipeline RAG y cómo mejorarlo', html: `
+    { titulo: 'El pipeline RAG y cómo mejorarlo', video: { id: "T-D1OfcDW1M", t: "What is Retrieval-Augmented Generation (RAG)? · IBM Technology, en inglés (6:36)" }, html: `
       <p class="idea">es un examen a libro abierto. En vez de esperar que el modelo sepa todo de memoria, primero buscás en tus documentos las páginas que hablan del tema y se las das junto con la pregunta. Así responde con tu información, actualizada, y puede decir de qué página la sacó.</p>
       <p><strong>RAG</strong> (Retrieval-Augmented Generation, "generación aumentada con búsqueda"): antes de responder, <em>recuperás</em> (buscás) documentos relevantes y se los pasás al modelo como contexto. Ventajas:</p>
       <ul>
@@ -2435,7 +2435,7 @@ respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
     'Distinguir A2A de MCP y diseñar la delegación a un agente externo: Agent Card, tareas con estados y manejo seguro de sus respuestas',
   ],
   lecciones: [
-    { titulo: 'Tool use: el bucle que da superpoderes', html: `
+    { titulo: 'Tool use: el bucle que da superpoderes', video: { id: "F8NKVhkZZWI", t: "What are AI Agents? · IBM Technology, en inglés (12:29)" }, html: `
       <p class="idea">el modelo no puede hacer nada por sí mismo, solo escribir. Pero le podés dar un "menú" de cosas que tu programa sabe hacer (consultar el clima, buscar un cliente). El modelo pide "usá buscar_cliente con el nombre Ana", tu programa lo hace y le cuenta el resultado. Así, de pedido en pedido, resuelve tareas reales.</p>
       <p><strong>Tool use</strong> (uso de herramientas) funciona en ciclo:</p>
       <ol>
