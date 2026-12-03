@@ -131,7 +131,7 @@ for series in [1, 20, 200]:
     "Separar la fase I (estimar la línea base) de la fase II (vigilar) y saber por qué importa",
   ],
   lecciones: [
-    { titulo: "Límites con el rango móvil", html: `
+    { titulo: "Límites con el rango móvil", video: { id: "vMKKgMJcEwg", t: "Control charts: Individual Moving Range (I-MR) · RealEngineeringExplained, en inglés (11:42)" }, html: `
       <p class="idea">En observabilidad casi siempre tenés un dato por período (una métrica por hora o por día), no subgrupos. El gráfico de Shewhart para <strong>datos individuales</strong> estima el desvío con el <strong>rango móvil</strong>, la diferencia absoluta entre datos consecutivos, porque es robusto a cambios de nivel.</p>
       <p>La fórmula, del NIST/SEMATECH e-Handbook: el desvío se estima como el promedio de los rangos móviles dividido 1,128 (la constante d2 para pares de datos), y los límites son la media más y menos 3 de esos desvíos.</p>
       <pre><code>import numpy as np
@@ -155,7 +155,7 @@ desvío real: 2.00 | por rango móvil: 1.85 | desvío común: 2.83</code></pre>
       </table>
       <p>Por ejemplo, si tus métricas tienen picos aislados (un reproceso que duplica un lote), la versión con la mediana evita que un solo pico ensanche los límites. Las constantes 1,128 y 0,954 vienen de la distribución normal; con datos muy asimétricos conviene transformar antes (por ejemplo, logaritmo de una latencia).</p>
     ` },
-    { titulo: "Las reglas de corridas de Western Electric", html: `
+    { titulo: "Las reglas de corridas de Western Electric", video: { id: "lUgrp0YJx5A", t: "Western Electric Rules Explained · SIGMADESK, en inglés (7:29)" }, html: `
       <p class="idea">Un punto fuera de 3 desvíos detecta cambios grandes. Para cambios chicos y sostenidos, las <strong>reglas de corridas</strong> de Western Electric miran patrones: varios puntos seguidos del mismo lado, o varios cerca de los límites.</p>
       <table>
         <tr><th>Regla</th><th>Alarma si...</th></tr>
@@ -257,7 +257,7 @@ n=200: el desvío estimado va de 0.89 a 1.10 (90% de las veces)</code></pre>
     "Estimar cuándo empezó el cambio con el CUSUM y usar el arranque rápido (FIR) después de una alarma",
   ],
   lecciones: [
-    { titulo: "El CUSUM tabular", html: `
+    { titulo: "El CUSUM tabular", video: { id: "3tj8RDafRxI", t: "CUSUM · Prof. Matthias Schonlau, en inglés (5:19)" }, html: `
       <p class="idea">El <strong>CUSUM</strong> (suma acumulada) suma, dato a dato, cuánto se aleja cada valor de la media objetivo, descontando una tolerancia k. Si la suma pasa un umbral h, alarma. Como acumula, un cambio chico, pero sostenido termina sumando lo suficiente.</p>
       <p>Las fórmulas del NIST/SEMATECH e-Handbook, con datos estandarizados (media 0, desvío 1 en control):</p>
       <pre><code>S_alto(t) = max(0, S_alto(t-1) + x(t) - k)     detecta subidas
@@ -292,7 +292,7 @@ demora promedio Shewhart (|z| &gt; 3):  41.7 datos</code></pre>
       <p>Ante un cambio de 1 desvío, el CUSUM detecta en unos 10 datos lo que la regla de 3 desvíos tarda unos 40 en ver. Y no es a costa de más ruido: como vas a ver en la próxima lección, con k = 0,5 y h = 5 su ARL0 es incluso mayor que el de Shewhart.</p>
       <p>Por ejemplo, este código mide la demora desde el cambio. Las corridas que alarmaron en los primeros datos de x[100:] cuentan como detecciones rápidas; con datos reales, una alarma justo después del cambio también puede ser una falsa alarma que coincidió.</p>
     ` },
-    { titulo: "Elegir k y h", html: `
+    { titulo: "Elegir k y h", video: { id: "DoUCxHje4ac", t: "CUSUM control limits · Prof. Matthias Schonlau, en inglés (6:36)" }, html: `
       <p class="idea">k decide <strong>qué tamaño de cambio</strong> buscás detectar mejor, y h decide <strong>cuántas falsas alarmas</strong> tolerás. La regla práctica del NIST: k igual a la mitad del cambio que querés detectar (en desvíos) y h alrededor de 4 o 5.</p>
       <p>Para elegir con números se usa la <strong>aproximación de Siegmund</strong> al ARL de un CUSUM de un lado, con Δ = δ − k (δ es el cambio real) y b = h + 1,166:</p>
       <pre><code>ARL ≈ (exp(-2Δb) + 2Δb - 1) / (2Δ²)     si Δ ≠ 0
@@ -393,7 +393,7 @@ alarma en el dato 128; el cambio habría empezado después del dato 116</code></
     "Comparar EWMA y CUSUM a igual ARL0 y decidir cuál usar en cada caso",
   ],
   lecciones: [
-    { titulo: "El estadístico EWMA", html: `
+    { titulo: "El estadístico EWMA", video: { id: "xlq7cUHxsuE", t: "EWMA · Prof. Matthias Schonlau, en inglés (5:05)" }, html: `
       <p class="idea">El <strong>EWMA</strong> (promedio móvil ponderado exponencialmente) mezcla el dato nuevo con el promedio anterior: z(t) = λ·x(t) + (1 − λ)·z(t−1). Con λ chico recuerda mucho y detecta cambios chicos; con λ = 1 se vuelve Shewhart.</p>
       <p>Según el NIST/SEMATECH e-Handbook, los valores típicos de λ van de 0,2 a 0,3, y los límites son la media más y menos L veces el desvío del EWMA, que crece hasta estabilizarse:</p>
       <pre><code>z(0) = media de la línea base
@@ -543,7 +543,7 @@ for delta in [0.5, 1.0, 2.0]:
     "Detectar cambios de tamaño desconocido con el GLR (razón de verosimilitud generalizada)",
   ],
   lecciones: [
-    { titulo: "El SPRT de Wald", html: `
+    { titulo: "El SPRT de Wald", video: { id: "rpz2DoIF5-E", t: "SPRT: Sequential Probability Ratio Test · Statsig, en inglés (1:59)" }, html: `
       <p class="idea">El <strong>SPRT</strong> (prueba secuencial de razón de probabilidades, de Abraham Wald, 1945) decide entre dos hipótesis mirando un dato por vez. Suma la evidencia a favor de una u otra y frena apenas tiene suficiente, en vez de esperar una muestra fija.</p>
       <p>La evidencia de cada dato es el logaritmo de la <strong>razón de verosimilitud</strong>: cuánto más probable es ese dato bajo H1 que bajo H0. Para datos normales con desvío 1, H0: media 0 contra H1: media δ, queda una fórmula simple:</p>
       <pre><code>evidencia del dato x:   ℓ(x) = δ·x - δ²/2
@@ -967,7 +967,7 @@ sin cambio, alarma en: None</code></pre>
     "Diseñar qué vigilar en un modelo en producción cuando las etiquetas llegan con demora",
   ],
   lecciones: [
-    { titulo: "PSI y KS: comparar distribuciones", html: `
+    { titulo: "PSI y KS: comparar distribuciones", video: { id: "VpQ6MLoRSfY", t: "Kolmogorov-Smirnov Test Explained · NannyML, en inglés (2:59)" }, html: `
       <p class="idea">Un modelo aprende con una distribución de datos y en producción recibe otra que cambia con el tiempo: eso es el <strong>drift</strong>. Las dos medidas más usadas para compararlas son el PSI (índice de estabilidad de la población) y el estadístico KS (Kolmogorov-Smirnov).</p>
       <table>
         <tr><th>Tipo de drift</th><th>Qué cambia</th><th>Se ve sin etiquetas</th></tr>
@@ -1131,7 +1131,7 @@ PSI de los últimos 5 días: [0.261, 0.273, 0.337, 0.415, 0.409]</code></pre>
     "Implementar el mSPRT, una prueba que se puede mirar en cualquier momento sin perder el control del error",
   ],
   lecciones: [
-    { titulo: "El problema de mirar antes de tiempo", html: `
+    { titulo: "El problema de mirar antes de tiempo", video: { id: "O8tJrscC9EE", t: "Peeking at A/B Tests: why it matters, and what to do about it · KDD 2017, en inglés (2:48)" }, html: `
       <p class="idea">En un test A/B, mirar los resultados todos los días y frenar apenas "da significativo" con el umbral de siempre (z &gt; 1,96, o p &lt; 0,05) infla mucho los falsos positivos. Es el mismo problema del módulo 0: cada mirada es una nueva oportunidad de alarmar por azar.</p>
       <p>Simulemos un <strong>test A/A</strong>: las dos versiones son iguales, así que cualquier "ganador" es un falso positivo.</p>
       <pre><code>import numpy as np
