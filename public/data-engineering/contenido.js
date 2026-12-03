@@ -13,7 +13,7 @@ window.TEMARIO = [
       "Correr tu primer código en el laboratorio de la página y leer un mensaje de error",
     ],
     lecciones: [
-      { titulo: "De la planilla al pipeline: qué hace un data engineer", html: `
+      { titulo: "De la planilla al pipeline: qué hace un data engineer", video: { id: "6kEGUCrBEU0", t: "What Are Data Pipelines? · IBM Technology, en inglés (8:29)" }, html: `
         <p class="idea">El agua llega a tu canilla porque alguien construyó caños, filtros y tanques. Con los datos pasa lo mismo: alguien tiene que llevarlos de donde nacen hasta donde se usan, limpios y a tiempo. Ese alguien es el <strong>data engineer</strong> (ingeniero o ingeniera de datos).</p>
       <p>Un caso concreto. La Esquina es un almacén inventado con tres sucursales: Centro, Norte y Sur. Es el mismo del curso <em>Datos con IA</em>. Cada sucursal anota sus ventas en una planilla. Todos los lunes, la dueña quiere saber cuánto vendió cada una.</p>
       <table>
@@ -109,7 +109,7 @@ SyntaxError: unterminated string literal (detected at line 1)</code></pre>
       "Recorrer una lista con for y decidir con if, por ejemplo para sumar el total de cada sucursal",
     ],
     lecciones: [
-      { titulo: "Variables y tipos: ponerle nombre a un dato", html: `
+      { titulo: "Variables y tipos: ponerle nombre a un dato", video: { id: "IJckkwi9La4", t: "Variables en Python: todo lo que tenés que saber · Charly Cimino (5:01)" }, html: `
         <p class="idea">Una variable es como una etiqueta que le pegás a una caja: adentro está el dato, y la etiqueta te deja usarlo después sin volver a escribirlo. Si cambiás lo de adentro, todo lo que usa la etiqueta se entera.</p>
       <p>Así se guarda una venta de La Esquina en variables. El signo <code>=</code> no es "igual" como en matemática: quiere decir "guardá esto con este nombre".</p>
       <pre><code>producto = "Yerba 1 kg"
@@ -557,7 +557,7 @@ with open("resumen.json", encoding="utf-8") as f:
       "Resumir por grupo con GROUP BY y las funciones COUNT, SUM y AVG, y filtrar grupos con HAVING",
     ],
     lecciones: [
-      { titulo: "Qué es una base de datos y cómo se le habla", html: `
+      { titulo: "Qué es una base de datos y cómo se le habla", video: { id: "knVwokXITGI", t: "¿Qué son las bases de datos? · EDteam (21:04)" }, html: `
         <p class="idea">Una planilla sirve mientras es chica y la usa una persona. Cuando son millones de filas, varias personas y programas a la vez, se usa una <strong>base de datos</strong>: un programa que guarda tablas de forma ordenada y responde preguntas rápido. Y se le pregunta en un idioma propio: <strong>SQL</strong>.</p>
       <p>SQL (se dice "ese-cu-ele" o "sícuel") es el lenguaje más usado en datos: casi todas las bases lo entienden. En el curso vas a usar <strong>SQLite</strong>, una base de datos completa que viene adentro de Python, así que no hay que instalar nada:</p>
       <pre><code>import sqlite3
@@ -1074,7 +1074,7 @@ print(r)</code></pre>
       "Apartar las filas malas en una cuarentena en vez de borrarlas",
     ],
     lecciones: [
-      { titulo: "Las 6 dimensiones de la calidad: el diagnóstico", html: `
+      { titulo: "Las 6 dimensiones de la calidad: el diagnóstico", video: { id: "5HcDJ8e9NwY", t: "Data Quality Explained · IBM Technology, en inglés (3:53)" }, html: `
         <p class="idea">"Basura entra, basura sale": si los datos llegan mal, el mejor análisis del mundo da un resultado equivocado. Antes de limpiar, se diagnostica, como un médico que primero revisa y después receta.</p>
       <p>La calidad de los datos se suele medir en seis <strong>dimensiones</strong>. Cada una es una pregunta, y en la planilla sucia de La Esquina hay un ejemplo de casi todas:</p>
       <table>
@@ -1239,7 +1239,7 @@ Buenas: 946 En cuarentena: 1
       "Registrar con logs y controles qué pasó en cada paso, y frenar si algo no cierra",
     ],
     lecciones: [
-      { titulo: "ETL: el pipeline en tres funciones", html: `
+      { titulo: "ETL: el pipeline en tres funciones", video: { id: "OW5OgsLpDCQ", t: "What is ETL (Extract, Transform, Load)? · IBM Technology, en inglés (4:52)" }, html: `
         <p class="idea">Todo lo que viste hasta acá (leer archivos, limpiar, cargar en una base) se arma en una sola cadena que corre de punta a punta. Se llama <strong>ETL</strong>, por sus siglas en inglés: <em>Extract</em> (extraer), <em>Transform</em> (transformar), <em>Load</em> (cargar). Es el pipeline más clásico.</p>
       <p>La clave de un buen pipeline es que cada etapa sea una función separada: así se prueba, se cambia y se arregla una sin tocar las otras.</p>
       <pre><code>import sqlite3
@@ -1406,7 +1406,7 @@ INFO control de suma: total 6270350, coincide</code></pre>
       "Organizar los datos en capas (crudo, limpio y listo para el negocio) y crear vistas con SQL",
     ],
     lecciones: [
-      { titulo: "Dos tipos de base: la de la caja y la de analizar", html: `
+      { titulo: "Dos tipos de base: la de la caja y la de analizar", video: { id: "iw-5kFzIdgY", t: "OLAP vs OLTP · IBM Technology, en inglés (5:26)" }, html: `
         <p class="idea">La base de datos de la caja registradora y la base que usa la dueña para ver cómo le fue en el semestre tienen trabajos opuestos. Una anota ventas de a una, muy rápido; la otra lee millones de ventas para sacar un total. Por eso se arman distinto.</p>
       <table>
         <tr><th></th><th>OLTP: la base del sistema</th><th>OLAP: la base para analizar</th></tr>
@@ -1594,7 +1594,7 @@ Código de salida: 0</code></pre>
       <p>El asterisco quiere decir "todos". Y el final, <code>&gt;&gt; pipeline.log 2&gt;&amp;1</code>, guarda todo lo que el script imprime, incluidos los errores, en un archivo: el log que viste en el módulo de pipelines. Sin eso, si falla a las 6 de la mañana, no queda rastro.</p>
       <p>Una pregunta que siempre hay que hacerse: <strong>¿quién se entera si falla?</strong> cron no avisa a nadie. Por eso los equipos que crecen pasan a un orquestador, el tema de la próxima lección.</p>
       ` },
-      { titulo: "Orquestar: tareas que dependen de otras", html: `
+      { titulo: "Orquestar: tareas que dependen de otras", video: { id: "yeIe0LTbIq8", t: "Apache Airflow Explained · KodeKloud, en inglés (6:18)" }, html: `
         <p class="idea">Un pipeline real no es una tarea: son varias, y algunas tienen que esperar a otras. No podés calcular el resumen antes de cargar las ventas, igual que no podés hornear la torta antes de batir. Ordenar eso, reintentar lo que falla y avisar es <strong>orquestar</strong>.</p>
       <p>Las tareas y sus dependencias forman un <strong>DAG</strong> (grafo dirigido sin ciclos): flechas que van de una tarea a la que la necesita, sin volver nunca atrás.</p>
       <pre><code>extraer_centro ──┐
@@ -1716,7 +1716,7 @@ Falta configurar CLAVE_BASE: el pipeline no puede conectarse</code></pre>
       "Proteger los datos: mínimo privilegio, contraseñas fuera del código y seudonimizar datos personales según la ley",
     ],
     lecciones: [
-      { titulo: "La nube: dónde viven los datos de una empresa grande", html: `
+      { titulo: "La nube: dónde viven los datos de una empresa grande", video: { id: "PQFWQmL3fLY", t: "Data Lake vs. Data Warehouse vs. Data Lakehouse · IBM Technology, en inglés (7:53)" }, html: `
         <p class="idea">Tu warehouse de La Esquina es un archivo en tu computadora. Una empresa con millones de ventas por día no puede depender de una computadora: alquila espacio y potencia en <strong>la nube</strong>, que son centros de datos enormes de empresas como Amazon, Google o Microsoft, y paga por lo que usa, como la luz.</p>
       <table>
         <tr><th>Qué necesitás</th><th>Servicio</th><th>Ejemplos</th></tr>
