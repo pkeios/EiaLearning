@@ -2655,6 +2655,7 @@ description: Arma el informe mensual de ventas en el formato de la empresa,
     'Evaluar en producción con señales de usuarios, monitoreo de drift y tests A/B bien diseñados',
     'Construir y validar un juez LLM: sesgos conocidos, etiquetas binarias con crítica y medición del acuerdo con un experto',
     'Leer benchmarks públicos (contaminación, saturación, ruido) y usarlos solo para preseleccionar modelos antes de tus evals',
+    'Evaluar conversaciones de varios turnos: aprobar la conversación entera, anotar el primer fallo y probar con usuarios simulados o con pruebas N-1',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -2900,6 +2901,29 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
 → Elegís B: igual de bueno para tu tarea, más barato y más rápido.</code></pre>
       <p>Por ejemplo, si el modelo A estaba bastante más arriba en LMArena, eso no cambia la decisión: en tu tarea, con tus casos, rinden igual.</p>
     ` },
+    { titulo: 'Evaluar conversaciones de varios turnos', html: `
+      <p class="idea">Pensalo así: cuando una charla con un vendedor sale mal, casi nunca es por la última frase. Algo se torció antes: no entendió qué querías en el segundo mensaje, y todo lo que siguió fue arrastrando ese error. Evaluar un chatbot es encontrar ese primer momento en que se torció.</p>
+      <p>Hasta ahora evaluaste respuestas sueltas: una pregunta, una respuesta. Pero un asistente real conversa: el usuario aclara, cambia de idea, da un dato en el turno 2 que hace falta en el turno 8. Eso trae problemas nuevos: el bot olvida lo que le dijeron, se contradice o sigue un camino equivocado durante varios turnos. Hamel Husain, en su guía de preguntas frecuentes sobre evals, propone un orden de trabajo:</p>
+      <ol>
+        <li><strong>Empezá simple: aprobado o desaprobado para la conversación entera.</strong> ¿Logró el usuario lo que quería? Leé primero lo que el usuario vio y recién después los detalles técnicos (herramientas, pasos intermedios).</li>
+        <li><strong>Buscá el primer fallo.</strong> Anotá solo el primer error de la conversación: los errores siguientes suelen ser consecuencia de ese. Arreglando el primero, muchas veces desaparecen los demás.</li>
+        <li><strong>Simplificá.</strong> Cuando encuentres un fallo, intentá reproducirlo con un solo turno. Si el bot da mal la política de devoluciones en el turno 4, preguntale directo "¿cuántos días tengo para devolver un producto?". Si falla igual, es un problema de conocimiento, no de la conversación, y lo podés agregar a tus casos de un solo turno, que son más baratos.</li>
+      </ol>
+      <p><strong>Cómo generar casos para probar.</strong> Dos caminos:</p>
+      <table>
+        <tr><th>Método</th><th>Cómo es</th><th>Cuándo conviene</th></tr>
+        <tr><td>Usuario simulado</td><td>Otro LLM hace de cliente con una persona y un objetivo, y conversa con tu bot</td><td>Cuando todavía no tenés conversaciones reales, o para probar situaciones raras</td></tr>
+        <tr><td>Prueba N-1</td><td>Tomás una conversación real, le das al bot los primeros N-1 turnos tal cual pasaron y evaluás solo su respuesta en el turno N</td><td>Casi siempre que tengas datos reales: usa contexto auténtico y es más fácil de repetir</td></tr>
+      </table>
+      <p>La prueba N-1 tiene una ventaja grande: como los turnos anteriores son fijos, podés comparar dos versiones del prompt sobre exactamente el mismo contexto. Con usuarios simulados, cada conversación se va por otro camino y comparar es más difícil.</p>
+      <pre><code>Conversación real (6 turnos) → prueba N-1 sobre el turno 5:
+  contexto fijo: turnos 1 a 4, tal como pasaron
+    (en el turno 2 el cliente dijo "soy de Mendoza")
+  se evalúa:     la respuesta del bot al turno 5
+  criterio:      ¿usa el costo de envío a Mendoza?   aprobado / desaprobado</code></pre>
+      <p><strong>Registrá para poder reconstruir.</strong> Cada conversación necesita un id de sesión, y cada mensaje su posición y su origen (el usuario, el bot, qué herramienta o qué agente). Sin eso no podés volver a armar la conversación para encontrar el primer fallo.</p>
+      <p>Por ejemplo, un bot de una tienda tenía 78% de conversaciones aprobadas. Al anotar el primer fallo de las desaprobadas, la mitad empezaba igual: el bot no guardaba la provincia que el cliente decía al principio y después cotizaba mal el envío. Agregar casos N-1 con ese patrón y arreglar el prompt subió la tasa a 90%.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -2911,6 +2935,7 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     'Agregá a tu app un pulgar arriba o abajo y el registro de señales implícitas (reformulaciones, pedidos de hablar con una persona, respuestas copiadas). Después de una semana calculá las tasas, revisá 20 trazas con señales negativas y convertí los fallos en casos de eval.',
     'Construí un juez LLM para una cualidad de tu app (por ejemplo, "responde exactamente lo que se preguntó"). Etiquetá con críticas 30 casos para el prompt y otros 60 aparte (al menos 20 que fallen). Medí las tasas de verdaderos positivos y negativos, probá el sesgo de posición evaluando pares en los dos órdenes y anotá cuántas iteraciones del prompt necesitaste.',
     'Elegí 2 modelos y buscá su posición en un benchmark público parecido a tu tarea. Después corré 50 casos de tu propio dataset con los dos, calculá el acierto con su error estándar y anotá si el orden de tu eval coincide con el del ranking.',
+    'Tomá 10 conversaciones de varios turnos de tu bot (reales o simuladas), poné aprobado o desaprobado a cada una y anotá el primer fallo de las desaprobadas. Después armá 5 pruebas N-1 con esos fallos y medí cuántas pasan antes y después de tu arreglo.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -2927,6 +2952,7 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     { t: 'Chiang y otros — Chatbot Arena: An Open Platform for Evaluating LLMs by Human Preference', url: 'https://arxiv.org/abs/2403.04132' },
     { t: 'OpenAI — Introducing SWE-bench Verified', url: 'https://openai.com/index/introducing-swe-bench-verified/' },
     { t: 'Cheng y otros — A Survey on Data Contamination for Large Language Models', url: 'https://arxiv.org/abs/2502.14425' },
+    { t: 'Hamel Husain — Evals FAQ: cómo depurar conversaciones de varios turnos', url: 'https://hamel.dev/blog/posts/evals-faq/how-do-i-debug-multi-turn-conversation-traces.html' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -2965,6 +2991,11 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     { q: 'Un modelo saca muy buena nota en las preguntas públicas de un benchmark, pero rinde mucho peor cuando reescribís esas mismas preguntas con otras palabras. ¿Qué sospechás?', opciones: ['Que el modelo es más inteligente que el benchmark', 'Que las preguntas reescritas son más fáciles', 'Contaminación: las preguntas públicas pudieron estar en su entrenamiento y las recuerda', 'Que falta el system prompt'], correcta: 2, explicacion: 'Si cae al cambiar la redacción, la nota medía memoria y no capacidad. Que las reescritas sean más fáciles tienta como explicación, pero entonces rendiría mejor en ellas, no peor.' },
     { q: 'Tu jefe quiere elegir el modelo del agente de programación de la empresa solo por su puntaje en SWE-bench Verified. ¿Qué le advertís?', opciones: ['Que SWE-bench no tiene revisión humana', 'Que SWE-bench mide preferencia de usuarios', 'Que es mejor mirar MMLU', 'Que mide problemas de repositorios de Python con una forma de trabajo concreta: conviene probar los candidatos con tareas de tu propio código'], correcta: 3, explicacion: 'Es un buen punto de partida, pero no es tu código ni tu lenguaje. Decir que no tiene revisión humana tienta, pero la versión Verified justamente fue revisada por personas.' },
     { q: 'Dos modelos rinden igual en tus 200 casos (91% y 90%, con ±2%), pero uno cuesta casi 8 veces más y es más lento. ¿Qué elegís?', opciones: ['El más caro, porque está más arriba en los rankings', 'El más barato y rápido: en tu tarea la diferencia de acierto está dentro del ruido', 'Los dos, uno para cada día', 'Ninguno: esperás al próximo modelo'], correcta: 1, explicacion: 'Si el acierto es igual dentro del ruido, deciden el costo y la latencia. El ranking tienta, pero mide otra cosa: con tus casos, rinden igual.' },
+    { q: 'Tenés 50 conversaciones de varios turnos para evaluar y poco tiempo. ¿Por dónde empezás?', opciones: ['Puntuando cada turno del 1 al 10', 'Con un aprobado o desaprobado por conversación: ¿logró el usuario su objetivo?', 'Leyendo primero las llamadas a herramientas', 'Contando la cantidad de turnos'], correcta: 1, explicacion: 'El juicio global dice rápido qué conversaciones fallaron. Puntuar cada turno tienta por detallado, pero es lento y no te dice si el usuario consiguió lo que quería.' },
+    { q: 'En una conversación desaprobada, el bot se equivoca en el turno 2 y vuelve a fallar en los turnos 5 y 7. ¿Qué anotás primero?', opciones: ['El primer fallo, el del turno 2: los siguientes suelen ser consecuencia de ese', 'Solo el último fallo', 'Los tres por igual desde el principio', 'Ninguno: la conversación es demasiado larga'], correcta: 0, explicacion: 'Arreglar el primer error suele resolver los que arrastra. El último fallo tienta porque es lo que vio el usuario al final, pero suele ser un síntoma, no la causa.' },
+    { q: 'Tu bot da mal la política de devoluciones en el turno 4 de una charla. ¿Qué probás para simplificar?', opciones: ['Alargar la conversación a 10 turnos', 'Cambiar de modelo', 'Preguntarlo directo en un solo turno: si falla igual, es un problema de conocimiento y no de la conversación', 'Borrar los turnos 1 a 3 del historial en producción'], correcta: 2, explicacion: 'Reproducirlo en un turno separa la falta de conocimiento del problema de contexto. Cambiar de modelo tienta como arreglo rápido, pero todavía no sabés dónde está el error.' },
+    { q: 'Querés comparar dos versiones del prompt sobre exactamente el mismo contexto de conversaciones reales. ¿Qué método usás?', opciones: ['Usuarios simulados nuevos para cada versión', 'Preguntas de un solo turno inventadas', 'Leer conversaciones al azar', 'Pruebas N-1: los primeros N-1 turnos reales fijos y evaluar la respuesta del turno N'], correcta: 3, explicacion: 'Con los turnos anteriores fijos, las dos versiones responden al mismo contexto. Los usuarios simulados tientan porque generan muchas charlas, pero cada una toma otro camino y la comparación se ensucia.' },
+    { q: 'Un usuario reporta que el bot olvidó en el turno 8 un dato que le dio en el turno 2, y no podés reconstruir la conversación. ¿Qué te faltó registrar?', opciones: ['El costo de cada llamada', 'Un id de sesión y, en cada mensaje, su posición y su origen', 'La temperatura del modelo', 'Solo la última respuesta'], correcta: 1, explicacion: 'Con id de sesión, posición y origen podés volver a armar la charla completa y encontrar el primer fallo. El costo tienta porque también se registra, pero no te dice qué pasó en la conversación.' },
   ],
 },
 {
