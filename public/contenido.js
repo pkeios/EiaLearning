@@ -1945,6 +1945,7 @@ registrar(final.stop_reason, final.usage)</code></pre>
     'Responder preguntas sobre datos estructurados con text-to-SQL seguro, y saber cuándo usar GraphRAG',
     'Evaluar un RAG por partes: retrieval, fidelidad, relevancia, exactitud y abstención',
     'Elegir y evaluar estrategias de chunking según el tipo de documentos y de preguntas',
+    'Armar una ingesta confiable (OCR, disposición de página, tablas, metadatos) y mantener el índice sincronizado con huellas',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -2141,6 +2142,33 @@ respuesta = llm(f"Pregunta: {pregunta}\\nResultado: {filas}\\nRespondé en una f
             yield {"texto": f"{titulo}\\n{parte}", "seccion": titulo}</code></pre>
       <p><strong>Cómo elegir el tamaño:</strong> depende del contenido, del modelo de embeddings y del tipo de preguntas. Los chunks chicos (128 a 256 tokens) captan detalles puntuales; los grandes (512 a 1.024) dan más contexto. No lo adivines: indexá el mismo corpus con 2 o 3 tamaños o estrategias, corré las mismas preguntas y compará recall@k y la calidad de las respuestas.</p>
       <p><strong>Señales de mal chunking:</strong> respuestas a las que les falta "la otra mitad" (cortaste en el lugar equivocado), fragmentos que mezclan temas (demasiado grandes) o chunks que no se entienden solos, como una tabla sin sus encabezados o un "esto" sin saber qué es.</p>` },
+    { titulo: 'Ingesta: de documentos desordenados a un índice al día', html: `
+      <p class="idea">Pensalo así: la mejor biblioteca del mundo no sirve si los libros entraron con páginas mezcladas, tablas rotas y ediciones viejas que nadie sacó del estante. En un RAG, la <strong>ingesta</strong> (convertir, limpiar, partir e indexar los documentos) pone el techo: ningún buscador ni modelo recupera lo que se perdió al cargar.</p>
+      <p><strong>1. Convertir bien.</strong> Los documentos reales no son texto prolijo:</p>
+      <table>
+        <tr><th>Problema</th><th>Qué pasa si no lo tratás</th><th>Qué hacés</th></tr>
+        <tr><td>PDF escaneado (es una foto, no tiene texto)</td><td>El extractor devuelve vacío y el documento "no existe" para el RAG</td><td>Detectá páginas sin texto y pasalas por <strong>OCR</strong> (reconocimiento de texto en imágenes)</td></tr>
+        <tr><td>Dos columnas, encabezados y pies de página</td><td>Las frases se mezclan entre columnas y "Página 3 de 40" aparece en cada chunk</td><td>Usá un conversor que respete la disposición y el orden de lectura, y sacá encabezados y pies repetidos</td></tr>
+        <tr><td>Tablas</td><td>Quedan números sueltos sin saber a qué fila y columna pertenecen</td><td>Convertí la tabla a Markdown o HTML y no la partas: el chunk lleva la tabla entera con sus encabezados</td></tr>
+      </table>
+      <p>Herramientas como Docling (de código abierto, de IBM) usan modelos de visión para reconocer la disposición de la página y la estructura de las tablas, y devuelven Markdown o JSON. Sea cual sea la que uses, <strong>mirá una muestra del resultado</strong>: abrí 20 documentos convertidos al azar y compará con el original. Es la eval más barata del pipeline.</p>
+      <p><strong>2. Guardar metadatos en cada chunk.</strong> Como mínimo: el id del documento, la fuente, la página, la fecha de la versión y quién puede verlo. Sirven para citar ("página 12 del reglamento"), para filtrar por fecha y para aplicar permisos <em>antes</em> de que el texto llegue al modelo.</p>
+      <p><strong>3. Mantener el índice al día.</strong> Los documentos cambian y se borran. Si reindexás solo lo nuevo, los chunks de la versión vieja siguen en el índice y el modelo responde con la política del año pasado. Una sincronización incremental compara un <strong>hash</strong> del contenido (una huella digital que cambia si cambia una sola letra):</p>
+      <pre><code>import hashlib
+
+ids_actuales = set()
+for doc in documentos_actuales:
+    ids_actuales.add(doc.id)
+    huella = hashlib.sha256(doc.texto.encode()).hexdigest()
+    if indice.huella_de(doc.id) != huella:           # nuevo o modificado
+        indice.borrar(doc_id=doc.id)                 # sacá TODOS sus chunks viejos
+        indice.agregar(partir(doc), doc_id=doc.id, huella=huella)
+
+for doc_id in indice.ids() - ids_actuales:          # documentos que ya no existen
+    indice.borrar(doc_id=doc_id)</code></pre>
+      <p>Así solo volvés a calcular embeddings de lo que cambió, que es lo caro, y nada viejo queda colgado.</p>
+      <p>Por ejemplo, un RAG de recursos humanos respondía mal las vacaciones: el reglamento era un PDF escaneado (el extractor lo leía vacío) y además seguían indexados los chunks de la versión 2024. Pasar las páginas sin texto por OCR y sincronizar con huellas arregló las dos cosas sin tocar el modelo ni el buscador.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -2151,6 +2179,7 @@ respuesta = llm(f"Pregunta: {pregunta}\\nResultado: {filas}\\nRespondé en una f
     'Armá text-to-SQL sobre una base SQLite de ejemplo con un usuario de solo lectura. Escribí 20 preguntas con su resultado esperado y medí cuántas acierta comparando resultados; después agregá descripciones de columnas y 3 ejemplos pregunta → SQL y volvé a medir.',
     'Tomá 30 preguntas para tu RAG, 5 de ellas sin respuesta en los documentos. Calculá recall@5, fidelidad con un juez por afirmación, relevancia y tasa de abstención correcta, y clasificá cada fallo como de retrieval, de generación o de cobertura.',
     'Indexá la misma documentación con tres estrategias: tamaño fijo de 256 tokens, tamaño fijo de 1.024 y por secciones de Markdown con el título en cada chunk. Corré las mismas 30 preguntas y compará recall@5 y la calidad de las respuestas de cada una.',
+    'Tomá 20 documentos de tu RAG al azar, compará la conversión a texto con el original y anotá cuántos tienen texto vacío, columnas mezcladas o tablas rotas. Después modificá uno, borrá otro y corré tu sincronización: verificá que el índice no tenga chunks de la versión vieja ni del borrado.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -2165,6 +2194,7 @@ respuesta = llm(f"Pregunta: {pregunta}\\nResultado: {filas}\\nRespondé en una f
     { t: 'MTEB Leaderboard (comparativa de modelos de embeddings)', url: 'https://huggingface.co/spaces/mteb/leaderboard' },
     { t: 'HNSW: búsqueda aproximada de vecinos con grafos (paper)', url: 'https://arxiv.org/abs/1603.09320' },
     { t: 'Lost in the Middle: How Language Models Use Long Contexts (paper)', url: 'https://arxiv.org/abs/2307.03172' },
+    { t: 'IBM Research — Docling Technical Report (conversión de documentos para RAG)', url: 'https://arxiv.org/abs/2408.09869' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -2200,6 +2230,11 @@ respuesta = llm(f"Pregunta: {pregunta}\\nResultado: {filas}\\nRespondé en una f
     { q: 'Una tabla quedó partida y un chunk tiene filas de números sin los encabezados. ¿Qué problema genera?', opciones: ['Ninguno', 'El chunk no se entiende solo: ni el embedding ni el modelo saben qué significan esos números', 'Solo hace la búsqueda más lenta', 'Mejora la precisión'], correcta: 1, explicacion: 'Las tablas, el código y las listas necesitan cortes que respeten su estructura, o repetir los encabezados en cada parte.' },
     { q: 'Tu RAG de soporte responde bien preguntas sobre el producto actual, pero mezcla instrucciones de la versión vieja que sigue en la base. ¿Qué hacés?', opciones: ['Guardás la versión de cada documento como metadato y filtrás por la versión del usuario al buscar; retirás o marcás lo obsoleto', 'Le pedís al modelo que use solo información nueva', 'Subís el k para que traiga más documentos', 'Cambiás de modelo de embeddings'], correcta: 0, explicacion: 'El modelo no sabe qué documento es viejo si nadie se lo dice. Pedírselo en el prompt tienta porque es rápido, pero sin metadatos no tiene cómo distinguirlos; el filtro en la búsqueda lo resuelve antes de que lleguen.' },
     { q: 'Tus evals muestran recall@5 de 0,9, pero los usuarios se quejan de respuestas incompletas en preguntas que comparan dos productos. ¿Qué revisás?', opciones: ['Nada: el recall es alto', 'Subís la temperatura', 'Si tu dataset de evals tiene preguntas de comparación: probablemente mide casos de un solo documento y no cubre las que necesitan dos', 'Bajás el k a 1'], correcta: 2, explicacion: 'Una métrica alta solo vale para los casos que tu dataset incluye. "Nada, el recall es alto" tienta, pero si el dataset no tiene preguntas de comparación, el número no dice nada sobre ellas.' },
+    { q: 'Tu RAG nunca encuentra nada del reglamento interno, aunque el PDF está cargado. Al revisarlo, el extractor devuelve texto vacío. ¿Qué pasa?', opciones: ['El modelo de embeddings es malo', 'Es un PDF escaneado sin capa de texto: hay que pasarlo por OCR', 'Falta un reranker', 'El chunk es muy chico'], correcta: 1, explicacion: 'Un escaneo es una imagen: sin OCR no hay texto que indexar. El modelo de embeddings tienta, pero no puede representar un texto que nunca llegó.' },
+    { q: 'Tu RAG responde con números de una tabla de precios mezclados entre productos. ¿Qué cambiás en la ingesta?', opciones: ['Partís la tabla en chunks más chicos', 'Sacás las tablas del índice', 'Convertís la tabla a Markdown o HTML y la guardás entera, con sus encabezados, en un chunk', 'Subís la temperatura'], correcta: 2, explicacion: 'Con la estructura y los encabezados, cada número queda atado a su fila y columna. Partirla más tienta para que entre en el chunk, pero separa los números de sus encabezados y empeora el problema.' },
+    { q: 'Actualizaron la política de reintegros, reindexaste el documento nuevo y el asistente sigue citando a veces la versión vieja. ¿Qué falló?', opciones: ['El reranker', 'El prompt', 'La temperatura', 'No borraste los chunks de la versión anterior: tenés que sacar todos los chunks del documento antes de agregar la nueva'], correcta: 3, explicacion: 'Agregar sin borrar deja las dos versiones compitiendo en la búsqueda. El prompt tienta, pero ninguna instrucción arregla que el índice tenga texto viejo.' },
+    { q: 'Reindexar todos los documentos cada noche cuesta mucho en embeddings, aunque cambia el 2% por día. ¿Qué hacés?', opciones: ['Una sincronización incremental: comparás una huella (hash) de cada documento y solo volvés a procesar los que cambiaron, y borrás los que ya no existen', 'Reindexar una vez por mes', 'Usar embeddings más chicos', 'Dejar de actualizar'], correcta: 0, explicacion: 'Con huellas procesás solo lo nuevo o modificado. Reindexar una vez por mes tienta por barato, pero el índice queda desactualizado semanas.' },
+    { q: 'Querés que el asistente cite la página y que cada empleado vea solo los documentos de su área. ¿Qué guardás en cada chunk?', opciones: ['Nada: el modelo lo infiere', 'Solo el texto', 'Metadatos: id del documento, fuente, página, fecha de versión y quién puede verlo', 'El embedding dos veces'], correcta: 2, explicacion: 'Con metadatos citás y filtrás por permisos antes de que el texto llegue al modelo. "El modelo lo infiere" tienta, pero no puede saber la página ni los permisos si no se los guardaste.' },
   ],
 },
 {
