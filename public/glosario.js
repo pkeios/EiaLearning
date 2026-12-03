@@ -172,6 +172,8 @@ window.GLOSARIO = [
   { t: 'Inferencia', d: 'Usar un modelo ya entrenado para obtener respuestas, a diferencia de entrenarlo.', m: 'llms' },
   { t: 'Pre-training', d: 'El primer entrenamiento de un LLM: lee enormes cantidades de texto aprendiendo a adivinar la palabra que sigue.', m: 'llms' },
   { t: 'Benchmark', d: 'Una prueba estándar y pública para comparar modelos entre sí, como un examen que rinden todos.', m: 'llms' },
+  { t: 'Interpretabilidad', d: 'Área que estudia qué pasa dentro de un modelo para entender cómo llega a sus respuestas, en vez de creerle a lo que dice que hizo.', m: 'llms' },
+  { t: 'Feature (interpretabilidad)', d: 'Combinación de neuronas que se activa junta y corresponde a un concepto entendible, como un lugar o una idea. Se encuentran con dictionary learning.', m: 'llms' },
   { t: 'SFT', d: 'Fine-tuning supervisado: seguir entrenando un modelo con ejemplos de "instrucción y respuesta ideal".', m: 'fine-tuning' },
   { t: 'Prompt', d: 'El mensaje con instrucciones que le escribís a un modelo de IA.', m: 'prompting' },
   { t: 'System prompt', d: 'Un mensaje especial, aparte de la conversación, con el rol y las reglas que el modelo tiene que seguir siempre. Por ejemplo: "Sos el asistente de soporte de...".', m: 'prompting' },

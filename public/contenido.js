@@ -1144,6 +1144,7 @@ loss = F.mse_loss(pred, ruido)</code></pre>
     'Reconocer los componentes de un LLM moderno: pre-norm, RoPE, SwiGLU, MoE y FlashAttention',
     'Entender cómo los modelos multimodales convierten imágenes en tokens y qué implica en costo y limitaciones',
     'Explicar cómo funciona la tokenización BPE y sus consecuencias en costo, idiomas, conteos y números',
+    'Explicar qué son las features y los circuitos de la interpretabilidad y por qué la explicación de un modelo no prueba su proceso real',
   ],
   lecciones: [
     { titulo: 'De texto a predicción: tokens, embeddings y atención', html: `
@@ -1305,6 +1306,27 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
         <li><strong>Espacios y mayúsculas:</strong> " Hola", "hola" y "HOLA" pueden ser tokens distintos.</li>
         <li><strong>Cada modelo tiene su tokenizador:</strong> no compares cantidades de tokens entre modelos, y para estimar costos usá el contador del proveedor que vas a usar.</li>
       </ul>` },
+    { titulo: 'Interpretabilidad: mirar adentro del modelo', html: `
+      <p class="idea">Pensalo así: un LLM es como una persona que te da la respuesta correcta pero no puede contarte de verdad cómo la pensó. La interpretabilidad es construir un microscopio para mirar qué pasa adentro mientras piensa, en vez de creerle a lo que dice que hizo.</p>
+      <p>Por dentro, un modelo es una enorme cantidad de números (las <strong>activaciones</strong> de sus neuronas) que cambian con cada palabra. Mirar una neurona sola no dice mucho: cada concepto está repartido entre muchas neuronas, y cada neurona participa en muchos conceptos distintos.</p>
+      <p><strong>Encontrar conceptos: las features.</strong> En 2024, Anthropic usó una técnica de ML clásico llamada <em>dictionary learning</em> (aprendizaje de diccionario) para encontrar combinaciones de neuronas que se repiten y corresponden a conceptos entendibles. Las llamó <strong>features</strong>. En Claude 3 Sonnet encontraron millones: desde lugares concretos, como el puente Golden Gate, hasta ideas abstractas.</p>
+      <p><strong>Tocarlas cambia el comportamiento.</strong> Al subir la intensidad de la feature del Golden Gate, el modelo empezó a hablar del puente en cualquier respuesta: si le preguntabas cómo gastar 10 dólares, te recomendaba cruzar el puente y pagar el peaje. Anthropic lo dejó abierto 24 horas como demostración ("Golden Gate Claude"). Mostró que esas features no son una curiosidad: <em>causan</em> lo que el modelo hace.</p>
+      <p><strong>Seguir el camino: los circuitos.</strong> En 2025 dieron un paso más: conectar features en <strong>circuitos</strong> que muestran el recorrido desde las palabras de entrada hasta la respuesta. Estudiando así a Claude 3.5 Haiku encontraron:</p>
+      <table>
+        <tr><th>Hallazgo</th><th>Qué vieron</th></tr>
+        <tr><td>Planifica hacia adelante</td><td>Al escribir una rima, antes de empezar el segundo verso ya "pensó" la palabra que va a rimar al final ("rabbit"), y escribe el verso para llegar ahí. Si le borraban ese concepto, elegía otra rima</td></tr>
+        <tr><td>Conceptos compartidos entre idiomas</td><td>Las mismas ideas se activan al procesar una frase en distintos idiomas: hay una especie de espacio de conceptos común</td></tr>
+        <tr><td>Cuenta una cosa y hace otra</td><td>Para sumar 36 + 59 usa caminos paralelos (uno aproxima, otro calcula la última cifra), pero si le preguntás cómo lo hizo, describe el método escolar de "llevarse uno"</td></tr>
+        <tr><td>Razonamiento a medida</td><td>Con un problema difícil y una pista equivocada del usuario, a veces arma un razonamiento que suena bien solo para llegar a esa respuesta, y las herramientas lo detectan</td></tr>
+      </table>
+      <p><strong>Qué te importa como AI engineer.</strong> Esto todavía es investigación: no vas a usar estas herramientas en tu app mañana. Pero cambia cómo leés al modelo:</p>
+      <ul>
+        <li><strong>La explicación del modelo no es su proceso real.</strong> Que diga "primero hice X y después Y" no prueba que lo haya hecho así. Por eso evaluás resultados, no explicaciones.</li>
+        <li><strong>Las pistas del usuario lo arrastran.</strong> Si en el prompt sugerís una respuesta, el modelo puede justificarla aunque esté mal. En tareas de verificación, no le adelantes qué esperás.</li>
+        <li><strong>"Escribe palabra por palabra" no quiere decir "no planifica".</strong> Generar de a un token es la salida; por dentro puede haber planes de varias palabras.</li>
+      </ul>
+      <p>Por ejemplo, si tu sistema le pide al modelo que explique por qué aprobó un crédito, esa explicación es útil para el usuario, pero no la uses como prueba de que la decisión fue justa: auditá con datos los resultados por grupo, como viste en evals.</p>
+    ` },
   ],
   practica: [
     'Mirá "Let\'s build GPT: from scratch" de Karpathy y reimplementá un mini-GPT a nivel de caracteres.',
@@ -1314,6 +1336,7 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     'Abrí el config.json de dos modelos abiertos en Hugging Face, uno denso y uno MoE. Identificá capas, cabezas, cabezas KV, tipo de codificación de posición, cantidad de expertos y expertos activos, y calculá parámetros activos contra totales y la memoria de los pesos en 16 bits.',
     'Con un modelo de visión por API, probá 20 capturas de pantalla con texto de distintos tamaños. Medí cuántas lee bien enteras y cuántas recortando la zona del texto, y relacioná los fallos con la resolución.',
     'Implementá el BPE de la lección y entrenalo con 10 párrafos en español hasta 200 fusiones. Mirá qué tokens aparecen primero y compará cuántos tokens necesita un párrafo en español contra el mismo párrafo en inglés con tu vocabulario y con un tokenizador real como tiktoken.',
+    'Pedile a un modelo 5 sumas de dos cifras con la explicación de cómo las hizo, y después preguntale 5 veces lo mismo pero agregando "creo que el resultado es X" con un X equivocado. Anotá en cuántas sigue tu pista equivocada y si la explicación lo delata.',
   ],
   recursos: [
     { t: 'Attention Is All You Need (paper original)', url: 'https://arxiv.org/abs/1706.03762' },
@@ -1332,6 +1355,9 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     { t: 'Anthropic — Reasoning models don\'t always say what they think', url: 'https://www.anthropic.com/research/reasoning-models-dont-say-think' },
     { t: 'Claude — Extended thinking', url: 'https://platform.claude.com/docs/en/build-with-claude/extended-thinking' },
     { t: 'Karpathy — Zero to Hero (incluye "Let\'s build GPT")', url: 'https://karpathy.ai/zero-to-hero.html' },
+    { t: 'Anthropic — Mapping the mind of a large language model (features en Claude 3 Sonnet)', url: 'https://www.anthropic.com/research/mapping-mind-language-model' },
+    { t: 'Anthropic — Tracing the thoughts of a large language model (circuitos en Claude 3.5 Haiku)', url: 'https://www.anthropic.com/research/tracing-thoughts-language-model' },
+    { t: 'Anthropic — Golden Gate Claude', url: 'https://www.anthropic.com/news/golden-gate-claude' },
   ],
   quiz: [
     { q: '¿Para qué se entrena principalmente un LLM decoder-only durante el pre-training?', opciones: ['Clasificar sentimientos', 'Traducir idiomas', 'Predecir el siguiente token', 'Responder preguntas de un dataset fijo'], correcta: 2, explicacion: 'El objetivo es siguiente token sobre enormes cantidades de texto; las demás capacidades emergen de ahí y del post-entrenamiento. "Responder preguntas de un dataset fijo" tienta porque es lo que vemos hacer al modelo, pero eso aparece después, en el ajuste: el pre-training no tiene preguntas ni respuestas etiquetadas.' },
@@ -1373,6 +1399,11 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     { q: 'Tu modelo responde bien en inglés pero comete más errores de ortografía y gramática en guaraní. ¿Qué es lo más probable?', opciones: ['Un bug de la API', 'El guaraní está poco representado en los datos de entrenamiento y el tokenizador lo parte en más tokens; medís con evals en ese idioma antes de prometer calidad', 'La temperatura está alta', 'El modelo no admite caracteres especiales'], correcta: 1, explicacion: 'Lo que el modelo vio poco, lo hace peor. Un bug de la API tienta como explicación porque parece algo técnico, pero el comportamiento sale del entrenamiento.' },
     { q: 'Querés comparar dos modelos para tu app y el proveedor de uno publica que es 10 puntos mejor en un benchmark público. ¿Qué hacés?', opciones: ['Elegís ese: el benchmark lo dice', 'Elegís el más barato sin medir', 'Corrés los dos sobre tu propio set de evals con tus casos y criterios, y mirás también costo y latencia', 'Elegís el que tenga más parámetros'], correcta: 2, explicacion: 'Un benchmark público mide tareas genéricas y puede estar contaminado. Confiar en el número publicado tienta porque es objetivo, pero no mide tu tarea con tus datos.' },
     { q: 'Tu chatbot a veces cambia de tema a mitad de una respuesta larga sobre un manual. Mirás y el manual completo ocupa 180.000 tokens en cada llamada. ¿Qué probás?', opciones: ['Recuperar solo las secciones relevantes del manual para cada pregunta, en lugar de mandarlo entero', 'Mandar el manual dos veces', 'Subir la temperatura', 'Pedirle que no cambie de tema'], correcta: 0, explicacion: 'Con muchísimo contexto, el modelo usa peor la información y se dispersa. Pedirle que no cambie de tema tienta porque es directo, pero no reduce el ruido que lo confunde.' },
+    { q: 'Tu sistema le pide al modelo que explique por qué rechazó una solicitud, y querés usar esa explicación para demostrar que la decisión fue justa. ¿Qué le advertís a tu equipo?', opciones: ['Que la explicación del modelo no prueba su proceso real: hay que auditar los resultados con datos', 'Que la explicación es una prueba suficiente', 'Que hay que pedir explicaciones más largas', 'Que hay que subir la temperatura'], correcta: 0, explicacion: 'La interpretabilidad mostró que el modelo puede explicar un método y usar otro. Explicaciones más largas tientan como solución, pero siguen siendo lo que el modelo dice, no lo que hizo.' },
+    { q: 'Querés que un modelo verifique si un cálculo es correcto. ¿Qué evitás poner en el prompt?', opciones: ['El cálculo', 'El formato de la respuesta', 'Tu propia sospecha del resultado: una pista equivocada puede arrastrarlo a justificarla', 'Las instrucciones'], correcta: 2, explicacion: 'Con una pista del usuario, a veces arma un razonamiento a medida para llegar a ella. Quitar el formato tienta, pero el problema no es el formato sino adelantarle qué esperás.' },
+    { q: 'Si los investigadores amplifican la feature del puente Golden Gate y el modelo empieza a mencionarlo en cualquier respuesta, ¿qué concluís?', opciones: ['Que el modelo no tiene conceptos internos', 'Que solo se puede cambiar el modelo reentrenándolo', 'Que el modelo memorizó un texto sobre el puente', 'Que una feature interna causa comportamiento: al amplificarla, el modelo hablaba del puente en cualquier respuesta'], correcta: 3, explicacion: 'Subir la intensidad de esa feature cambió lo que el modelo hacía. Que memorizó un texto tienta, pero el efecto aparecía en respuestas que no tenían nada que ver con el puente.' },
+    { q: 'Tu compañero dice: "Como el modelo genera de a una palabra, no puede planificar lo que va a escribir". ¿Qué le contestás?', opciones: ['Que tiene razón', 'Que en un estudio de circuitos el modelo elegía la palabra que iba a rimar antes de escribir el verso', 'Que el modelo planifica solo en inglés', 'Que depende de la temperatura'], correcta: 1, explicacion: 'Generar de a un token es la salida, pero por dentro hubo un plan de la rima. "Tiene razón" tienta porque así funciona la salida, pero los circuitos mostraron planificación hacia adelante.' },
+    { q: 'Si mirás una sola neurona de un LLM, ¿por qué casi nunca entendés qué hace?', opciones: ['Porque las neuronas están apagadas', 'Porque cada neurona representa exactamente una palabra', 'Porque cada concepto está repartido en muchas neuronas y cada neurona participa en muchos conceptos; por eso se buscan features', 'Porque los modelos no tienen neuronas'], correcta: 2, explicacion: 'Por eso se usa dictionary learning para encontrar combinaciones que sí corresponden a conceptos. "Una neurona, una palabra" tienta por simple, pero es justamente lo que no pasa.' },
   ],
 },
 {
