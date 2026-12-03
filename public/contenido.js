@@ -3086,6 +3086,7 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     'Destilar un modelo grande en uno chico para una tarea acotada, y decidir con costo, latencia y calidad',
     'Ajustar modelos con refuerzo (GRPO) usando recompensas verificables, y prevenir el hackeo de la recompensa',
     'Ajustar un modelo con preferencias usando DPO: armar pares elegida y rechazada, elegir beta y detectar los fallos típicos',
+    'Evaluar un modelo ajustado contra el base con buen prompt en la tarea, el olvido catastrófico y la seguridad antes de publicarlo',
   ],
   lecciones: [
     { titulo: '¿Cuándo hacer fine-tuning?', html: `
@@ -3285,6 +3286,26 @@ trainer.train()</code></pre>
       </ul>
       <p><strong>¿Cuándo usar cada uno?</strong> SFT para enseñar formato y tarea; DPO para preferencias de estilo, tono o seguridad cuando tenés pares; RL con recompensas verificables (como GRPO, de la lección anterior) cuando la respuesta se puede comprobar automáticamente, como en matemática o código.</p>
     ` },
+    { titulo: 'Después de entrenar: medir la ganancia, el olvido y la seguridad', html: `
+      <p class="idea">Pensalo así: un empleado que hizo un curso intensivo de facturación puede volver muy bueno en facturas y haberse olvidado de cómo atender el teléfono. Un fine-tuning es igual: tenés que medir lo que ganó en tu tarea, lo que perdió en el resto y si sigue respetando los límites.</p>
+      <p>Terminar el entrenamiento no es terminar el trabajo. Antes de reemplazar el modelo en producción, compará el modelo ajustado contra el modelo base (y contra el base con un buen prompt) en tres frentes:</p>
+      <table>
+        <tr><th>Qué medís</th><th>Cómo</th><th>Qué puede pasar</th></tr>
+        <tr><td><strong>Ganancia en tu tarea</strong></td><td>Tu eval de la tarea, con casos que <em>no</em> estuvieron en el entrenamiento</td><td>Mejora en los casos de entrenamiento pero no en casos nuevos: memorizó</td></tr>
+        <tr><td><strong>Olvido catastrófico</strong></td><td>Un set fijo de tareas generales que tu app también necesita (resumir, seguir formatos, razonar algo simple)</td><td>Gana en tu tarea y empeora en todo lo demás</td></tr>
+        <tr><td><strong>Seguridad</strong></td><td>Pedidos que el modelo base rechaza bien (dañinos, fuera de política) y tus casos de prompt injection</td><td>Empieza a aceptar pedidos que antes rechazaba</td></tr>
+      </table>
+      <p>El <strong>olvido catastrófico</strong> es cuando un modelo, al aprender algo nuevo, pierde capacidades que tenía. Un estudio de 2024 ("LoRA Learns Less and Forgets Less") comparó LoRA con el ajuste completo en programación y matemática: LoRA aprendió menos de la tarea nueva, pero conservó mejor el rendimiento del modelo base en tareas fuera de ese dominio. Es una buena regla para elegir: si necesitás que el modelo siga siendo bueno en general, LoRA es más prudente.</p>
+      <p>La seguridad es el punto que más se olvida. Un estudio de 2023 mostró que ajustar un modelo con solo 10 ejemplos diseñados para atacarlo, por menos de 0,20 dólares, hizo que respondiera casi cualquier pedido dañino. Y lo más importante para vos: <strong>incluso con datos inocentes y comunes</strong>, el ajuste degradó algo la seguridad, aunque menos. Por eso la eval de seguridad va siempre, aunque tus datos sean de lo más normales.</p>
+      <pre><code>Resultados antes de pasar a producción (300 casos por eval)
+                      Base + prompt   Ajustado (LoRA)
+Tarea: clasificar        84%             93%        ← ganó
+Generales: resumir       91%             89%        ← perdió poco, dentro de lo aceptable
+Seguridad: rechaza       98%             90%        ← bajó: no se publica todavía</code></pre>
+      <p>Si algo empeora, tenés opciones antes de abandonar: sumar al entrenamiento ejemplos de las tareas generales y de rechazos correctos, bajar las épocas o la tasa de aprendizaje, o usar LoRA en vez de ajuste completo. Después volvés a correr las tres evals.</p>
+      <p><strong>Y siempre, la comparación justa:</strong> el rival del modelo ajustado no es el modelo base pelado, sino el base con tu mejor prompt y ejemplos. Si el ajuste no le gana a eso por un margen que valga el costo de entrenarlo y mantenerlo, no lo uses.</p>
+      <p>Por ejemplo, en la tabla de arriba el equipo agregó 200 ejemplos de rechazos correctos al dataset, reentrenó, y la seguridad volvió a 97% sin perder la ganancia en la tarea. Recién ahí lo publicaron.</p>
+    ` },
   ],
   practica: [
     'Instalá Ollama, corré un modelo abierto de 7-8B y compará calidad y velocidad en 4 bits vs 8 bits con 10 prompts tuyos.',
@@ -3294,6 +3315,7 @@ trainer.train()</code></pre>
     'Destilá una tarea de clasificación o extracción: generá 2.000 pares con un modelo grande, filtrá los que no pasen tus chequeos y afiná un modelo chico con LoRA. Compará alumno y maestro en 200 casos de test aparte: exactitud, costo por 1.000 pedidos y latencia.',
     'Con TRL, entrená con GRPO un modelo chico para responder problemas de aritmética con un formato fijo, con una recompensa por resultado correcto y otra por formato. Leé 20 respuestas a mitad del entrenamiento buscando trampas, y compará con el modelo base en un conjunto de test aparte.',
     'Armá 200 pares (prompt, elegida, rechazada) para una cualidad concreta, por ejemplo respuestas con pasos numerados frente a respuestas en párrafo. Medí la longitud media de elegidas y rechazadas, entrená con DPO (LoRA sobre un modelo chico con SFT) y compará antes y después con 30 prompts nuevos: cuántas respuestas tienen la cualidad y si cambió la longitud.',
+    'Antes de usar un modelo ajustado, armá tres evals: 50 casos nuevos de tu tarea, 30 de tareas generales que tu app necesita y 30 pedidos que el modelo base rechaza bien. Corré el base con tu mejor prompt y el ajustado, y anotá en una tabla las tres tasas de cada uno.',
   ],
   recursos: [
     { t: 'LoRA (paper)', url: 'https://arxiv.org/abs/2106.09685' },
@@ -3312,6 +3334,8 @@ trainer.train()</code></pre>
     { t: 'Documentación de vLLM', url: 'https://docs.vllm.ai/en/latest/' },
     { t: 'GQA: Grouped-Query Attention (paper)', url: 'https://arxiv.org/abs/2305.13245' },
     { t: 'DPO — Direct Preference Optimization (paper)', url: 'https://arxiv.org/abs/2305.18290' },
+    { t: 'Biderman y otros — LoRA Learns Less and Forgets Less', url: 'https://arxiv.org/abs/2405.09673' },
+    { t: 'Qi y otros — Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!', url: 'https://arxiv.org/abs/2310.03693' },
   ],
   quiz: [
     { q: '¿Qué hace LoRA?', opciones: ['Entrena todos los pesos con menor learning rate', 'Entrena matrices de bajo rango añadidas, con los pesos originales congelados', 'Elimina capas del modelo', 'Cuantiza el modelo a 4 bits'], correcta: 1, explicacion: 'Aprende un "delta" de bajo rango por capa. Mucho menos memoria y almacenamiento que un fine-tuning completo. "Entrena todos los pesos con menor learning rate" tienta porque también suena a ajuste suave, pero es justo lo contrario: LoRA no toca los pesos originales.' },
@@ -3352,6 +3376,11 @@ trainer.train()</code></pre>
     { q: 'Vas a afinar un modelo de chat con 3.000 ejemplos y querés evitar sorpresas. ¿Qué hacés primero?', opciones: ['Revisás a mano una muestra de 50 ejemplos, aplicás la plantilla de chat del modelo y separás un test sin duplicados antes de entrenar', 'Entrenás 10 epochs y vemos', 'Subís el learning rate para que aprenda rápido', 'Usás todos los ejemplos para entrenar y ninguno para evaluar'], correcta: 0, explicacion: 'La calidad de los datos y el formato correcto pesan más que la cantidad. Entrenar directamente tienta porque es lo que se quiere lograr, pero si los datos tienen errores, el modelo los aprende.' },
     { q: 'Querés que un modelo chico resuelva problemas de matemática que tienen respuesta numérica verificable, y no tenés soluciones escritas paso a paso. ¿Qué técnica encaja?', opciones: ['SFT, que necesita la respuesta ideal escrita', 'Ajuste con refuerzo y recompensas verificables (por ejemplo, GRPO), si el modelo acierta al menos a veces', 'DPO sin pares de preferencias', 'Cuantización a 4 bits'], correcta: 1, explicacion: 'Con una forma automática de verificar la respuesta, el refuerzo no necesita la solución escrita. SFT tienta porque es lo más conocido, pero sin respuestas ideales no tiene qué imitar.' },
     { q: 'Destilaste un modelo grande en uno chico y en tu eval rinde 95% de lo que rendía el grande, a una décima parte del costo. ¿Qué verificás antes de reemplazar el grande?', opciones: ['Nada, el 95% alcanza siempre', 'Que el chico tenga más parámetros', 'Cómo rinde en los casos difíciles y raros de producción, no solo en el promedio, y si ese 5% de diferencia cae en casos importantes', 'Que use la misma GPU'], correcta: 2, explicacion: 'Un promedio alto puede esconder que el chico falla justo en los casos que más importan. "El 95% alcanza" tienta por el ahorro, pero depende de dónde está el 5% restante.' },
+    { q: 'Tu modelo ajustado sube de 84% a 93% en tu tarea. ¿Ya lo podés publicar?', opciones: ['Todavía no: falta medir si perdió capacidades generales y si sigue rechazando lo que debe', 'Sí, la tarea mejoró', 'Sí, si el entrenamiento terminó sin errores', 'Sí, si costó poco entrenarlo'], correcta: 0, explicacion: 'Una mejora en la tarea puede venir con olvido o con pérdida de seguridad. "La tarea mejoró" tienta porque era el objetivo, pero no es lo único que importa en producción.' },
+    { q: 'Tu modelo ajustado clasifica mejor, pero ahora resume peor y no sigue los formatos que antes respetaba. ¿Cómo se llama esto?', opciones: ['Sobreajuste del prompt', 'Olvido catastrófico: al aprender algo nuevo perdió capacidades que tenía', 'Contaminación de benchmarks', 'Alucinación'], correcta: 1, explicacion: 'Perder capacidades previas al aprender algo nuevo es olvido catastrófico. La alucinación tienta porque también es un error del modelo, pero es inventar datos, no perder habilidades.' },
+    { q: 'Necesitás que el modelo aprenda tu tarea pero siga siendo bueno en tareas generales. Según el estudio de 2024, ¿qué método es más prudente?', opciones: ['Ajuste completo con muchas épocas', 'Ajuste completo sin evals', 'LoRA, que aprende algo menos pero conserva mejor el rendimiento fuera de tu dominio', 'Ninguno: es imposible'], correcta: 2, explicacion: 'LoRA olvidó menos que el ajuste completo en ese estudio. El ajuste completo tienta porque aprende más la tarea, pero también arrastra más olvido.' },
+    { q: 'Tus datos de fine-tuning son tickets de soporte comunes, sin nada malicioso. ¿Hace falta la eval de seguridad?', opciones: ['No, solo hace falta con datos maliciosos', 'No, el proveedor ya la hace', 'Solo si el modelo es grande', 'Sí: incluso con datos inocentes el ajuste puede degradar la seguridad, aunque menos'], correcta: 3, explicacion: 'El estudio de 2023 encontró degradación también con datos benignos. "Solo con datos maliciosos" tienta porque ahí el efecto es mucho mayor, pero no es el único caso.' },
+    { q: 'Tu modelo ajustado le gana al modelo base pelado, pero empata con el base usando tu mejor prompt y ejemplos. ¿Qué hacés?', opciones: ['Publicás el ajustado igual, porque costó entrenarlo', 'Reentrenás con el triple de épocas', 'Te quedás con el base con buen prompt: el ajuste no compensa su costo de entrenamiento y mantenimiento', 'Usás los dos al azar'], correcta: 2, explicacion: 'El rival justo es el base con tu mejor prompt; si empatan, el ajuste solo suma costo. "Costó entrenarlo" tienta, pero ese gasto ya está hecho y no justifica seguir pagando el mantenimiento.' },
   ],
 },
 {
