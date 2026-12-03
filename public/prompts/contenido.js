@@ -12,7 +12,7 @@ window.TEMARIO = [
     "Decidir qué datos no escribís nunca en un chat de IA",
   ],
   lecciones: [
-    { titulo: "Qué es una IA de chat", html: `
+    { titulo: "Qué es una IA de chat", video: { id: "kS0oj5y3LjU", t: "Qué es ChatGPT · LearnFree en Español (2:42)" }, html: `
       <p class="idea">Una IA de chat es un programa al que le escribís como a una persona y te contesta por escrito. Es como un ayudante que leyó muchísimo, que contesta al instante y que nunca te dice "no sé" si no se lo pedís.</p>
       <p>Las más conocidas son tres, y todas tienen una versión gratis:</p>
       <table>
@@ -43,7 +43,7 @@ para mandar por WhatsApp.</code></pre>
       <pre><code>Pedido vago:     Escribime algo sobre el agua.
 Pedido con detalles: Escribime 3 oraciones sobre por qué hay que
                      tomar agua, para un cartel de un gimnasio.</code></pre>` },
-    { titulo: "Qué es un prompt y qué no escribir nunca", html: `
+    { titulo: "Qué es un prompt y qué no escribir nunca", video: { id: "dfrtvMpUKxs", t: "Qué es un prompt: escribí de forma correcta en ChatGPT · LearnFree en Español (4:07)" }, html: `
       <p class="idea">Un <strong>prompt</strong> es el mensaje que le escribís a la IA para pedirle algo. "Prompt engineering" (en castellano, algo como "ingeniería de pedidos") es aprender a escribir esos mensajes para que la respuesta te sirva a la primera o en pocos intentos.</p>
       <p>No hace falta saber programar ni usar palabras mágicas. Un buen prompt se parece a un buen pedido a una persona nueva que no te conoce: dice qué querés, para qué, con qué datos y cómo lo querés recibir. En los próximos módulos vas a armar cada una de esas partes.</p>
       <p><strong>Antes de empezar, una regla de seguridad.</strong> Lo que escribís en un chat sale de tu computadora y queda guardado en los servidores de la empresa. Según la configuración de tu cuenta, puede usarse para entrenar a la IA. Por eso hay cosas que no se escriben nunca:</p>
@@ -98,7 +98,7 @@ Pedido con detalles: Escribime 3 oraciones sobre por qué hay que
     "Pedir lo que querés en positivo, en vez de solo lo que no querés",
   ],
   lecciones: [
-    { titulo: "La tarea: un verbo y un resultado", html: `
+    { titulo: "La tarea: un verbo y un resultado", video: { id: "1peRWxeTrpM", t: "¿Cómo usar ChatGPT? · LearnFree en Español (2:55)" }, html: `
       <p class="idea">El corazón de un prompt es la <strong>tarea</strong>: qué querés que haga la IA. Se escribe con un verbo de acción y el resultado que esperás: "Escribí un mail...", "Resumí este texto en...", "Haceme una lista de...".</p>
       <p>Google, en su curso Prompting Essentials, propone un método de 5 pasos para escribir pedidos. El primero es justamente la tarea. Los vamos a ir viendo en el curso:</p>
       <ol>
@@ -475,7 +475,7 @@ viandas saludables. Empezá así:
     "Decidir cuándo conviene abrir una conversación nueva",
   ],
   lecciones: [
-    { titulo: "Evaluar: las 3 preguntas antes de usar una respuesta", html: `
+    { titulo: "Evaluar: las 3 preguntas antes de usar una respuesta", video: { id: "_N1e9ORDSpg", t: "Consejos para usar correctamente ChatGPT · LearnFree en Español (3:19)" }, html: `
       <p class="idea">Casi nunca la primera respuesta es la perfecta. El cuarto paso del método de Google es <strong>evaluar</strong>: revisar si la respuesta sirve antes de usarla. Y el quinto, <strong>iterar</strong>: volver a pedir con cambios.</p>
       <p>Para evaluar, alcanzan 3 preguntas:</p>
       <table>
@@ -566,7 +566,7 @@ los cambios que te pedí), para que yo lo pegue en un chat nuevo.</code></pre>
     "Verificar un dato importante con una fuente confiable antes de usarlo",
   ],
   lecciones: [
-    { titulo: "Dónde inventa más", html: `
+    { titulo: "Dónde inventa más", video: { id: "AJaKAJilf7Q", t: "¿Qué es una alucinación de IA? · Computer Hoy (3:04)" }, html: `
       <p class="idea">En el módulo 0 viste que la IA escribe lo más probable, y que a veces inventa con seguridad: una <strong>alucinación</strong>. No inventa al azar: hay tipos de respuesta donde pasa mucho más.</p>
       <table>
         <tr><th>Riesgo alto</th><th>Por qué</th><th>Ejemplo</th></tr>
@@ -807,7 +807,7 @@ MENSAJES:
         <tr><td>"La chica de la caja fue re amable"</td><td>Positivo</td><td>Atención</td></tr>
       </table>
       <p><strong>Revisá con una muestra.</strong> Si la tabla tiene muchas filas, elegí 3 o 4 al azar y fijate en el texto original que estén bien. Si esas están bien, es probable que el resto también. Si alguna está mal, revisá todas.</p>` },
-    { titulo: "Transformar y ampliar", html: `
+    { titulo: "Transformar y ampliar", video: { id: "UClaLn9tLuo", t: "Redacción de contenido con ChatGPT · LearnFree en Español (3:34)" }, html: `
       <p class="idea">Transformar es cambiar la forma de un texto sin cambiar lo que dice: traducirlo, corregirlo, cambiarle el tono. Ampliar es lo contrario de resumir: de una idea corta, armar un texto completo. Son otras dos lecciones del curso de DeepLearning.AI.</p>
       <table>
         <tr><th>Transformación</th><th>Pedido</th></tr>
