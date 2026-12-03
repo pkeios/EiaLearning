@@ -3883,6 +3883,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Llamar herramientas sin silencios y conectar el agente a la red telefónica (μ-law a 8 kHz, clear y mark)',
     'Normalizar el texto antes del TTS, corregir pronunciaciones con SSML y usar voces clonadas con consentimiento',
     'Evaluar un agente de voz con llamadas simuladas que varían voz, ruido y contenido, y medir resultados de punta a punta',
+    'Configurar una sesión de voz a voz (server_vad, semantic_vad e interrupciones) y elegir entre ella y la cascada según el caso',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -4034,6 +4035,40 @@ Ambiente: ruido de televisión de fondo.
       <p><strong>Cuándo correrlo:</strong> antes de cada cambio de prompt, de modelo, de voz o de proveedor de STT. Por ejemplo, cambiás a un STT más barato y en tus 40 escenarios la tarea completada baja de 92% a 81%, casi todo en los escenarios con ruido de calle: ahora sabés exactamente qué perdés por el ahorro antes de que lo sufra un cliente.</p>
       <p>Y no reemplaza escuchar llamadas reales: cada semana, escuchá una muestra y convertí los fallos nuevos en escenarios del simulador.</p>
     ` },
+    { titulo: 'Voz a voz en tiempo real: sesiones, detección de turno y cuándo elegirla', html: `
+      <p class="idea">Pensalo así: la cascada STT, LLM y TTS es un equipo de tres personas pasándose papelitos; un modelo de voz a voz es una sola persona que escucha y contesta. Responde más rápido y con mejor entonación, pero ya no ves los papelitos. Esta lección es para saber cómo se arma y cuándo conviene.</p>
+      <p>En la primera lección viste que un modelo <strong>speech-to-speech</strong> recibe audio y devuelve audio. Con la API Realtime de OpenAI, por ejemplo, abrís una <strong>sesión</strong>: una conexión que queda abierta (por WebSocket o WebRTC) por la que mandás el audio del micrófono en trozos y recibís <strong>eventos</strong>: que el usuario empezó a hablar, que terminó, que hay audio de respuesta, que el modelo quiere llamar a una herramienta.</p>
+      <p><strong>La detección de turno la hace el servidor.</strong> Lo que en la cascada armabas vos, acá se configura. Hay dos modos:</p>
+      <table>
+        <tr><th>Modo</th><th>Cómo decide que terminaste</th><th>Qué ajustás</th></tr>
+        <tr><td><code>server_vad</code> (por defecto)</td><td>Por silencio, como el temporizador que viste</td><td><code>threshold</code> (qué tan fuerte tiene que ser el audio para contar como voz; más alto aguanta mejor el ruido), <code>prefix_padding_ms</code> (audio que se guarda de antes de detectar voz) y <code>silence_duration_ms</code> (cuánto silencio marca el fin)</td></tr>
+        <tr><td><code>semantic_vad</code></td><td>Por lo que dijiste: un clasificador estima si la frase está terminada. Si quedó colgada ("quiero pagar la factura de..."), espera más</td><td>Qué tan rápido responde</td></tr>
+      </table>
+      <pre><code>{
+  "type": "session.update",
+  "session": {
+    "type": "realtime",
+    "audio": { "input": { "turn_detection": {
+      "type": "server_vad",
+      "threshold": 0.5,
+      "prefix_padding_ms": 300,
+      "silence_duration_ms": 500,
+      "interrupt_response": true
+    } } }
+  }
+}</code></pre>
+      <p>Con <code>interrupt_response</code>, si el usuario habla encima, el servidor corta la respuesta: la interrupción que en la cascada programabas a mano. Las herramientas se declaran en la misma sesión y el modelo las llama a mitad de la charla.</p>
+      <p><strong>Cuándo elegir cada arquitectura:</strong></p>
+      <table>
+        <tr><th>Necesitás</th><th>Conviene</th></tr>
+        <tr><td>La menor latencia y una voz que suene natural (emoción, ritmo)</td><td>Voz a voz</td></tr>
+        <tr><td>Revisar o filtrar el texto de cada respuesta antes de que suene (cumplimiento, datos sensibles)</td><td>Cascada</td></tr>
+        <tr><td>Cambiar de proveedor de STT, LLM o voz por separado</td><td>Cascada</td></tr>
+        <tr><td>Normalizar montos y fechas en código antes de hablar</td><td>Cascada (en voz a voz el modelo genera el audio directo)</td></tr>
+      </table>
+      <p>En voz a voz igual podés pedir la transcripción del audio del usuario y de las respuestas para tus logs y tus evals: no la usás para controlar cada palabra, pero sí para medir y depurar después.</p>
+      <p>Por ejemplo, un asistente para practicar inglés, donde importan la fluidez y la entonación y no hay datos sensibles, va bien con voz a voz. Un agente de un banco que confirma montos y tiene que pasar por revisión de cumplimiento va mejor en cascada.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -4041,6 +4076,7 @@ Ambiente: ruido de televisión de fondo.
     'Agregá a tu agente de voz una herramienta que tarde 3 segundos a propósito. Medí en 10 turnos cuántos segundos de silencio escucha el usuario sin frase puente y con frase puente, y anotá la mediana de cada caso.',
     'Escribí 15 frases de tu dominio con montos, fechas, horas y siglas, y pasalas por tu TTS sin normalizar y normalizadas en código. Anotá cuántas suenan mal en cada caso.',
     'Armá 10 escenarios de usuario simulado (persona, objetivo, comportamiento, ambiente y criterio de éxito) y corrélos contra tu agente con y sin ruido de fondo. Anotá la tasa de tareas completadas y los cortes al usuario en cada caso.',
+    'Armá una sesión de voz a voz y probá server_vad con silence_duration_ms en 300 y en 800, y después semantic_vad. En 10 frases con pausas a mitad, anotá cuántas veces el agente te cortó con cada configuración.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -4050,6 +4086,8 @@ Ambiente: ruido de televisión de fondo.
     { t: 'W3C — Speech Synthesis Markup Language (SSML) 1.1', url: 'https://www.w3.org/TR/speech-synthesis11/' },
     { t: 'Apple — PolyNorm: normalización de texto para TTS con LLMs', url: 'https://arxiv.org/abs/2511.03080' },
     { t: 'Chen y otros — VoiceBench: Benchmarking LLM-Based Voice Assistants', url: 'https://arxiv.org/abs/2410.17196' },
+    { t: 'OpenAI — Voice activity detection en la API Realtime (server_vad y semantic_vad)', url: 'https://developers.openai.com/api/docs/guides/realtime-vad' },
+    { t: 'OpenAI — Conversaciones de voz con la API Realtime', url: 'https://developers.openai.com/api/docs/guides/realtime-conversations' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -4078,6 +4116,11 @@ Ambiente: ruido de televisión de fondo.
     { q: 'Cambiás a un STT más barato y en tus 40 escenarios la tarea completada baja de 92% a 81%. ¿Qué revisás primero?', opciones: ['En qué escenarios cayó: por ejemplo, si son los de ruido o un acento, para saber exactamente qué perdés', 'El prompt del agente', 'La voz del TTS', 'Nada: 81% es suficiente'], correcta: 0, explicacion: 'Separar por segmento muestra qué usuarios sufren el cambio y te deja decidir con datos. El prompt tienta porque suele ser el sospechoso, pero lo único que cambiaste fue el STT.' },
     { q: '¿Qué es un usuario simulado en las pruebas de un agente de voz?', opciones: ['Un tester humano que llama todos los días', 'Una grabación fija que se reproduce siempre igual', 'Un LLM que hace de cliente siguiendo un guion, con un TTS que lo convierte en audio', 'Un modelo que transcribe las llamadas'], correcta: 2, explicacion: 'El LLM actúa la persona y el objetivo, y el TTS lo hace sonar como una llamada. La grabación fija tienta, pero no puede reaccionar a lo que responde el agente.' },
     { q: 'Querés usar un LLM juez para evaluar si tu agente de voz fue amable en las llamadas simuladas. ¿Qué hacés antes?', opciones: ['Nada: el juez siempre acierta', 'Usar un juez más grande', 'Pedirle que sea estricto', 'Calibrarlo con llamadas que etiquetaste vos y medir cuánto coincide'], correcta: 3, explicacion: 'Sin comparar con tus etiquetas no sabés si el juez mide lo que querés. Un juez más grande tienta, pero también puede equivocarse siempre para el mismo lado.' },
+    { q: 'Tu agente de voz a voz con server_vad corta a los usuarios cuando hacen una pausa para pensar a mitad de frase. ¿Qué probás?', opciones: ['Bajar silence_duration_ms', 'Pasar a semantic_vad o subir silence_duration_ms', 'Subir prefix_padding_ms a 5 segundos', 'Desactivar interrupt_response'], correcta: 1, explicacion: 'Semantic_vad espera más cuando la frase quedó colgada, y más silencio da margen a las pausas. Bajar silence_duration_ms tienta porque responde más rápido, pero corta todavía más.' },
+    { q: 'En un lugar ruidoso, el ruido de fondo dispara turnos falsos del server_vad. ¿Qué ajustás?', opciones: ['Bajás el threshold', 'Desactivás la detección de turno', 'Subís el threshold, para que haga falta audio más fuerte para contar como voz', 'Subís la temperatura'], correcta: 2, explicacion: 'Un umbral más alto ignora ruido más débil. Bajarlo tienta por error de lectura, pero haría que hasta más ruido cuente como voz.' },
+    { q: 'Un banco necesita revisar el texto de cada respuesta antes de que el cliente la escuche. ¿Qué arquitectura elegís?', opciones: ['Voz a voz, porque es más rápida', 'Voz a voz con semantic_vad', 'Cualquiera, da lo mismo', 'Cascada STT, LLM y TTS, que te deja revisar el texto antes del TTS'], correcta: 3, explicacion: 'En la cascada el texto existe antes de sonar y lo podés filtrar. Voz a voz tienta por la latencia, pero genera el audio directo y no hay un texto que revisar antes.' },
+    { q: 'Usás un modelo de voz a voz y querés medir con evals cómo responde. ¿Qué pedís en la sesión?', opciones: ['La transcripción del audio del usuario y de las respuestas, para tus logs', 'Nada: en voz a voz no se puede medir', 'Que hable más lento', 'Desactivar las herramientas'], correcta: 0, explicacion: 'Con las transcripciones podés evaluar y depurar aunque no controles cada palabra. "No se puede medir" tienta porque perdés el texto intermedio, pero las transcripciones lo recuperan para el análisis.' },
+    { q: 'Armás una app para practicar conversación en inglés, donde importan la fluidez y la entonación y no hay datos sensibles. ¿Qué arquitectura elegís?', opciones: ['Cascada, porque es más fácil de medir', 'Voz a voz, por la menor latencia y la entonación más natural', 'Solo texto', 'Cascada sin streaming'], correcta: 1, explicacion: 'Acá pesan la naturalidad y la velocidad, justo lo que da voz a voz. La cascada tienta por controlable, pero ese control no hace falta en este caso y suma latencia.' },
   ],
 },
 {
