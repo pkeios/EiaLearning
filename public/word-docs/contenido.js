@@ -12,7 +12,7 @@ window.TEMARIO = [
     "Escribir y corregir rápido con los atajos de teclado básicos",
   ],
   lecciones: [
-    { titulo: "Word y Google Docs: gratis y casi iguales", html: `
+    { titulo: "Word y Google Docs: gratis y casi iguales", video: { id: "4qKHT8d5nZk", t: "¿Cómo crear un documento de Google? · LearnFree en Español (2:32)" }, html: `
       <p class="idea">Un <strong>procesador de texto</strong> es el programa para escribir documentos: un CV, una carta, un informe, un trabajo práctico. Los dos más usados son Word (de Microsoft) y Google Docs (de Google, en castellano "Documentos de Google"). Funcionan casi igual y los dos tienen versión gratis.</p>
       <table>
         <tr><th>Programa</th><th>Cuenta</th><th>Dónde</th></tr>
@@ -24,7 +24,7 @@ window.TEMARIO = [
 Nombres que sirven:      CV-Ana-Gomez-2026 · Carta-reclamo-luz-marzo · TP-Historia-Revolucion-Mayo</code></pre>
       <p>Por ejemplo, si dentro de seis meses buscás "CV" en tu Google Drive o tu OneDrive, un buen nombre hace que lo encuentres en segundos.</p>
       <p>Las dos herramientas tienen aplicación para el celular, pero para escribir algo largo conviene una computadora. Si no tenés, en muchas bibliotecas y centros comunitarios hay para usar: entrá con tu cuenta y, al irte, cerrá la sesión.</p>` },
-    { titulo: "Compartir, descargar y PDF", html: `
+    { titulo: "Compartir, descargar y PDF", video: { id: "X-Q7_1rZrDU", t: "¿Cómo compartir un documento? (Word 365) · LearnFree en Español (2:06)" }, html: `
       <p class="idea">Un documento se puede compartir de dos formas: mandando un <strong>enlace</strong> (la otra persona lo abre en la nube) o mandando un <strong>archivo</strong> descargado (Word o PDF). Cada una sirve para algo distinto.</p>
       <table>
         <tr><th>Querés...</th><th>Usás</th></tr>
@@ -120,7 +120,7 @@ Nombres que sirven:      CV-Ana-Gomez-2026 · Carta-reclamo-luz-marzo · TP-Hist
 Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
       <p><strong>Saltos de página:</strong> si querés que algo empiece en una página nueva (por ejemplo, un capítulo), insertá un salto de página (Insertar → Salto → Salto de página; en Word, Ctrl + Enter) en vez de apretar Enter muchas veces.</p>
       <p>Por ejemplo, el texto justificado (alineado a los dos márgenes) a veces deja espacios grandes entre palabras: para documentos comunes, la alineación a la izquierda se lee mejor.</p>` },
-    { titulo: "Listas con viñetas y numeradas", html: `
+    { titulo: "Listas con viñetas y numeradas", video: { id: "QsMZ6s9J0_s", t: "Numeración de listas (Word 365) · LearnFree en Español (1:17)" }, html: `
       <p class="idea">Las listas ordenan la información y se leen más rápido que un párrafo. Se usan <strong>viñetas</strong> (puntos) cuando el orden no importa y <strong>números</strong> cuando sí importa, como en una lista de pasos.</p>
       <table>
         <tr><th>Tipo</th><th>Para</th><th>Ejemplo</th></tr>
@@ -176,7 +176,7 @@ Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
     "Agregar números de página, encabezado y pie",
   ],
   lecciones: [
-    { titulo: "Los estilos de título", html: `
+    { titulo: "Los estilos de título", video: { id: "gv5fTEncyMA", t: "Qué es un estilo de texto y cómo colocarlo (Word 2013) · LearnFree en Español (2:01)" }, html: `
       <p class="idea">Un <strong>estilo</strong> es un formato con nombre: "Título 1", "Título 2", "Texto normal". En vez de agrandar y poner en negrita cada título a mano, le aplicás el estilo. Así todos quedan iguales y el programa sabe que es un título.</p>
       <table>
         <tr><th>Estilo</th><th>Para</th></tr>
@@ -266,7 +266,7 @@ Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
     "Agregar texto alternativo a las imágenes para que el documento sea accesible",
   ],
   lecciones: [
-    { titulo: "Tablas", html: `
+    { titulo: "Tablas", video: { id: "OioULCoTWLI", t: "¿Cómo añadir tablas en un documento? (Word 365) · LearnFree en Español (3:24)" }, html: `
       <p class="idea">Una <strong>tabla</strong> ordena información en filas y columnas. Sirve para comparar, para listas con varios datos (nombre, teléfono, horario) y para alinear cosas sin usar espacios.</p>
       <ul>
         <li><strong>Insertar:</strong> Insertar → Tabla y elegís cuántas filas y columnas.</li>
@@ -286,7 +286,7 @@ Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
       </table>
       <p><strong>Tablas para acomodar:</strong> una tabla sin bordes es una buena forma de poner dos cosas lado a lado (por ejemplo, tus datos de contacto en un CV) sin usar espacios. Ojo: para documentos que se leen con lectores de pantalla, las tablas para acomodar pueden confundir, así que usalas con moderación.</p>
       <p>Por ejemplo, si tenés que hacer cuentas con los números de la tabla, conviene una planilla (Excel o Google Sheets) y después pegar el resultado en el documento.</p>` },
-    { titulo: "Imágenes que no desarman el texto", html: `
+    { titulo: "Imágenes que no desarman el texto", video: { id: "9YNAvby9jR4", t: "¿Cómo añadir imágenes? (Word 365) · LearnFree en Español (2:15)" }, html: `
       <p class="idea">Insertar una imagen es fácil; que no desarme todo el texto alrededor es lo que cuesta. La clave es elegir cómo se ubica la imagen respecto del texto.</p>
       <p><strong>Insertar:</strong> Insertar → Imagen, y la elegís de tu computadora, de Drive o de la web.</p>
       <table>
@@ -356,7 +356,7 @@ Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
     "Recuperar una versión anterior con el historial de versiones",
   ],
   lecciones: [
-    { titulo: "Comentarios", html: `
+    { titulo: "Comentarios", video: { id: "IncSnYMity8", t: "¿Cómo comentar un documento? (Word 365) · LearnFree en Español (1:46)" }, html: `
       <p class="idea">Un <strong>comentario</strong> es una nota al margen sobre una parte del texto, sin cambiar el texto. Es la forma ordenada de opinar, preguntar o pedir algo en un documento que escriben varias personas.</p>
       <ul>
         <li><strong>Agregar:</strong> seleccioná el texto → clic derecho → Comentario (o el ícono de globito). En Google Docs, Ctrl + Alt + M.</li>
@@ -371,7 +371,7 @@ Así sí:   una tabla o un tabulador (módulo 3)</code></pre>
       </table>
       <p>Un buen comentario dice qué ves, por qué importa y qué proponés. Así la otra persona puede actuar sin tener que preguntarte de nuevo.</p>
       <p>Por ejemplo, en un trabajo práctico en grupo, los comentarios dejan registro de quién pidió qué. Mucho mejor que diez mensajes de WhatsApp que se pierden.</p>` },
-    { titulo: "Sugerir cambios", html: `
+    { titulo: "Sugerir cambios", video: { id: "CTP27kLgWfc", t: "¿Cómo hacer revisiones a documentos? (Word 365) · LearnFree en Español (1:36)" }, html: `
       <p class="idea">El <strong>modo sugerencia</strong> (Google Docs) o el <strong>control de cambios</strong> (Word) te deja editar el texto de otra persona sin cambiarlo directamente: tus cambios quedan marcados en color y el autor decide si los acepta o los rechaza.</p>
       <ul>
         <li><strong>Google Docs:</strong> arriba a la derecha, el menú de modo (con un lápiz) → Sugerencias.</li>
