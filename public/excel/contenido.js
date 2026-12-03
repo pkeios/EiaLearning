@@ -12,7 +12,7 @@ window.TEMARIO = [
     "Abrir el archivo de práctica del curso y guardar, renombrar y compartir una planilla",
   ],
   lecciones: [
-    { titulo: "Filas, columnas y celdas", html: `
+    { titulo: "Filas, columnas y celdas", video: { id: "viXFxBU41NA", t: "¿Cómo funcionan las columnas y filas? · LearnFree en Español (2:17)" }, html: `
       <p class="idea">Una planilla es una tabla gigante en la pantalla. Sirve para anotar datos y, sobre todo, para que la computadora haga las cuentas por vos: si cambiás un número, el total se actualiza solo.</p>
       <p>Las dos planillas más usadas son <strong>Excel</strong> (de Microsoft) y <strong>Google Sheets</strong> (de Google; en castellano se llama "Hojas de cálculo de Google"). Funcionan casi igual: lo que aprendas en una te sirve en la otra. En el curso, cuando algo cambia entre las dos, te lo marcamos.</p>
       <p>La planilla está hecha de:</p>
@@ -137,7 +137,7 @@ window.TEMARIO = [
       <p><strong>Por qué importa que el valor sea el real.</strong> Si una celda muestra 6.621, pero vale 6621,2777 y la usás en una cuenta, la cuenta usa 6621,2777. Casi siempre está bien. Cuando necesitás que el valor sea redondo de verdad, se usa la función REDONDEAR, que ves en el módulo 3.</p>
       <p>Por ejemplo, si una celda con un precio se ve como ###### no está rota: la columna es demasiado angosta para mostrar el número con su formato. Ensanchala y aparece.</p>
       <p><strong>Formato que ayuda a leer:</strong> negrita para la fila de títulos, un color de fondo suave para los encabezados y los números alineados a la derecha. No hace falta más: muchos colores distraen.</p>` },
-    { titulo: "La tabla ordenada: la base de todo", html: `
+    { titulo: "La tabla ordenada: la base de todo", video: { id: "Drjx4xE576c", t: "¿Cómo añadir una tabla? · LearnFree en Español (1:58)" }, html: `
       <p class="idea">Las funciones, los filtros y las tablas dinámicas de este curso funcionan bien si los datos están en una <strong>tabla ordenada</strong>: una fila por caso, una columna por dato y una sola fila de títulos arriba.</p>
       <p>Las reglas son cinco:</p>
       <ol>
@@ -193,7 +193,7 @@ window.TEMARIO = [
     "Fijar una celda con $ (referencia absoluta) cuando todas las filas tienen que usar el mismo valor",
   ],
   lecciones: [
-    { titulo: "El signo igual y las operaciones", html: `
+    { titulo: "El signo igual y las operaciones", video: { id: "DWHtq8RuuJE", t: "Qué es una fórmula y cómo hacerla en Excel · LearnFree en Español (2:53)" }, html: `
       <p class="idea">Una <strong>fórmula</strong> es una cuenta que escribís en una celda, y siempre empieza con el signo =. En vez de poner el resultado, ponés la cuenta, y la planilla la calcula sola. Si cambia un dato, el resultado cambia también.</p>
       <table>
         <tr><th>Operación</th><th>Signo</th><th>Ejemplo</th><th>Resultado</th></tr>
@@ -472,7 +472,7 @@ window.TEMARIO = [
     "Resaltar automáticamente los valores importantes con formato condicional",
   ],
   lecciones: [
-    { titulo: "Ordenar sin desarmar la tabla", html: `
+    { titulo: "Ordenar sin desarmar la tabla", video: { id: "58YqzMm2CyE", t: "Cómo ordenar una lista alfabéticamente · LearnFree en Español (2:33)" }, html: `
       <p class="idea">Ordenar es poner las filas de menor a mayor (o al revés) según una columna. La regla de oro: se ordena la tabla entera, nunca una sola columna. Si no, cada dato queda en la fila de otra venta.</p>
       <p><strong>Cómo ordenar la tabla entera:</strong></p>
       <table>
@@ -486,7 +486,7 @@ Bien:    V0085   Queso cremoso kg   58800</code></pre>
       <p>Por ejemplo, si ordenás La Esquina por total de mayor a menor, arriba quedan 8 ventas de $58.800: todas de 6 kilos de queso cremoso. Esa sola mirada ya te dice algo del negocio: las ventas más grandes son de queso.</p>
       <p><strong>Ordenar por dos columnas.</strong> Por ejemplo, primero por sucursal y, dentro de cada sucursal, por total. En Excel: Datos → Ordenar (el botón grande) → agregar nivel. En Google Sheets: Ordenar intervalo → "Añadir otra columna de ordenación".</p>
       <p><strong>Un truco para volver al orden original:</strong> como cada venta tiene su número (V0001, V0002...), siempre podés volver a ordenar por la columna A. Si tus datos no tienen una columna así, conviene agregar una con números del 1 en adelante antes de ordenar.</p>` },
-    { titulo: "Filtros: ver solo lo que te interesa", html: `
+    { titulo: "Filtros: ver solo lo que te interesa", video: { id: "XJrJlef68fA", t: "Cómo filtrar datos · LearnFree en Español (1:54)" }, html: `
       <p class="idea">Un <strong>filtro</strong> esconde las filas que no te interesan, sin borrarlas. Por ejemplo, ver solo las ventas de Norte, o solo las pagadas con QR. Cuando sacás el filtro, vuelven todas.</p>
       <table>
         <tr><th>En Excel</th><th>En Google Sheets</th></tr>
@@ -501,7 +501,7 @@ Bien:    V0085   Queso cremoso kg   58800</code></pre>
         <li><strong>Sacar todos los filtros:</strong> volvé a apretar Datos → Filtro (en Google Sheets, Datos → Quitar filtro).</li>
       </ul>
       <p>Por ejemplo, antes de mandarle una planilla a otra persona, fijate que no haya quedado un filtro puesto: si no, puede pensar que faltan datos.</p>` },
-    { titulo: "Formato condicional: que se resalte solo", html: `
+    { titulo: "Formato condicional: que se resalte solo", video: { id: "TkKMUkC6ZDo", t: "Cómo usar el formato condicional · LearnFree en Español (2:16)" }, html: `
       <p class="idea">El <strong>formato condicional</strong> le cambia el color a una celda según su valor. Por ejemplo, que todas las ventas de $10.000 o más se pinten de verde. Si el valor cambia, el color cambia solo.</p>
       <table>
         <tr><th>En Excel</th><th>En Google Sheets</th></tr>
@@ -702,7 +702,7 @@ Total     2891950   1670050   1708350   6270350</code></pre>
       </table>
       <p>Por ejemplo, con esta sola tabla ya tenés una pregunta para la dueña: ¿qué cambió en Norte? Una tabla dinámica no te dice por qué pasan las cosas; te muestra dónde mirar.</p>
       <p><strong>Otros cruces útiles:</strong> categoría y medio de pago, producto y sucursal, tipo de cliente y mes. Probá arrastrando campos: no se rompe nada, porque la tabla dinámica no toca los datos originales.</p>` },
-    { titulo: "Gráficos que se entienden", html: `
+    { titulo: "Gráficos que se entienden", video: { id: "fzGEjvgiP7M", t: "Cómo crear un gráfico · LearnFree en Español (2:11)" }, html: `
       <p class="idea">Un gráfico sirve para que alguien entienda una idea en segundos. Para eso hay que elegir el tipo correcto y ponerle un título que diga la conclusión, no solo el tema.</p>
       <table>
         <tr><th>Querés mostrar</th><th>Gráfico</th><th>Ejemplo</th></tr>
