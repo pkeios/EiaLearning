@@ -12,7 +12,7 @@ window.TEMARIO = [
     "Usar una regla práctica de reparto como punto de partida y ajustarla a tu realidad",
   ],
   lecciones: [
-    { titulo: "Primero, anotar", html: `
+    { titulo: "Primero, anotar", video: { id: "h0Cp6A1hN_M", t: "¿Qué son los ingresos, los gastos y cuáles son los tuyos? · LearnFree en Español (2:47)" }, html: `
       <p class="idea">No se puede ordenar lo que no se ve. El primer paso de las finanzas personales es anotar durante un mes todo lo que entra y todo lo que sale, aunque sea un café. Casi todos se sorprenden con lo que descubren.</p>
       <p>Los programas de educación financiera del Banco Central (BCRA) empiezan justamente por ahí: el presupuesto personal y los tipos de gastos.</p>
       <table>
@@ -35,7 +35,7 @@ window.TEMARIO = [
 04/03   Carga SUBE         Transporte    $  10.000</code></pre>
       <p>Por ejemplo, mucha gente descubre al final del mes que los gastos hormiga suman más que un servicio. No se trata de dejar de tomar café, sino de decidir sabiendo cuánto cuesta.</p>
       <p><strong>Importante:</strong> este curso te ayuda a entender y a hacer cuentas. No es un asesoramiento financiero: para decisiones grandes (una inversión importante, un crédito hipotecario, una deuda que no podés pagar) consultá con un profesional o con los organismos oficiales.</p>` },
-    { titulo: "El presupuesto mensual", html: `
+    { titulo: "El presupuesto mensual", video: { id: "9q3YqYbpeGQ", t: "¿Cómo hacer un presupuesto sencillo? · LearnFree en Español (2:36)" }, html: `
       <p class="idea">El <strong>presupuesto</strong> es un plan: cuánto pensás gastar en cada categoría el mes que viene. Al final del mes lo comparás con lo que gastaste de verdad. La diferencia te dice dónde ajustar.</p>
       <pre><code>Categoría       Previsto      Gastado       Diferencia
 Vivienda        $ 280.000     $ 280.000     $       0
@@ -204,7 +204,7 @@ Fondo de 6 meses: 6 × 350.000 = $ 2.100.000</code></pre>
       <p><strong>Si te parece imposible,</strong> empezá por una meta chica: el equivalente a un mes de gastos, o incluso un monto para la emergencia más probable (una reparación). Cada peso del fondo es un peso que no vas a pedir prestado a tasas altas.</p>
       <p><strong>Qué no es una emergencia:</strong> unas vacaciones, un celular nuevo que querés, una oferta. Para eso son las metas de la lección 3. Si usás el fondo, la prioridad es volver a llenarlo.</p>
       <p>Por ejemplo, si juntás $ 50.000 por mes, un fondo de un mes de gastos fijos ($ 350.000) te lleva 7 meses. Parece mucho, pero en un año ya tenés casi dos meses de colchón.</p>` },
-    { titulo: "Ahorrar primero", html: `
+    { titulo: "Ahorrar primero", video: { id: "FfngHFu-dyU", t: "¿Cómo puedo ahorrar? · BCU Educa, Banco Central del Uruguay (1:14)" }, html: `
       <p class="idea">El truco más efectivo para ahorrar es invertir el orden: en vez de ahorrar lo que sobra a fin de mes, separás el ahorro apenas cobrás. A esto se le dice <strong>pagarte a vos mismo primero</strong>.</p>
       <table>
         <tr><th>Así no</th><th>Así sí</th></tr>
@@ -484,7 +484,7 @@ Bola de nieve: primero tarjeta B ($ 80.000), después préstamo app,
       <p><strong>¿Cuál elegir?</strong> La avalancha es la mejor matemáticamente. Pero si te cuesta sostener el plan, la bola de nieve te da una victoria rápida. Lo peor es no elegir ninguno.</p>
       <p><strong>Renegociar:</strong> si no podés pagar ni los mínimos, hablá con la entidad antes de atrasarte. Muchas ofrecen refinanciaciones (más plazo o una cuota menor). Pedí el CFT y el total de la refinanciación por escrito, y compará con lo que pagabas.</p>
       <p>Por ejemplo, una persona con muchas deudas chicas suele sostener mejor la bola de nieve; con pocas deudas y una muy cara, la avalancha ahorra bastante.</p>` },
-    { titulo: "La Central de Deudores y cuándo pedir ayuda", html: `
+    { titulo: "La Central de Deudores y cuándo pedir ayuda", video: { id: "a7cZZxVJ70k", t: "Central de Deudores del BCRA · Provincia Microcréditos (2:19)" }, html: `
       <p class="idea">El BCRA tiene una <strong>Central de Deudores</strong>: una base pública con la situación de las personas con los bancos y otras entidades. Cualquiera puede consultar la suya gratis en la página del BCRA con su CUIT o CUIL.</p>
       <p>La Central clasifica a cada deudor en situaciones según el atraso: la situación 1 es "normal" (sin atrasos) y los números más altos indican atrasos cada vez mayores. Estar en una situación alta hace muy difícil conseguir crédito.</p>
       <table>
@@ -568,7 +568,7 @@ Bola de nieve: primero tarjeta B ($ 80.000), después préstamo app,
 La plata repartida en 10 inversiones distintas: si una cae 50%, perdés 5%</code></pre>
       <p><strong>Leé los costos:</strong> los fondos cobran una comisión anual, y comprar o vender bonos y acciones tiene comisiones. Una rentabilidad de 10% con 3% de comisiones es en realidad un 7%.</p>
       <p>Por ejemplo, el rendimiento pasado de un fondo no garantiza el futuro: que haya ganado mucho el año pasado no dice cuánto va a ganar este año.</p>` },
-    { titulo: "Con quién invertir y cómo no caer en estafas", html: `
+    { titulo: "Con quién invertir y cómo no caer en estafas", video: { id: "5GBRqdN5rjQ", t: "Advertencia al público inversor sobre estafas virtuales · Comisión Nacional de Valores (1:11)" }, html: `
       <p class="idea">Tan importante como en qué invertís es con quién. En Argentina, quienes ofrecen inversiones en el mercado de capitales tienen que estar registrados en la <strong>CNV</strong> (Comisión Nacional de Valores), el organismo que los controla.</p>
       <p><strong>Antes de invertir con alguien:</strong></p>
       <ul>
