@@ -106,7 +106,7 @@ Devolveme una tabla: qué hice, habilidad y cómo lo diría en un CV.</code></pr
     "Usar la IA para redactar y revisar el CV sin inventar nada",
   ],
   lecciones: [
-    { titulo: "Las partes del CV", html: `
+    { titulo: "Las partes del CV", video: { id: "pCarR2dl6Co", t: "Elementos clave para realizar un CV atractivo y eficaz · Lanbide, servicio público de empleo (4:14)" }, html: `
       <p class="idea">El <strong>CV</strong> (curriculum vitae, o currículum) es un documento corto que cuenta quién sos, qué hiciste y qué sabés hacer. Quien lo lee le dedica muy poco tiempo, así que tiene que ser claro y fácil de recorrer.</p>
       <p>La guía oficial del Gobierno recomienda estas partes, en este orden:</p>
       <ol>
@@ -146,7 +146,7 @@ Vendedora · Feria del barrio (fines de semana) · 2023 a 2025
 - Atendí unas 30 personas por día y cobré en efectivo y con QR.
 - Armé los precios de 50 prendas con mi tía, según el costo y la competencia.
 - Llevé la cuenta de ventas en una planilla y saqué el total de cada mes.</code></pre>` },
-    { titulo: "Redactar y revisar con IA", html: `
+    { titulo: "Redactar y revisar con IA", video: { id: "-S2ON_qHyaM", t: "Errores comunes en una hoja de vida · LearnFree en Español (3:38)" }, html: `
       <p class="idea">La IA es muy útil para pasar tus puntos al formato del CV, corregir la ortografía y hacerte preguntas que te faltan. Lo que no puede es saber qué hiciste: eso se lo das vos, y vos revisás que no agregue nada.</p>
       <p><strong>Un pedido para redactar la experiencia:</strong></p>
       <pre><code>Sos un orientador laboral que ayuda a gente en su primer empleo.
@@ -323,7 +323,7 @@ MI CV:
     "Usar la IA para el borrador y dejarle tu voz y tus datos verdaderos",
   ],
   lecciones: [
-    { titulo: "La carta en tres párrafos", html: `
+    { titulo: "La carta en tres párrafos", video: { id: "Fwx7vGEBvV0", t: "¿Cómo crear una carta de presentación? · LearnFree en Español (3:51)" }, html: `
       <p class="idea">La carta de presentación es un texto corto que acompaña el CV y responde una pregunta: ¿por qué vos para este puesto? No repite el CV: elige dos o tres cosas y las conecta con el aviso.</p>
       <p>No todos los avisos la piden, pero cuando la piden (o cuando escribís a una empresa sin aviso), hace la diferencia. Alcanza con tres párrafos:</p>
       <table>
@@ -434,7 +434,7 @@ MI EXPERIENCIA:
     "Llevar la búsqueda en una planilla con fechas y próximos pasos",
   ],
   lecciones: [
-    { titulo: "Los canales: portales, oficinas y contactos", html: `
+    { titulo: "Los canales: portales, oficinas y contactos", video: { id: "CUIijcbxxAs", t: "Plataformas para buscar trabajo · LearnFree en Español (4:07)" }, html: `
       <p class="idea">No hay un solo lugar para buscar trabajo. Los que consiguen trabajo más rápido suelen combinar varios canales: portales de empleo, oficinas de empleo, redes y, sobre todo, la gente que conocen.</p>
       <table>
         <tr><th>Canal</th><th>Qué es</th><th>Para qué sirve</th></tr>
@@ -528,7 +528,7 @@ reenviar. ¡Gracias!</code></pre>
     "Cuidar tu privacidad y reconocer ofertas falsas dentro de la red",
   ],
   lecciones: [
-    { titulo: "Un perfil que se encuentra", html: `
+    { titulo: "Un perfil que se encuentra", video: { id: "XRJFBFDoH68", t: "¿Cómo crear una cuenta en LinkedIn? · LearnFree en Español (2:47)" }, html: `
       <p class="idea">LinkedIn es una red social para el trabajo. Las empresas y las consultoras la usan para buscar gente. Un perfil completo es como un CV que trabaja solo: te pueden encontrar aunque vos no te hayas postulado.</p>
       <p>La ayuda oficial de LinkedIn recomienda completar las partes principales del perfil. Estas son las que más importan:</p>
       <table>
@@ -620,7 +620,7 @@ Estoy buscando mi primer trabajo en caja y me interesa mucho la empresa.
     "Practicar una entrevista completa con la IA como entrevistador y mejorar con su devolución",
   ],
   lecciones: [
-    { titulo: "Antes: averiguar, organizar y llegar", html: `
+    { titulo: "Antes: averiguar, organizar y llegar", video: { id: "zOR1baFMPuM", t: "¿Cómo prepararte para una entrevista virtual? · LearnFree en Español (3:01)" }, html: `
       <p class="idea">La mitad de una buena entrevista se juega antes: saber a qué empresa vas, qué hace el puesto y llegar a tiempo, tranquilo y con lo necesario.</p>
       <p>La guía oficial del Gobierno recomienda confirmar antes la empresa, el puesto y los datos de la entrevista, y llevar el CV actualizado. Una lista para el día anterior:</p>
       <table>
@@ -724,7 +724,7 @@ Sé exigente, como un entrevistador real.</code></pre>
     "Conocer tus derechos básicos y dónde consultarlos en fuentes oficiales",
   ],
   lecciones: [
-    { titulo: "El seguimiento y los rechazos", html: `
+    { titulo: "El seguimiento y los rechazos", video: { id: "vPF_UCCEpUY", t: "¿Qué es el ghosting laboral? · LearnFree en Español (2:21)" }, html: `
       <p class="idea">Después de una entrevista, un mensaje corto de agradecimiento te diferencia. Y si te dicen que no, cada rechazo trae información para la próxima.</p>
       <p><strong>El mismo día o al día siguiente,</strong> mandá un mensaje corto a quien te entrevistó:</p>
       <pre><code>Hola, Laura. Gracias por la entrevista de hoy para el puesto de cajera.
