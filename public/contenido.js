@@ -1704,6 +1704,7 @@ Tono: amable y breve. Si no sabés el estado del pedido, decilo.
     'Procesar grandes volúmenes con la API de lotes: costo, tiempos y emparejado de resultados',
     'Diseñar prompts que aprovechen el prompt caching y verificarlo con las métricas de uso',
     'Implementar streaming robusto: eventos, argumentos de herramientas parciales, errores a mitad del stream y arquitectura web',
+    'Hacer muchas llamadas en paralelo con un tope de concurrencia, manejar el error 429 según su causa y contar tokens antes de mandar',
   ],
   lecciones: [
     { titulo: 'Anatomía de una llamada', html: `
@@ -1931,6 +1932,40 @@ registrar(final.stop_reason, final.usage)</code></pre>
       </ol>
       <p>En el backend también podés aplicar límites, guardar <em>trazas</em> (el registro de cada conversación) y cortar si el usuario cancela.</p>
       <p><strong>Detalles que conviene registrar:</strong> el <code>stop_reason</code> final (si es <code>max_tokens</code>, la respuesta se cortó) y el uso de tokens del mensaje final, para tus métricas de costo.</p>` },
+    { titulo: 'Muchas llamadas a la vez: concurrencia, límites y el error 429', html: `
+      <p class="idea">Pensalo así: si tenés que hacer 1.000 trámites en una ventanilla, uno detrás de otro tardás todo el día; si mandás a 1.000 personas juntas, te cierran la puerta. Lo que funciona es abrir unas cuantas ventanillas a la vez y respetar el ritmo que te marcan.</p>
+      <p>Clasificar 1.000 reseñas una por una, a 2 segundos cada llamada, son más de 33 minutos. Lanzarlas todas juntas parece la solución, pero chocás con los <strong>límites de tasa</strong> (rate limits) del proveedor y empezás a recibir errores <strong>429</strong> ("demasiados pedidos").</p>
+      <p><strong>Cómo son los límites.</strong> En la API de Anthropic, por ejemplo, se miden por minuto en tres cosas: pedidos, tokens de entrada y tokens de salida, por clase de modelo. La capacidad no se reinicia de golpe cada minuto: se va recargando de forma continua, como un balde que se llena de a poco. Además, una suba brusca de uso puede dar 429 aunque estés por debajo de tu límite: conviene subir el volumen de a poco.</p>
+      <p><strong>La solución: concurrencia con tope.</strong> Lanzás muchas llamadas, pero con un máximo de pedidos "en vuelo" a la vez. En Python se hace con <code>asyncio</code> y un <strong>semáforo</strong>, un contador que deja pasar como máximo N tareas juntas:</p>
+      <pre><code>import asyncio
+from anthropic import AsyncAnthropic
+
+cliente = AsyncAnthropic()
+tope = asyncio.Semaphore(10)          # como máximo 10 pedidos en vuelo
+
+async def clasificar(resena):
+    async with tope:                  # espera turno si ya hay 10 corriendo
+        r = await cliente.messages.create(
+            model=MODELO, max_tokens=20,
+            messages=[{"role": "user", "content": f"Positiva o negativa: {resena}"}],
+        )
+        return r.content[0].text
+
+async def clasificar_todas(resenas):
+    return await asyncio.gather(*(clasificar(r) for r in resenas))</code></pre>
+      <p>Con 10 a la vez, las 1.000 reseñas tardan unos 3 minutos en vez de 33. Si aparecen 429, bajá el tope; si no aparecen nunca, podés subirlo de a poco.</p>
+      <p><strong>Qué hacer con un 429:</strong></p>
+      <table>
+        <tr><th>Situación</th><th>Qué hacés</th></tr>
+        <tr><td>Viene con la cabecera <code>retry-after</code></td><td>Esperás al menos esos segundos antes de reintentar (los SDK oficiales ya reintentan algunos errores con esperas crecientes)</td></tr>
+        <tr><td>Llegaste al tope de gasto de tu cuenta</td><td>No viene con <code>retry-after</code> y reintentar no sirve: frená y avisá, porque no se va a resolver solo</td></tr>
+        <tr><td>Se repite seguido</td><td>Bajá la concurrencia o repartí el trabajo en más tiempo</td></tr>
+      </table>
+      <p>Las respuestas también traen cabeceras con lo que te queda (por ejemplo, cuántos pedidos podés hacer antes del límite): sirven para ajustar el ritmo antes de chocar.</p>
+      <p><strong>Contar tokens antes de mandar.</strong> Las APIs suelen tener una forma de contar los tokens de un mensaje sin generar respuesta (en Anthropic, el endpoint de conteo de tokens). Es una estimación, pero alcanza para decidir si un documento entra, si conviene partirlo o qué modelo usar, sin gastar una llamada completa.</p>
+      <p>Y si nada de esto tiene que estar listo ya, recordá el procesamiento por lotes: el proveedor administra el ritmo por vos y te cobra la mitad.</p>
+      <p>Por ejemplo, un equipo procesaba 20.000 tickets históricos lanzándolos todos juntos y obtenía 30% de errores 429. Con un tope de 15, reintentos que respetaban <code>retry-after</code> y una subida gradual, terminó en 40 minutos sin un solo ticket perdido.</p>
+    ` },
   ],
   practica: [
     'Construí un chatbot de terminal con historial, streaming y un comando /reset. Mostrá tokens y costo estimado de cada turno.',
@@ -1943,6 +1978,7 @@ registrar(final.stop_reason, final.usage)</code></pre>
     'Armá en tu backend un endpoint que reenvíe por SSE el streaming de Claude al navegador. Simulá un error a mitad del stream y mostrá la respuesta parcial con un botón de reintentar; registrá el stop_reason y los tokens del mensaje final.',
     'Tomá 50 pedidos reales de tu app y contá sus tokens de entrada de dos formas: con el contador de tokens del proveedor y con la regla de "palabras dividido 0,75". Anotá el error promedio de la regla y en qué textos se equivoca más (español, código, términos técnicos), y decidí con qué método vas a estimar costos.',
     'Armá un test de regresión para tu extractor: 20 facturas con su JSON esperado. Medí el porcentaje de campos correctos y cuántos reintentos por validación fallida hubo, cambiá una sola cosa del prompt, volvé a medir y dejá el test corriendo en CI para que frene cambios que empeoren el resultado.',
+    'Clasificá 200 textos con la API de tres formas: uno por uno, todos juntos sin tope y con un semáforo de 10. Anotá en cada caso el tiempo total y cuántos errores 429 recibiste.',
   ],
   recursos: [
     { t: 'Documentación de la API de Claude', url: 'https://docs.claude.com/' },
@@ -1955,6 +1991,8 @@ registrar(final.stop_reason, final.usage)</code></pre>
     { t: 'Claude — Visión (imágenes)', url: 'https://platform.claude.com/docs/en/build-with-claude/vision' },
     { t: 'Claude — Soporte de PDF', url: 'https://platform.claude.com/docs/en/build-with-claude/pdf-support' },
     { t: 'Pydantic (validación de datos en Python)', url: 'https://docs.pydantic.dev/latest/' },
+    { t: 'Anthropic — Límites de tasa (rate limits), errores 429 y cabeceras', url: 'https://platform.claude.com/docs/en/api/rate-limits' },
+    { t: 'Anthropic — Contar tokens antes de enviar un mensaje', url: 'https://platform.claude.com/docs/en/build-with-claude/token-counting' },
   ],
   quiz: [
     { q: 'Las APIs de chat son stateless. ¿Qué implica?', opciones: ['Que no guardan logs', 'Que hay que enviar el historial de la conversación en cada llamada', 'Que no se pueden usar en producción', 'Que la respuesta siempre es igual'], correcta: 1, explicacion: 'El modelo solo ve lo que mandás en esa petición. La "memoria" la gestiona tu aplicación. "Que no guardan logs" tienta porque suena parecido, pero stateless habla de la conversación, no de los registros: el proveedor puede guardar logs igual.' },
@@ -1995,6 +2033,11 @@ registrar(final.stop_reason, final.usage)</code></pre>
     { q: 'Tu app muestra la respuesta recién cuando termina y los usuarios se quejan de que "se cuelga" unos 8 segundos. ¿Qué probás primero?', opciones: ['Un modelo más grande', 'Streaming: el usuario ve texto en menos de un segundo aunque la respuesta completa tarde lo mismo', 'Bajar max_tokens a 50', 'Pedir más concurrencia al proveedor'], correcta: 1, explicacion: 'La queja es de latencia percibida, y el streaming la ataca directo. Bajar max_tokens a 50 tienta porque acelera, pero corta las respuestas por la mitad.' },
     { q: 'Tu app usa streaming y a mitad de una respuesta larga se corta la conexión. El usuario ve medio texto. ¿Qué hacés?', opciones: ['Mostrás el medio texto como si estuviera completo', 'Ignorás el error porque ya llegó algo', 'Detectás que el stream no terminó (no llegó el evento final), avisás al usuario y reintentás el pedido completo', 'Desactivás el streaming para siempre'], correcta: 2, explicacion: 'Un stream cortado no tiene stop_reason ni evento final: por eso se puede detectar. Mostrar el medio texto tienta porque "algo es algo", pero el usuario puede creer que esa respuesta incompleta es la correcta.' },
     { q: 'Tenés un prompt de sistema de 6.000 tokens que se repite en 50.000 llamadas por día, y la factura de entrada es la mayor parte del gasto. ¿Qué probás primero?', opciones: ['Acortar el prompt a la mitad sin medir', 'Cambiar a un modelo más grande', 'Usar la API de lotes para el chat en vivo', 'Prompt caching del prefijo fijo, poniendo lo variable al final, y medir tokens cacheados'], correcta: 3, explicacion: 'Un prefijo grande e idéntico en muchas llamadas es el caso ideal para la caché: la lectura cuesta alrededor del 10% del precio normal. Acortar el prompt a ciegas tienta porque baja tokens, pero puede romper la calidad sin que lo notes.' },
+    { q: 'Tenés que clasificar 1.000 reseñas y hacerlo una por una tarda más de media hora. ¿Qué hacés?', opciones: ['Lanzás las llamadas en paralelo con un tope de pedidos en vuelo, por ejemplo con un semáforo', 'Lanzás las 1.000 juntas sin tope', 'Usás un modelo más grande', 'Las procesás de a una pero de noche'], correcta: 0, explicacion: 'Con concurrencia controlada aprovechás el tiempo sin chocar con los límites. Todas juntas sin tope tienta por rápido, pero dispara errores 429 en ráfaga.' },
+    { q: 'Tu proceso recibe un error 429 con la cabecera retry-after: 20. ¿Qué hace tu código?', opciones: ['Reintenta enseguida', 'Abandona ese pedido', 'Cambia de modelo', 'Espera al menos 20 segundos antes de reintentar ese pedido'], correcta: 3, explicacion: 'retry-after dice cuánto esperar; antes de eso es probable que vuelva a fallar. Reintentar enseguida tienta para no perder tiempo, pero suma pedidos rechazados.' },
+    { q: 'Recibís errores 429 sin la cabecera retry-after y los reintentos fallan siempre. Descubrís que llegaste al tope de gasto de la cuenta. ¿Qué hacés?', opciones: ['Frenás el proceso y avisás: reintentar no lo va a resolver hasta que cambie el tope', 'Reintentás más rápido', 'Subís la concurrencia', 'Esperás 5 segundos y reintentás para siempre'], correcta: 0, explicacion: 'El 429 por tope de gasto no se resuelve esperando unos segundos. Reintentar para siempre tienta porque funciona con otros 429, pero acá solo gasta tiempo.' },
+    { q: 'Pasaste de 100 a 10.000 pedidos por minuto de golpe y aparecen 429 aunque estás por debajo de tu límite. ¿Qué explicación revisás?', opciones: ['Que el modelo está caído', 'Que tu clave expiró', 'Que los límites se reinician cada hora', 'Que una suba brusca de uso también puede dar 429: conviene subir el volumen de a poco'], correcta: 3, explicacion: 'La documentación de Anthropic avisa que un aumento brusco puede limitarte aunque estés bajo tu tope. La clave expirada tienta, pero daría otro error, no un 429.' },
+    { q: 'Querés saber si un documento largo entra en el contexto antes de mandarlo, sin pagar una respuesta. ¿Qué usás?', opciones: ['Mandarlo y ver si falla', 'El conteo de tokens de la API, que estima los tokens sin generar respuesta', 'Contar las palabras y multiplicar por 10', 'Partirlo siempre en 100 pedazos'], correcta: 1, explicacion: 'El conteo de tokens te da una estimación sin gastar una llamada completa. Mandarlo y ver si falla tienta por simple, pero gastás una llamada y tiempo.' },
   ],
 },
 {

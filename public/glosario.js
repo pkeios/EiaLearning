@@ -191,6 +191,8 @@ window.GLOSARIO = [
   { t: 'Timeout', d: 'El tiempo máximo que esperás una respuesta antes de darla por perdida.', m: 'apis' },
   { t: 'Backend', d: 'La parte de una app que corre en tu servidor, donde el usuario no la ve. Ahí van las claves y las llamadas a la API.', m: 'apis' },
   { t: 'Frontend', d: 'La parte de una app que corre en el navegador del usuario. Todo lo que está ahí lo puede ver cualquiera.', m: 'apis' },
+  { t: 'Semáforo (programación)', d: 'Contador que deja pasar como máximo N tareas a la vez. Sirve para lanzar muchas llamadas en paralelo sin superar un tope.', m: 'apis' },
+  { t: 'Error 429', d: 'Respuesta de una API que significa "demasiados pedidos": superaste un límite de tasa o de gasto. A veces trae retry-after con cuántos segundos esperar.', m: 'apis' },
   { t: 'Chunk', d: 'Cada pedazo en que se corta un documento largo para poder buscarlo en un RAG.', m: 'rag' },
   { t: 'SQL', d: 'El lenguaje para pedirle datos a una base de datos, por ejemplo: "dame las ventas de marzo".', m: 'rag' },
   { t: 'Ingesta', d: 'Etapa de un RAG que convierte, limpia, parte e indexa los documentos. Si algo se pierde acá, ningún buscador lo recupera después.', m: 'rag' },
