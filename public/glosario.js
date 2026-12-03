@@ -117,6 +117,7 @@ window.GLOSARIO = [
   { t: 'SSML', d: 'Speech Synthesis Markup Language: estándar del W3C con etiquetas para indicarle al sintetizador cómo leer (fechas, pausas, pronunciación exacta).', m: 'voz' },
   { t: 'Usuario simulado', d: 'Un LLM que hace de cliente siguiendo un guion (persona, objetivo y comportamiento) para probar un agente de forma automática y repetible.', m: 'voz' },
   { t: 'Semantic VAD', d: 'Detección de fin de turno que mira las palabras: estima si la frase del usuario está terminada y, si quedó colgada, espera más antes de responder.', m: 'voz' },
+  { t: 'Palabras clave (STT)', d: 'Lista de términos literales que le pasás al sistema de transcripción (productos, siglas, apellidos) para que los reconozca mejor.', m: 'voz' },
   { t: 'Accuracy', d: 'Porcentaje de aciertos sobre el total. Engaña cuando una opción es mucho más común: un detector de spam que dice siempre "no es spam" puede acertar 99% y no servir.', m: 'ml-clasico' },
   { t: 'Bagging', d: 'Entrenar muchos modelos, cada uno con una muestra al azar de los datos, y promediar sus respuestas. Los errores de cada uno se compensan.', m: 'ml-clasico' },
   { t: 'F1', d: 'Un solo número que resume precision y recall. Solo es alto si las dos son altas.', m: 'ml-clasico' },

@@ -3948,6 +3948,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Normalizar el texto antes del TTS, corregir pronunciaciones con SSML y usar voces clonadas con consentimiento',
     'Evaluar un agente de voz con llamadas simuladas que varían voz, ruido y contenido, y medir resultados de punta a punta',
     'Configurar una sesión de voz a voz (server_vad, semantic_vad e interrupciones) y elegir entre ella y la cascada según el caso',
+    'Mejorar el STT en palabras propias, idiomas y acentos con contexto, palabras clave e idiomas esperados, y validar el resultado contra datos conocidos',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -4133,6 +4134,37 @@ Ambiente: ruido de televisión de fondo.
       <p>En voz a voz igual podés pedir la transcripción del audio del usuario y de las respuestas para tus logs y tus evals: no la usás para controlar cada palabra, pero sí para medir y depurar después.</p>
       <p>Por ejemplo, un asistente para practicar inglés, donde importan la fluidez y la entonación y no hay datos sensibles, va bien con voz a voz. Un agente de un banco que confirma montos y tiene que pasar por revisión de cumplimiento va mejor en cascada.</p>
     ` },
+    { titulo: 'Idiomas, acentos y palabras propias: ayudar al STT a entender', html: `
+      <p class="idea">Pensalo así: si un telefonista nuevo atiende sin saber cómo se llaman tus productos, va a anotar "plan premio" cuando el cliente dijo "Plan Premium", y "a efe ipe" cuando dijo AFIP. El STT tiene el mismo problema: transcribe bien las palabras comunes y falla en las tuyas. Se lo podés avisar antes y corregir después.</p>
+      <p><strong>Dónde falla más el STT:</strong></p>
+      <ul>
+        <li><strong>Palabras propias:</strong> nombres de productos, marcas, apellidos, siglas (CUIT, AFIP, DNI).</li>
+        <li><strong>Números y códigos:</strong> números de cuenta, de pedido, patentes.</li>
+        <li><strong>Idioma:</strong> en audios cortos ("sí", "ok") puede detectar mal el idioma, y muchos usuarios mezclan ("quiero hacer el upgrade del plan").</li>
+        <li><strong>Acentos</strong> poco representados en los datos de entrenamiento: lo viste con el WER por segmento.</li>
+      </ul>
+      <p><strong>1. Avisarle antes: contexto, palabras clave e idiomas.</strong> Muchas APIs de transcripción aceptan pistas. La de OpenAI, por ejemplo, acepta tres: un <code>prompt</code> con contexto libre sobre la grabación, <code>keywords</code> con los términos literales que esperás escuchar y <code>languages</code> con los idiomas esperados, para que no tenga que adivinarlos. Los nombres de los parámetros cambian entre proveedores y versiones: revisá la documentación del tuyo.</p>
+      <pre><code>transcripcion = cliente.audio.transcriptions.create(
+    model=MODELO_STT,
+    file=audio,
+    prompt="Llamada de soporte de una empresa de internet argentina.",
+    extra_body={
+        "keywords": ["Plan Premium", "Fibra 300", "CUIT", "AFIP"],
+        "languages": ["es"],
+    },
+)</code></pre>
+      <p>Las palabras clave salen de tu catálogo y de las transcripciones donde más se equivocó: no hace falta poner todo el diccionario, solo lo que de verdad aparece y falla.</p>
+      <p><strong>2. Corregir después: validar contra lo que conocés.</strong> Lo que el STT devuelve todavía es una hipótesis:</p>
+      <table>
+        <tr><th>Dato</th><th>Cómo validarlo</th></tr>
+        <tr><td>Nombre de producto</td><td>Buscar el más parecido en tu catálogo ("plan premio" se convierte en "Plan Premium")</td></tr>
+        <tr><td>CUIT o DNI</td><td>Revisar la cantidad de dígitos (y el dígito verificador del CUIT) antes de usarlo</td></tr>
+        <tr><td>Monto o fecha</td><td>Confirmarlo en voz alta antes de actuar, como viste en "escribir para el oído"</td></tr>
+      </table>
+      <p><strong>3. Responder en el idioma del usuario.</strong> Indicalo en el system prompt: contestá en el idioma en que te hablan y, si el usuario cambia, cambiá con él. Si mezcla términos en inglés de uso común ("upgrade", "router"), no hace falta traducirlos.</p>
+      <p><strong>4. Medir por región.</strong> Juntá audios reales de las regiones donde están tus usuarios (rioplatense, cordobés, del norte, del litoral) y calculá el WER por grupo, antes y después de agregar las pistas.</p>
+      <p>Por ejemplo, un agente de una empresa de internet transcribía "fibra trescientos" como "fibra tres cientos" o "fibras 300" y no encontraba el plan. Agregar "Fibra 300" a las palabras clave y buscar el producto más parecido en el catálogo bajó los errores de producto de 1 cada 6 llamadas a 1 cada 40.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -4141,6 +4173,7 @@ Ambiente: ruido de televisión de fondo.
     'Escribí 15 frases de tu dominio con montos, fechas, horas y siglas, y pasalas por tu TTS sin normalizar y normalizadas en código. Anotá cuántas suenan mal en cada caso.',
     'Armá 10 escenarios de usuario simulado (persona, objetivo, comportamiento, ambiente y criterio de éxito) y corrélos contra tu agente con y sin ruido de fondo. Anotá la tasa de tareas completadas y los cortes al usuario en cada caso.',
     'Armá una sesión de voz a voz y probá server_vad con silence_duration_ms en 300 y en 800, y después semantic_vad. En 10 frases con pausas a mitad, anotá cuántas veces el agente te cortó con cada configuración.',
+    'Grabá 15 frases con nombres de productos, siglas y números de tu dominio, transcribilas sin pistas y con contexto, palabras clave e idioma fijo. Calculá el WER de cada versión y contá cuántos nombres propios salieron bien.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -4152,6 +4185,7 @@ Ambiente: ruido de televisión de fondo.
     { t: 'Chen y otros — VoiceBench: Benchmarking LLM-Based Voice Assistants', url: 'https://arxiv.org/abs/2410.17196' },
     { t: 'OpenAI — Voice activity detection en la API Realtime (server_vad y semantic_vad)', url: 'https://developers.openai.com/api/docs/guides/realtime-vad' },
     { t: 'OpenAI — Conversaciones de voz con la API Realtime', url: 'https://developers.openai.com/api/docs/guides/realtime-conversations' },
+    { t: 'OpenAI — Speech to text: contexto, palabras clave e idiomas en la transcripción', url: 'https://developers.openai.com/api/docs/guides/speech-to-text' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -4185,6 +4219,11 @@ Ambiente: ruido de televisión de fondo.
     { q: 'Un banco necesita revisar el texto de cada respuesta antes de que el cliente la escuche. ¿Qué arquitectura elegís?', opciones: ['Voz a voz, porque es más rápida', 'Voz a voz con semantic_vad', 'Cualquiera, da lo mismo', 'Cascada STT, LLM y TTS, que te deja revisar el texto antes del TTS'], correcta: 3, explicacion: 'En la cascada el texto existe antes de sonar y lo podés filtrar. Voz a voz tienta por la latencia, pero genera el audio directo y no hay un texto que revisar antes.' },
     { q: 'Usás un modelo de voz a voz y querés medir con evals cómo responde. ¿Qué pedís en la sesión?', opciones: ['La transcripción del audio del usuario y de las respuestas, para tus logs', 'Nada: en voz a voz no se puede medir', 'Que hable más lento', 'Desactivar las herramientas'], correcta: 0, explicacion: 'Con las transcripciones podés evaluar y depurar aunque no controles cada palabra. "No se puede medir" tienta porque perdés el texto intermedio, pero las transcripciones lo recuperan para el análisis.' },
     { q: 'Armás una app para practicar conversación en inglés, donde importan la fluidez y la entonación y no hay datos sensibles. ¿Qué arquitectura elegís?', opciones: ['Cascada, porque es más fácil de medir', 'Voz a voz, por la menor latencia y la entonación más natural', 'Solo texto', 'Cascada sin streaming'], correcta: 1, explicacion: 'Acá pesan la naturalidad y la velocidad, justo lo que da voz a voz. La cascada tienta por controlable, pero ese control no hace falta en este caso y suma latencia.' },
+    { q: 'Tu STT transcribe "plan premio" cuando el cliente dice "Plan Premium", y "a efe ipe" en vez de AFIP. ¿Qué agregás primero?', opciones: ['Las palabras clave con tus nombres de productos y siglas, y una búsqueda del más parecido en tu catálogo', 'Un TTS más rápido', 'Más silencio en el fin de turno', 'Un LLM más grande'], correcta: 0, explicacion: 'Avisarle al STT tus términos y corregir contra el catálogo ataca justo esas palabras. El LLM más grande tienta, pero el error ocurre antes, en la transcripción.' },
+    { q: 'Tus usuarios responden muchas veces solo "sí" u "ok", y el STT a veces detecta mal el idioma. ¿Qué hacés?', opciones: ['Pedirles que hablen más', 'Indicar los idiomas esperados en la transcripción, para que no tenga que adivinarlos', 'Desactivar el STT', 'Subir la escala de guía'], correcta: 1, explicacion: 'Con audios cortos la detección automática falla; fijar los idiomas esperados lo evita. Pedirles que hablen más tienta, pero no podés controlar cómo responde la gente.' },
+    { q: 'El STT devuelve un CUIT de 10 dígitos. ¿Qué hace tu agente antes de usarlo?', opciones: ['Lo usa igual', 'Completa el dígito que falta al azar', 'Detecta que es inválido por la cantidad de dígitos (y el verificador) y lo vuelve a pedir o lo confirma en voz alta', 'Lo guarda para después'], correcta: 2, explicacion: 'Validar el formato atrapa errores de transcripción antes de que causen daño. Usarlo igual tienta por rápido, pero un CUIT mal transcripto termina en una operación equivocada.' },
+    { q: 'Un usuario empieza en castellano y a mitad de la llamada pasa al inglés. ¿Qué debería hacer tu agente?', opciones: ['Seguir en castellano siempre', 'Cortar la llamada', 'Pedirle que vuelva al castellano', 'Cambiar al idioma del usuario, como le indicaste en el system prompt'], correcta: 3, explicacion: 'Responder en el idioma en que te hablan es lo natural y se pide en el system prompt. Pedirle que vuelva al castellano tienta por simple, pero empeora la experiencia sin necesidad.' },
+    { q: 'Agregaste palabras clave al STT y querés saber si sirvieron para todos tus usuarios. ¿Qué medís?', opciones: ['El WER promedio de todas las llamadas', 'El WER por región o acento, antes y después del cambio', 'La latencia del TTS', 'La cantidad de palabras clave'], correcta: 1, explicacion: 'Por segmento ves si mejoró para todos o solo para algunos. El promedio tienta porque es un solo número, pero puede esconder que un acento sigue fallando.' },
   ],
 },
 {
