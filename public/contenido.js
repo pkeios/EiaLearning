@@ -5975,6 +5975,7 @@ print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex")
     'Grabar y transcribir llamadas con avisos, sin guardar datos de tarjeta y tratando la voz como dato personal sensible',
     'Separar quién dijo qué en grabaciones con diarización, unirla con la transcripción y medir su error con DER',
     'Diseñar llamadas salientes con consentimiento, detección de contestador ajustada y mensajes claros',
+    'Medir un agente de voz en producción con latencia por etapa y métricas de llamada, y usarlas para decidir qué mejorar primero',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -6306,6 +6307,44 @@ umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados c
       </ul>
       <p>Por ejemplo, una clínica usaba un agente para confirmar turnos. Con el umbral de detección por defecto, el 9% de los pacientes escuchaba un mensaje grabado en vez de una conversación y no confirmaban. Ajustaron el umbral con 300 llamadas reales etiquetadas y agregaron un segundo intento: las confirmaciones subieron 12 puntos.</p>
     ` },
+    { titulo: 'Medir un agente de voz en producción: latencia por etapa y métricas de la llamada', html: `
+      <p class="idea">Pensalo así: si un colectivo llega tarde, saber que "tardó 20 minutos más" no alcanza para arreglarlo. Necesitás saber en qué tramo se demoró. Un agente de voz es una cadena de etapas, y "el agente tarda en contestar" solo se arregla midiendo cada una.</p>
+      <p><strong>1. Latencia por etapa.</strong> Frameworks como Pipecat registran métricas por servicio. Según su documentación: <strong>TTFB</strong> (tiempo hasta el primer byte de cada servicio), <strong>TTFA</strong> (tiempo hasta el primer audio, en el TTS), <strong>TTFAT</strong> (tiempo hasta el primer token de respuesta del LLM, que incluye su tiempo de pensar), el tiempo de agregación de texto (desde el primer token del LLM hasta la primera oración completa que se puede mandar a sintetizar) y el uso: tokens del LLM y caracteres del TTS. Con esos datos de cada turno, el análisis es así:</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(4)
+turnos = 500
+etapas = {                                    # milisegundos por turno, de los logs
+    "fin de turno (VAD)":  rng.normal(300, 40, turnos),
+    "STT final":           rng.normal(150, 30, turnos),
+    "LLM primer token":    rng.lognormal(np.log(350), 0.45, turnos),
+    "texto hasta oración": rng.normal(120, 30, turnos),
+    "TTS primer audio":    rng.normal(110, 20, turnos),
+}
+total = sum(etapas.values())
+for nombre, v in list(etapas.items()) + [("TOTAL voz a voz", total)]:
+    print(f"{nombre:&lt;20} p50={np.percentile(v, 50):5.0f} ms   p95={np.percentile(v, 95):5.0f} ms")</code></pre>
+      <pre><code>Salida:
+fin de turno (VAD)   p50=  299 ms   p95=  367 ms
+STT final            p50=  149 ms   p95=  199 ms
+LLM primer token     p50=  355 ms   p95=  741 ms
+texto hasta oración  p50=  119 ms   p95=  168 ms
+TTS primer audio     p50=  111 ms   p95=  142 ms
+TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
+      <p><strong>Cómo leerlo</strong> (datos simulados): la mediana total es de un segundo, pero uno de cada 20 turnos supera 1,4 segundos. La etapa con más variación es el primer token del LLM: su p95 duplica la mediana. Ahí conviene atacar primero (prompt más corto, caché, modelo más rápido para turnos simples). Ojo: los p95 de las etapas no se suman para dar el p95 total, porque las demoras raras no coinciden siempre en el mismo turno; el total se mide directo.</p>
+      <p>Y no te olvides de las etapas "invisibles": la espera para decidir que el usuario terminó de hablar (detección de fin de turno) suele ser una de las más grandes, y se ajusta con la configuración, no con un modelo más rápido.</p>
+      <p><strong>2. Métricas de la llamada completa.</strong> La latencia dice si el agente es ágil; estas dicen si sirve:</p>
+      <table>
+        <tr><th>Métrica</th><th>Qué mide</th></tr>
+        <tr><td>Resolución sin persona</td><td>Llamadas que el agente resolvió sin transferir</td></tr>
+        <tr><td>Transferencias</td><td>Cuántas se pasan a una persona, y por qué motivo</td></tr>
+        <tr><td>Abandonos</td><td>Usuarios que cortan antes de terminar, y en qué momento de la llamada</td></tr>
+        <tr><td>Interrupciones</td><td>Cuántas veces el usuario habla encima del agente (señal de respuestas largas o lentas)</td></tr>
+        <tr><td>Costo por llamada</td><td>Minutos de STT, tokens del LLM y caracteres del TTS</td></tr>
+      </table>
+      <p>Cruzá las dos: si los abandonos se concentran en llamadas con turnos de más de 2 segundos, encontraste qué arreglar primero.</p>
+      <p>Por ejemplo, un agente de turnos médicos tenía buena latencia promedio, pero el 18% de las llamadas terminaba en abandono. Al separar por etapa, vieron que la consulta a la agenda (una herramienta) tardaba hasta 4 segundos en horas pico y el agente quedaba en silencio. Agregaron una frase de espera y caché de la agenda: los abandonos bajaron a 7%.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -6319,6 +6358,7 @@ umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados c
     'Tomá 20 transcripciones de prueba que incluyan tarjetas, DNI y teléfonos (dictados en números y en palabras), pasalas por tu función de enmascarado y anotá cuántos datos quedaron sin tapar. Agregá una regla o un detector para los que fallaron y volvé a medir.',
     'Tomá 5 grabaciones con 2 o más hablantes, diarizalas y juntá los turnos con las palabras del STT. Revisá a mano 1 minuto de cada una y anotá cuántos segundos quedaron atribuidos al hablante equivocado y en qué situaciones.',
     'Etiquetá 50 grabaciones de inicios de llamada como persona o contestador y medí la duración del primer tramo de voz. Probá 3 umbrales, anotá en una tabla los dos tipos de error y elegí uno justificando qué error cuesta más en tu caso.',
+    'Registrá en tu agente de voz la latencia de cada etapa para al menos 100 turnos. Calculá p50 y p95 por etapa y del total, anotá cuál etapa tiene más variación y cruzá esos datos con las llamadas abandonadas.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -6339,6 +6379,7 @@ umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados c
     { t: 'pyannote.metrics — definición del DER', url: 'https://pyannote.github.io/pyannote-metrics/reference.html' },
     { t: 'FCC — Declaratory Ruling FCC 24-17 (voces de IA y TCPA, PDF)', url: 'https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf' },
     { t: 'Twilio — Answering Machine Detection', url: 'https://www.twilio.com/docs/voice/answering-machine-detection' },
+    { t: 'Pipecat — Metrics (TTFB, TTFA, TTFAT y uso)', url: 'https://docs.pipecat.ai/pipecat/fundamentals/metrics' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -6397,6 +6438,11 @@ umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados c
     { q: '¿Qué mide básicamente la detección de contestador según la documentación de Twilio?', opciones: ['El idioma', 'Los tiempos de habla y silencio del saludo', 'El volumen', 'El número de teléfono'], correcta: 1, explicacion: 'Un saludo humano es corto; uno grabado, largo. El número de teléfono tienta como pista, pero no dice quién atendió.' },
     { q: 'Tu agente va a dejar un mensaje en el contestador de un paciente. ¿Qué no debería incluir?', opciones: ['Datos sensibles, como el resultado de un estudio, porque no sabés quién lo va a escuchar', 'Quién llama', 'El motivo general', 'Cómo devolver el llamado'], correcta: 0, explicacion: 'El contestador lo puede escuchar cualquiera de la casa. El motivo general tienta como dato a evitar, pero sin él el mensaje no sirve.' },
     { q: 'Una persona atiende y le dice a tu agente: "No me llamen más". ¿Qué hace el agente?', opciones: ['Insiste con la oferta una vez más', 'Corta sin decir nada', 'Confirma que la va a sacar de la lista, lo registra y termina la llamada con cortesía', 'Le pide que lo diga por escrito'], correcta: 2, explicacion: 'Respetar el pedido y registrarlo es obligación y buena práctica. Insistir una vez tienta porque "quizás cambia de idea", pero es justo lo que genera quejas y sanciones.' },
+    { q: 'Los usuarios dicen que el agente tarda en contestar. ¿Qué hacés primero?', opciones: ['Medir la latencia de cada etapa (fin de turno, STT, LLM, TTS) para ver cuál pesa más', 'Cambiar todos los proveedores', 'Usar un modelo más chico', 'Acortar el saludo'], correcta: 0, explicacion: 'Sin saber qué etapa demora, cualquier cambio es a ciegas. Un modelo más chico tienta porque el LLM suele ser lento, pero quizás el problema es la detección de fin de turno.' },
+    { q: 'El p50 total es 1 segundo, pero el p95 es 1,4. ¿Qué etapa atacás primero?', opciones: ['La de menor promedio', 'La que tiene más variación entre su p50 y su p95', 'El TTS siempre', 'Ninguna, 1 segundo está bien'], correcta: 1, explicacion: 'La cola del p95 viene de la etapa más variable. "1 segundo está bien" tienta por el promedio, pero 1 de cada 20 turnos se siente lento.' },
+    { q: 'Sumaste los p95 de cada etapa y te dio más que el p95 total que mediste. ¿Por qué?', opciones: ['Hay un error en los logs', 'El total está mal medido', 'Falta una etapa', 'Porque las demoras raras de cada etapa no coinciden siempre en el mismo turno; el p95 total se mide directo'], correcta: 3, explicacion: 'Los percentiles no se suman. Pensar que hay un error tienta, pero es lo esperable: sumar p95 de etapas sobreestima el total.' },
+    { q: 'Querés saber si tu agente de voz realmente sirve, más allá de la velocidad. ¿Qué medís?', opciones: ['La cantidad de palabras por respuesta', 'Solo la latencia', 'El volumen del audio', 'Resolución sin persona, transferencias, abandonos e interrupciones'], correcta: 3, explicacion: 'Un agente rápido que no resuelve no sirve. Solo la latencia tienta porque es fácil de medir, pero no dice si el usuario logró lo que quería.' },
+    { q: 'Los abandonos se concentran en llamadas donde una herramienta tarda 4 segundos y el agente queda en silencio. ¿Qué cambiás?', opciones: ['Nada, es la herramienta', 'Cortar la llamada si tarda', 'Agregar una frase de espera mientras la herramienta responde y acelerarla, por ejemplo con caché', 'Subir el volumen'], correcta: 2, explicacion: 'El silencio largo hace que el usuario piense que se cortó. "Es la herramienta" tienta para no tocar el agente, pero el usuario no distingue de quién es la demora.' },
   ],
 },
 {
