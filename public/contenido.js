@@ -5356,6 +5356,7 @@ pedidos normales rechazados por error: 3%</code></pre>
     'Decidir cuándo derivar a una persona y hacer una transferencia tibia con un resumen que evite que el cliente repita todo',
     'Grabar y transcribir llamadas con avisos, sin guardar datos de tarjeta y tratando la voz como dato personal sensible',
     'Separar quién dijo qué en grabaciones con diarización, unirla con la transcripción y medir su error con DER',
+    'Diseñar llamadas salientes con consentimiento, detección de contestador ajustada y mensajes claros',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -5658,6 +5659,35 @@ A: A-4512.</code></pre>
       </table>
       <p>Por ejemplo, un equipo de calidad quería verificar que los vendedores leyeran el aviso legal. Con diarización en un canal, el 12% de las llamadas salía mal atribuido. Pidieron a la central grabar en estéreo, y el chequeo pasó a ser casi perfecto sin cambiar nada más.</p>
     ` },
+    { titulo: 'Llamadas salientes: consentimiento, contestadores y mensajes', html: `
+      <p class="idea">Pensalo así: cuando alguien te llama, lo atendés porque quisiste. Cuando tu agente llama, es él quien interrumpe a otra persona. Eso cambia todo: hace falta permiso, hay que saber si atendió una persona o un contestador, y lo que se dice tiene que estar pensado para alguien que no esperaba la llamada.</p>
+      <p><strong>1. Consentimiento: lo primero, antes de escribir código.</strong> En Estados Unidos, la FCC aclaró en febrero de 2024 (resolución FCC 24-17) que las voces generadas por IA cuentan como "voz artificial" bajo la ley TCPA. Por eso, llamar con ellas a un número residencial o celular requiere el <strong>consentimiento previo expreso</strong> de quien recibe la llamada, salvo emergencias o excepciones. Otros países tienen reglas parecidas sobre llamadas automatizadas y registros de "no llamar". Definilo con quien lleva lo legal en cada país donde llames, y guardá cuándo y cómo dio permiso cada persona.</p>
+      <p><strong>2. ¿Atendió una persona o un contestador?</strong> Las plataformas de telefonía ofrecen <strong>detección de contestador</strong> (AMD). La documentación de Twilio explica cómo funciona: aísla la voz del saludo y mide los tiempos de habla y de silencio. Una persona suele decir algo corto ("¿Hola?") y esperar; un contestador habla varios segundos ("Hola, te comunicaste con..."). El dilema está en dónde cortar:</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(1)
+humanos = rng.normal(1.0, 0.4, 1000).clip(0.2)       # "¿Hola?": saludos cortos (segundos)
+contestadores = rng.normal(3.5, 1.2, 1000).clip(0.8)  # "Hola, te comunicaste con..."
+
+for umbral in [1.5, 2.0, 2.5]:
+    humano_como_maquina = np.mean(humanos &gt; umbral)
+    maquina_como_humano = np.mean(contestadores &lt;= umbral)
+    print(f"umbral {umbral}s: personas tratadas como contestador {humano_como_maquina:5.1%}   "
+          f"contestadores tratados como persona {maquina_como_humano:5.1%}")</code></pre>
+      <pre><code>Salida:
+umbral 1.5s: personas tratadas como contestador  8.7%   contestadores tratados como persona  4.2%
+umbral 2.0s: personas tratadas como contestador  0.6%   contestadores tratados como persona 10.5%
+umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados como persona 20.8%</code></pre>
+      <p>Los datos son simulados, pero el dilema es real: con un umbral corto colgás o le dejás un mensaje grabado a personas reales; con uno largo, tu agente se pone a conversar con contestadores. Elegí según qué error cuesta más en tu caso, y medilo con llamadas reales.</p>
+      <p><strong>3. Dejar un mensaje.</strong> Si querés dejar un mensaje en el contestador, hay que esperar al pitido: Twilio ofrece un modo que espera el final del saludo y devuelve, por ejemplo, <code>machine_end_beep</code>. El mensaje tiene que entenderse solo: quién llama, para qué, y cómo devolver el llamado, sin datos sensibles (no sabés quién lo va a escuchar).</p>
+      <p><strong>4. Cuando atiende una persona.</strong> Las primeras palabras deciden si cuelga:</p>
+      <ul>
+        <li>Decí enseguida quién llama, que es un asistente virtual y el motivo, en una oración.</li>
+        <li>Ofrecé una salida: "Si preferís que no te llamemos más, decímelo y te saco de la lista", y cumplilo.</li>
+        <li>Confirmá identidad antes de dar información personal: puede haber atendido otra persona.</li>
+      </ul>
+      <p>Por ejemplo, una clínica usaba un agente para confirmar turnos. Con el umbral de detección por defecto, el 9% de los pacientes escuchaba un mensaje grabado en vez de una conversación y no confirmaban. Ajustaron el umbral con 300 llamadas reales etiquetadas y agregaron un segundo intento: las confirmaciones subieron 12 puntos.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -5670,6 +5700,7 @@ A: A-4512.</code></pre>
     'Escribí las reglas de derivación de tu agente y la plantilla del resumen. Probá 10 llamadas simuladas (3 con pedido explícito de una persona, 3 fuera de alcance y 4 normales) y anotá en cuántas derivó cuando correspondía y en cuántas el resumen tenía todo lo necesario.',
     'Tomá 20 transcripciones de prueba que incluyan tarjetas, DNI y teléfonos (dictados en números y en palabras), pasalas por tu función de enmascarado y anotá cuántos datos quedaron sin tapar. Agregá una regla o un detector para los que fallaron y volvé a medir.',
     'Tomá 5 grabaciones con 2 o más hablantes, diarizalas y juntá los turnos con las palabras del STT. Revisá a mano 1 minuto de cada una y anotá cuántos segundos quedaron atribuidos al hablante equivocado y en qué situaciones.',
+    'Etiquetá 50 grabaciones de inicios de llamada como persona o contestador y medí la duración del primer tramo de voz. Probá 3 umbrales, anotá en una tabla los dos tipos de error y elegí uno justificando qué error cuesta más en tu caso.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -5688,6 +5719,8 @@ A: A-4512.</code></pre>
     { t: 'RGPD — Artículo 9: categorías especiales de datos personales', url: 'https://gdpr-info.eu/art-9-gdpr/' },
     { t: 'pyannote.audio — diarización de hablantes (GitHub)', url: 'https://github.com/pyannote/pyannote-audio' },
     { t: 'pyannote.metrics — definición del DER', url: 'https://pyannote.github.io/pyannote-metrics/reference.html' },
+    { t: 'FCC — Declaratory Ruling FCC 24-17 (voces de IA y TCPA, PDF)', url: 'https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf' },
+    { t: 'Twilio — Answering Machine Detection', url: 'https://www.twilio.com/docs/voice/answering-machine-detection' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -5741,6 +5774,11 @@ A: A-4512.</code></pre>
     { q: 'Querés medir qué tan bien funciona tu diarización. ¿Qué métrica usás?', opciones: ['El WER del STT', 'La cantidad de hablantes', 'La duración de la llamada', 'El DER: habla perdida, falsa alarma y confusión de hablante, sobre el total de habla'], correcta: 3, explicacion: 'El DER es la métrica estándar de diarización. El WER tienta porque es la del STT, pero mide palabras mal transcriptas, no quién las dijo.' },
     { q: 'En los tramos donde cliente y operador hablan a la vez, la diarización falla seguido. ¿Qué hacés?', opciones: ['No basar decisiones críticas en esos tramos y, si podés, pedir canales separados', 'Ignorarlo, no pasa nunca', 'Borrar esos tramos de la grabación original', 'Cambiar de idioma'], correcta: 0, explicacion: 'El habla superpuesta es una de las causas principales de error. Borrar los tramos tienta para limpiar, pero perdés información que puede ser importante.' },
     { q: 'Un modelo abierto tiene 26,7% de DER en llamadas telefónicas. ¿Qué concluís?', opciones: ['Que funciona perfecto', 'Que los errores son comunes, así que revisás una muestra y no automatizás decisiones críticas sin control', 'Que el 26,7% de las llamadas falla entera', 'Que no sirve para nada'], correcta: 1, explicacion: 'El DER se mide en tiempo: es la parte del habla mal atribuida, no de las llamadas. "Falla el 26,7% de las llamadas" tienta, pero confunde tiempo con llamadas.' },
+    { q: 'Querés que tu agente de voz con IA llame a clientes en Estados Unidos para ofrecer un producto. ¿Qué necesitás antes que nada?', opciones: ['Una voz más natural', 'El consentimiento previo expreso de cada persona, porque la FCC considera las voces de IA como "voz artificial" bajo la TCPA', 'Un número local', 'Nada, si la llamada es corta'], correcta: 1, explicacion: 'La resolución FCC 24-17 lo aclaró en 2024. Una voz más natural tienta, pero que suene humana no cambia que legalmente sea una voz artificial.' },
+    { q: 'Tu detección de contestador corta muy rápido y el 9% de las personas reales recibe un mensaje grabado. ¿Qué ajustás?', opciones: ['Nada', 'Apagás la detección', 'Cambiás de voz', 'Subís el umbral de duración del saludo, aceptando que más contestadores se traten como persona, y lo medís con llamadas reales'], correcta: 3, explicacion: 'Mover el umbral cambia un error por el otro. Apagar la detección tienta por simple, pero entonces el agente le hablaría a todos los contestadores.' },
+    { q: '¿Qué mide básicamente la detección de contestador según la documentación de Twilio?', opciones: ['El idioma', 'Los tiempos de habla y silencio del saludo', 'El volumen', 'El número de teléfono'], correcta: 1, explicacion: 'Un saludo humano es corto; uno grabado, largo. El número de teléfono tienta como pista, pero no dice quién atendió.' },
+    { q: 'Tu agente va a dejar un mensaje en el contestador de un paciente. ¿Qué no debería incluir?', opciones: ['Datos sensibles, como el resultado de un estudio, porque no sabés quién lo va a escuchar', 'Quién llama', 'El motivo general', 'Cómo devolver el llamado'], correcta: 0, explicacion: 'El contestador lo puede escuchar cualquiera de la casa. El motivo general tienta como dato a evitar, pero sin él el mensaje no sirve.' },
+    { q: 'Una persona atiende y le dice a tu agente: "No me llamen más". ¿Qué hace el agente?', opciones: ['Insiste con la oferta una vez más', 'Corta sin decir nada', 'Confirma que la va a sacar de la lista, lo registra y termina la llamada con cortesía', 'Le pide que lo diga por escrito'], correcta: 2, explicacion: 'Respetar el pedido y registrarlo es obligación y buena práctica. Insistir una vez tienta porque "quizás cambia de idea", pero es justo lo que genera quejas y sanciones.' },
   ],
 },
 {
