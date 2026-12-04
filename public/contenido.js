@@ -2583,6 +2583,7 @@ resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</
     'Contar tokens antes de llamar y registrar el uso real después, para controlar contexto, límites y costo',
     'Usar herramientas del servidor como la búsqueda web, con citas, límites de uso, filtros de dominio y control de costo',
     'Usar la Files API para subir documentos una vez y referenciarlos, entendiendo sus costos, límites y manejo de datos',
+    'Usar las citas nativas de la API para respaldar cada afirmación con texto real del documento, eligiendo el tipo de documento adecuado',
   ],
   lecciones: [
     { titulo: 'Anatomía de una llamada', html: `
@@ -2956,6 +2957,49 @@ PDF: 21.0 MB  en base64: 28.0 MB
       <p><strong>Datos de usuarios:</strong> si los archivos son de tus clientes, guardá el <code>file_id</code> junto con a quién pertenece, y borralos cuando ya no hagan falta o cuando el cliente lo pida. Un archivo olvidado es un dato personal guardado sin motivo.</p>
       <p>Por ejemplo, una app de análisis de contratos mandaba el PDF completo en cada pregunta del chat. Pasó a subirlo una vez con la Files API y a cachear el bloque del documento: las respuestas empezaron a llegar más rápido y el costo por conversación bajó a menos de la mitad. Además agregaron un borrado automático 30 días después del último uso.</p>
     ` },
+    { titulo: 'Citas nativas: que cada afirmación apunte al texto que la respalda', html: `
+      <p class="idea">Pensalo así: en un trabajo práctico, un "según la bibliografía" no convence a nadie; una nota al pie con la página exacta, sí. Y si la nota la pone una herramienta que verifica que la frase existe, ni siquiera hay que confiar en el autor. Eso es lo que hacen las citas nativas de la API.</p>
+      <p>Ya viste cómo pedir citas en el prompt ("citá el fragmento que usás"). Funciona, pero el modelo puede citar mal o inventar una frase. Con la función de <strong>citas</strong> de la API de Claude, activás <code>citations</code> en cada documento y la respuesta vuelve en bloques: cada afirmación que sale de un documento trae el fragmento citado y su ubicación. Según la documentación, como la API extrae ese fragmento directamente del documento, <strong>las citas siempre apuntan a texto real</strong> de lo que le pasaste.</p>
+      <pre><code>documento = "El plazo de devolución es de 30 días. Los productos en oferta no tienen cambio. El envío es gratis desde 50 USD."
+
+respuesta = [   # bloques de contenido como los devuelve la API con citas activadas
+    {"type": "text", "text": "Tenés "},
+    {"type": "text", "text": "30 días para devolverlo",
+     "citations": [{"type": "char_location", "cited_text": "El plazo de devolución es de 30 días. ",
+                    "document_index": 0, "start_char_index": 0, "end_char_index": 38}]},
+    {"type": "text", "text": ", salvo que lo hayas comprado "},
+    {"type": "text", "text": "en oferta",
+     "citations": [{"type": "char_location", "cited_text": "Los productos en oferta no tienen cambio. ",
+                    "document_index": 0, "start_char_index": 38, "end_char_index": 80}]},
+    {"type": "text", "text": "."},
+]
+
+texto, notas = "", []
+for bloque in respuesta:
+    texto += bloque["text"]
+    for c in bloque.get("citations", []):
+        assert documento[c["start_char_index"]:c["end_char_index"]] == c["cited_text"]   # la cita apunta al texto real
+        notas.append(c["cited_text"].strip())
+        texto += f"[{len(notas)}]"
+print(texto)
+for i, n in enumerate(notas, 1):
+    print(f"  [{i}] \\"{n}\\"")</code></pre>
+      <pre><code>Salida:
+Tenés 30 días para devolverlo[1], salvo que lo hayas comprado en oferta[2].
+  [1] "El plazo de devolución es de 30 días."
+  [2] "Los productos en oferta no tienen cambio."</code></pre>
+      <p>Con los bloques armás notas al pie, resaltás el fragmento en el documento original o mostrás la página. El <code>assert</code> confirma lo que promete la API: la posición coincide con el texto citado.</p>
+      <p><strong>Qué tipo de documento usar</strong>, según la documentación:</p>
+      <table>
+        <tr><th>Tipo</th><th>Cómo divide</th><th>Cómo cita</th></tr>
+        <tr><td>Texto plano</td><td>En oraciones</td><td>Posición de caracteres</td></tr>
+        <tr><td>PDF</td><td>En oraciones</td><td>Número de página</td></tr>
+        <tr><td>Contenido propio</td><td>No divide: usa tus bloques</td><td>Índice de bloque</td></tr>
+      </table>
+      <p>Para un RAG, la documentación sugiere poner cada fragmento recuperado como un documento de texto plano, así el modelo puede citar oraciones de cada uno. Si querés citar unidades exactas (filas de una lista, turnos de una transcripción), usá contenido propio.</p>
+      <p><strong>Costos y límites:</strong> activar citas suma algunos tokens de entrada, pero el <code>cited_text</code> no cuenta como tokens de salida, ni como entrada cuando lo reenviás en la conversación. Funciona con caché, conteo de tokens y lotes, pero <strong>no se puede combinar con salidas estructuradas</strong>: si pedís las dos cosas, la API devuelve un error 400.</p>
+      <p>Por ejemplo, un asistente de recursos humanos respondía sobre el convenio colectivo con citas pedidas en el prompt, y en las evals el 6% de las citas no existía en el documento. Al pasar a citas nativas, ese número fue cero, y los empleados empezaron a hacer clic en las citas para leer el artículo completo.</p>
+    ` },
   ],
   practica: [
     'Construí un chatbot de terminal con historial, streaming y un comando /reset. Mostrá tokens y costo estimado de cada turno.',
@@ -2972,6 +3016,7 @@ PDF: 21.0 MB  en base64: 28.0 MB
     'Agregá a tu app un registro del bloque usage de cada respuesta y una función de costo con precios en configuración. Después de 100 pedidos, anotá el costo promedio, el pedido más caro y qué porcentaje de tokens de entrada se leyó de caché.',
     'Activá la búsqueda web en un asistente con max_uses en 2 y una lista de 3 dominios permitidos. Hacé 20 preguntas que necesiten información reciente, anotá cuántas búsquedas usó en total, cuántas respuestas citaron una fuente y el costo según el bloque usage.',
     'Subí un PDF tuyo con la Files API y hacé 10 preguntas referenciándolo por file_id, con y sin prompt caching en el bloque del documento. Anotá en una tabla los tokens de entrada, los leídos de caché y el tiempo de respuesta de cada pregunta.',
+    'Pasá a citas nativas un asistente tuyo que responde sobre documentos. Mostrá las citas como notas al pie y verificá en 30 respuestas que cada cita exista en el documento. Anotá cuántas afirmaciones sin cita aparecieron y en qué tipo de preguntas.',
   ],
   recursos: [
     { t: 'Documentación de la API de Claude', url: 'https://docs.claude.com/' },
@@ -2991,6 +3036,7 @@ PDF: 21.0 MB  en base64: 28.0 MB
     { t: 'Claude — Web search tool', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool' },
     { t: 'Claude — Server tools (y pause_turn)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools' },
     { t: 'Claude — Files API', url: 'https://platform.claude.com/docs/en/build-with-claude/files' },
+    { t: 'Claude — Citations', url: 'https://platform.claude.com/docs/en/build-with-claude/citations' },
   ],
   quiz: [
     { q: 'Las APIs de chat son stateless. ¿Qué implica?', opciones: ['Que no guardan logs', 'Que hay que enviar el historial de la conversación en cada llamada', 'Que no se pueden usar en producción', 'Que la respuesta siempre es igual'], correcta: 1, explicacion: 'El modelo solo ve lo que mandás en esa petición. La "memoria" la gestiona tu aplicación. "Que no guardan logs" tienta porque suena parecido, pero stateless habla de la conversación, no de los registros: el proveedor puede guardar logs igual.' },
@@ -3051,6 +3097,11 @@ PDF: 21.0 MB  en base64: 28.0 MB
     { q: 'Usás la Files API y igual el costo por conversación sigue alto. ¿Qué agregás?', opciones: ['Un modelo más grande', 'Prompt caching sobre el bloque del documento, para que sus tokens se lean de caché', 'Subir el archivo de nuevo', 'Más max_tokens'], correcta: 1, explicacion: 'La Files API ahorra subidas, no tokens; el caché ahorra tokens. Subirlo de nuevo tienta, pero no cambia lo que se cobra por usarlo.' },
     { q: 'Perdiste tu copia local de un archivo que subiste a la Files API. ¿Podés bajarlo de ahí?', opciones: ['Sí, siempre', 'Sí, pagando', 'No: los archivos que subiste no se pueden descargar, por eso tenés que guardar tu copia', 'Solo si es PDF'], correcta: 2, explicacion: 'La documentación lo aclara: lo subido no se descarga. "Sí, siempre" tienta porque parece un almacenamiento en la nube, pero no está pensado como respaldo.' },
     { q: 'Tus clientes suben documentos personales que guardás con la Files API. ¿Qué tenés que hacer además?', opciones: ['Nada, se borran solos', 'Guardar a quién pertenece cada file_id y borrar los archivos cuando ya no hagan falta o el cliente lo pida', 'Subirlos dos veces por seguridad', 'Compartir los file_id entre clientes'], correcta: 1, explicacion: 'Los archivos quedan hasta que los borrás o vencen. "Se borran solos" tienta, pero sin una fecha de vencimiento quedan guardados indefinidamente.' },
+    { q: 'Pedís en el prompt que el modelo cite y en tus evals algunas citas no existen en el documento. ¿Qué cambiás?', opciones: ['Usar las citas nativas de la API, que extraen el fragmento directo del documento', 'Pedirlo en mayúsculas', 'Bajar la temperatura', 'Sacar las citas'], correcta: 0, explicacion: 'Las citas nativas siempre apuntan a texto real. Bajar la temperatura tienta, pero el modelo igual puede reformular o inventar la frase citada.' },
+    { q: 'Querés que el usuario vea en qué página de un PDF está cada dato. ¿Qué tipo de documento usás con citas?', opciones: ['Texto plano', 'Contenido propio', 'PDF, que cita por número de página', 'Ninguno'], correcta: 2, explicacion: 'Los PDF se citan por página. Texto plano tienta por simple, pero cita por posición de caracteres y perdés la referencia a la página.' },
+    { q: 'Querés citas y además que la respuesta salga con un esquema JSON estricto de salidas estructuradas. ¿Qué pasa?', opciones: ['Funciona perfecto', 'Las citas se ignoran', 'El JSON sale sin campos', 'La API devuelve un error 400: las dos funciones no se pueden combinar'], correcta: 3, explicacion: 'La documentación aclara que son incompatibles. "Funciona perfecto" tienta porque ambas cosas suenan complementarias, pero hay que elegir una o separar en dos pasos.' },
+    { q: '¿El texto citado (cited_text) que devuelve la API suma tokens de salida?', opciones: ['Sí, el doble', 'No: no cuenta como salida, ni como entrada cuando lo reenviás', 'Solo en PDFs', 'Sí, igual que el resto'], correcta: 1, explicacion: 'La documentación lo aclara: es un dato de conveniencia sin costo de salida. "Igual que el resto" tienta porque es texto que vuelve, pero se extrae, no se genera.' },
+    { q: 'Tenés una transcripción de llamada y querés citar turnos exactos de cada persona. ¿Qué tipo de documento usás?', opciones: ['PDF', 'Texto plano todo junto', 'Una imagen', 'Contenido propio, con un bloque por turno'], correcta: 3, explicacion: 'Con contenido propio, la API usa tus bloques sin dividirlos y cita por índice. Texto plano tienta, pero lo dividiría en oraciones y podría mezclar turnos.' },
   ],
 },
 {

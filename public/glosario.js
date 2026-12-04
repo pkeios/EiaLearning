@@ -229,6 +229,7 @@ window.GLOSARIO = [
   { t: 'Conteo de tokens', d: 'Endpoint de la API que estima cuántos tokens de entrada tiene un pedido sin llamar al modelo. Es gratis y sirve para ver si entra en el contexto y estimar el costo.', m: 'apis' },
   { t: 'Herramienta del servidor', d: 'Herramienta que ejecuta el proveedor de la API dentro del mismo pedido, como la búsqueda web o la ejecución de código, en vez de tu propio código.', m: 'apis' },
   { t: 'Files API', d: 'API para subir un archivo una vez, obtener un file_id y referenciarlo en muchos pedidos sin volver a mandarlo. El contenido usado se sigue cobrando como tokens de entrada.', m: 'apis' },
+  { t: 'Citas nativas', d: 'Función de la API que devuelve cada afirmación junto con el fragmento exacto del documento que la respalda y su ubicación, extraído directamente del documento.', m: 'apis' },
   { t: 'Chunk', d: 'Cada pedazo en que se corta un documento largo para poder buscarlo en un RAG.', m: 'rag' },
   { t: 'SQL', d: 'El lenguaje para pedirle datos a una base de datos, por ejemplo: "dame las ventas de marzo".', m: 'rag' },
   { t: 'Ingesta', d: 'Etapa de un RAG que convierte, limpia, parte e indexa los documentos. Si algo se pierde acá, ningún buscador lo recupera después.', m: 'rag' },
