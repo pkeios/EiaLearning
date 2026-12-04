@@ -16,6 +16,7 @@ window.TEMARIO = [
     'Razonar sobre formas de tensores y broadcasting para evitar bugs silenciosos',
     'Usar anotaciones de tipo, dataclasses y Pydantic para validar datos externos y generar esquemas JSON',
     'Analizar resultados de evals y logs con pandas: agrupar, cruzar por categoría y filtrar los casos a revisar',
+    'Leer pedidos y respuestas HTTP (método, encabezados, cuerpo JSON, códigos de estado) y decidir qué errores reintentar',
   ],
   lecciones: [
     { titulo: 'Python para IA: lo imprescindible', html: `
@@ -378,6 +379,66 @@ producto   1.0  0.0
       <p>Para cargar tus datos reales usás <code>pd.read_csv("resultados.csv")</code> o <code>pd.read_json("logs.jsonl", lines=True)</code> para archivos con un JSON por línea, el formato típico de logs.</p>
       <p>Por ejemplo, un equipo aprobó un cambio de prompt porque el acierto general subió de 82% a 86%. Una semana después, soporte avisó que las consultas de facturación estaban peor. Un <code>pivot_table</code> por categoría lo habría mostrado antes del deploy: facturación había bajado de 90% a 71%.</p>
     ` },
+    { titulo: 'HTTP y JSON: qué pasa cuando llamás a una API', html: `
+      <p class="idea">Pensalo así: llamar a una API es como mandar un formulario por correo a una oficina. Va a una dirección (la URL), con datos de quién sos (los encabezados, como tu clave) y el contenido (el cuerpo, en JSON). La oficina te devuelve una respuesta con un sello que dice cómo salió: aprobado, falta un dato, no te reconocemos, estamos saturados. Ese sello es el código de estado.</p>
+      <p>Los SDK esconden estos detalles, pero cuando algo falla, el error que ves es HTTP. Entenderlo te ahorra horas.</p>
+      <p><strong>Las partes de un pedido:</strong></p>
+      <ul>
+        <li><strong>Método y URL:</strong> casi todas las APIs de LLMs usan <code>POST</code> a una dirección como <code>/v1/messages</code>.</li>
+        <li><strong>Encabezados:</strong> la clave de la API, el tipo de contenido (<code>application/json</code>) y la versión.</li>
+        <li><strong>Cuerpo:</strong> un JSON con el modelo, los mensajes y los parámetros.</li>
+      </ul>
+      <p>Una API de juguete armada con la librería estándar de Python, para ver los códigos en acción:</p>
+      <pre><code>import json, threading, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Servidor(BaseHTTPRequestHandler):           # una API de juguete, para ver los códigos
+    def do_POST(self):
+        cuerpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.headers.get("x-api-key") != "secreta":
+            codigo, resp = 401, {"error": "clave inválida"}
+        elif "texto" not in cuerpo:
+            codigo, resp = 400, {"error": "falta el campo texto"}
+        else:
+            codigo, resp = 200, {"largo": len(cuerpo["texto"])}
+        self.send_response(codigo); self.send_header("Content-Type", "application/json"); self.end_headers()
+        self.wfile.write(json.dumps(resp).encode())
+    def log_message(self, *a): pass
+
+srv = HTTPServer(("127.0.0.1", 8765), Servidor)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+def llamar(datos, clave):
+    pedido = urllib.request.Request("http://127.0.0.1:8765/", data=json.dumps(datos).encode(),
+                                    headers={"Content-Type": "application/json", "x-api-key": clave})
+    try:
+        with urllib.request.urlopen(pedido, timeout=5) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+print(llamar({"texto": "hola"}, "secreta"))
+print(llamar({"texto": "hola"}, "otra"))
+print(llamar({"mensaje": "hola"}, "secreta"))
+srv.shutdown()</code></pre>
+      <pre><code>Salida:
+(200, {'largo': 4})
+(401, {'error': 'clave inválida'})
+(400, {'error': 'falta el campo texto'})</code></pre>
+      <p>Fijate el <code>timeout=5</code>: sin él, un pedido colgado puede bloquear tu programa para siempre.</p>
+      <p><strong>Los códigos que vas a ver con la API de Claude</strong>, según su documentación de errores:</p>
+      <table>
+        <tr><th>Código</th><th>Qué significa</th><th>¿Reintentar?</th></tr>
+        <tr><td>200</td><td>Todo bien</td><td>—</td></tr>
+        <tr><td>400</td><td>El pedido tiene un problema de formato o contenido</td><td>No: arreglá el pedido</td></tr>
+        <tr><td>401 / 403</td><td>Problema con la clave o sin permiso para ese recurso</td><td>No: revisá la clave</td></tr>
+        <tr><td>413</td><td>El pedido es demasiado grande</td><td>No: achicalo</td></tr>
+        <tr><td>429</td><td>Llegaste a un límite de uso</td><td>Sí, esperando (lo viste en concurrencia)</td></tr>
+        <tr><td>500 / 529</td><td>Error interno o API sobrecargada</td><td>Sí, con espera creciente</td></tr>
+      </table>
+      <p>La regla general: los códigos <strong>4xx</strong> dicen que el problema está en tu pedido (reintentarlo igual da el mismo error), y los <strong>5xx</strong> que está del otro lado (reintentar más tarde puede funcionar). La excepción importante es el 429, que es 4xx pero se reintenta.</p>
+      <p>Por ejemplo, un script reintentaba cualquier error 5 veces. Cuando alguien mandó un pedido mal armado, el script gastó minutos reintentando un 400 que nunca iba a funcionar, y además ocultaba el mensaje de error real. Al separar 4xx de 5xx, los errores de formato aparecieron al instante con su explicación.</p>
+    ` },
   ],
   practica: [
     'Implementá producto punto, similitud coseno y softmax solo con NumPy y comprobá los resultados a mano con vectores pequeños.',
@@ -389,6 +450,7 @@ producto   1.0  0.0
     'Reproducí el bug de restar (N, 1) y (N,) dentro de una loss de error cuadrático medio, medí cuánto cambia el resultado y agregá asserts que lo detecten. Después escribí 5 operaciones con broadcasting y predecí la forma de cada una antes de ejecutarla.',
     'Definí un modelo de Pydantic para la salida de una tarea tuya (al menos un Literal y un campo con rango). Validá 20 respuestas reales de un LLM, anotá cuántas fallaron y por qué campo, y pasale el mensaje de error al modelo en un reintento para ver cuántas se corrigen.',
     'Cargá en pandas los resultados de 2 versiones de tus evals (al menos 50 casos). Calculá el acierto y el costo por versión, armá un pivot_table por categoría y anotá en qué categoría mejoró y en cuál empeoró. Filtrá y leé 5 casos de la regresión.',
+    'Corré el servidor de juguete y agregale un caso que devuelva 429 cada 3 pedidos. Escribí una función que reintente solo los 429 y 5xx con espera creciente (hasta 4 intentos) y no reintente los 400. Probala con 10 pedidos y anotá cuántos reintentos hizo.',
   ],
   recursos: [
     { t: 'Tutorial oficial de Python (español)', url: 'https://docs.python.org/es/3/tutorial/' },
@@ -406,6 +468,8 @@ producto   1.0  0.0
     { t: 'Python — dataclasses', url: 'https://docs.python.org/3/library/dataclasses.html' },
     { t: 'pandas — 10 minutes to pandas', url: 'https://pandas.pydata.org/docs/user_guide/10min.html' },
     { t: 'pandas — Group by: split-apply-combine', url: 'https://pandas.pydata.org/docs/user_guide/groupby.html' },
+    { t: 'Claude — Errors (códigos de estado de la API)', url: 'https://platform.claude.com/docs/en/api/errors' },
+    { t: 'MDN — HTTP response status codes', url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status' },
   ],
   quiz: [
     { q: '¿Cuánto vale el producto punto de [1, 2, 3] y [4, 5, 6]?', opciones: ['32', '21', '[4, 10, 18]', '15'], correcta: 0, explicacion: '1·4 + 2·5 + 3·6 = 4 + 10 + 18 = 32. [4, 10, 18] es el producto elemento a elemento, que no se suma.' },
@@ -462,6 +526,11 @@ producto   1.0  0.0
     { q: 'Querés los casos fallados de la v2 y escribís df[df.version == "v2" and df.acierto == 0], pero da error. ¿Cómo se escribe?', opciones: ['df[df.version == "v2" or df.acierto == 0]', 'df[(df.version == "v2") & (df.acierto == 0)]', 'df.version == "v2" and df.acierto == 0', 'df.filter("v2", 0)'], correcta: 1, explicacion: 'En pandas las condiciones van entre paréntesis y se combinan con &. "or" tienta como alternativa, pero tampoco funciona con columnas y además cambia el significado.' },
     { q: 'En tus resultados, la categoría "producto" tiene 0,0 de acierto en la v2, pero solo hay 1 caso. ¿Qué concluís?', opciones: ['Que la v2 no sirve para producto', 'Que hay que borrar la categoría', 'Que la v2 es peor en todo', 'Que con 1 caso no podés concluir nada: necesitás más casos de esa categoría'], correcta: 3, explicacion: 'Con un solo caso el resultado es casi azar. Concluir que no sirve tienta por el 0,0, pero es la misma trampa del error estándar con muestras chicas.' },
     { q: 'Tus logs están en un archivo con un JSON por línea. ¿Cómo lo cargás en pandas?', opciones: ['pd.read_json("logs.jsonl", lines=True)', 'pd.read_csv("logs.jsonl")', 'Copiándolo a mano en un DataFrame', 'pd.read_excel("logs.jsonl")'], correcta: 0, explicacion: 'lines=True le dice que cada línea es un JSON. read_csv tienta porque es el más usado, pero no entiende JSON.' },
+    { q: 'La API te devuelve 400 invalid_request_error. ¿Qué hacés?', opciones: ['Reintentar 5 veces', 'Leer el mensaje de error y arreglar el pedido: reintentarlo igual da el mismo error', 'Esperar una hora', 'Cambiar de modelo'], correcta: 1, explicacion: 'Un 4xx dice que el problema está en tu pedido. Reintentar tienta porque a veces funciona con otros errores, pero acá el pedido sigue igual de mal.' },
+    { q: 'Recibís un 529 overloaded_error. ¿Qué hacés?', opciones: ['Arreglar el JSON', 'Cambiar la clave', 'Reintentar más tarde con espera creciente, porque el problema es del otro lado', 'Abandonar el pedido para siempre'], correcta: 2, explicacion: 'Los 5xx suelen ser temporales. Cambiar la clave tienta, pero la clave no tiene nada que ver con que la API esté sobrecargada.' },
+    { q: '¿Cuál es la excepción importante a la regla "4xx no se reintenta"?', opciones: ['El 400', 'El 401', 'El 404', 'El 429, porque es un límite de uso temporal y se resuelve esperando'], correcta: 3, explicacion: 'El 429 es 4xx pero no indica un pedido mal armado. El 401 tienta, pero ahí el problema es la clave y esperar no lo arregla.' },
+    { q: 'Tu programa a veces queda colgado para siempre esperando una respuesta de la API. ¿Qué le falta?', opciones: ['Un timeout en el pedido', 'Más memoria', 'Otro modelo', 'Un JSON más corto'], correcta: 0, explicacion: 'Sin timeout, un pedido que nunca responde bloquea todo. Más memoria tienta, pero el programa no está lento por memoria: está esperando.' },
+    { q: 'Recibís un 401 authentication_error justo después de rotar las claves de la API. ¿Qué revisás primero?', opciones: ['El formato de los mensajes', 'Que tu app esté usando la clave nueva y que no esté vencida ni revocada', 'La temperatura', 'El tamaño del pedido'], correcta: 1, explicacion: 'El 401 es un problema de credencial. El formato de los mensajes tienta, pero ese error sería un 400.' },
   ],
 },
 {

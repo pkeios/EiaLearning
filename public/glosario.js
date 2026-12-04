@@ -158,6 +158,7 @@ window.GLOSARIO = [
   { t: 'Anotación de tipo', d: 'Indicación en el código de qué tipo de dato se espera (por ejemplo cantidad: int). Python no la controla al ejecutar; sirve para leer y para herramientas como mypy.', m: 'fundamentos' },
   { t: 'Dataclass', d: 'Forma de Python de crear clases que solo agrupan datos, sin escribir el constructor. No valida los tipos.', m: 'fundamentos' },
   { t: 'DataFrame', d: 'Tabla de datos de pandas, con filas y columnas con nombre, que se puede filtrar, agrupar y cruzar con pocas líneas de código.', m: 'fundamentos' },
+  { t: 'Código de estado HTTP', d: 'Número que acompaña cada respuesta HTTP e indica cómo salió: 2xx bien, 4xx problema en el pedido (salvo 429, límite de uso), 5xx problema del servidor.', m: 'fundamentos' },
   { t: 'Modelo', d: 'Un programa que aprendió a hacer una tarea a partir de ejemplos, como predecir un precio o escribir texto, en lugar de seguir reglas escritas a mano.', m: 'ml-clasico' },
   { t: 'Parámetro', d: 'Cada número interno que un modelo ajusta mientras aprende. Un modelo "7B" tiene 7.000 millones. En una función de código, en cambio, un parámetro es un dato que recibe.', m: 'ml-clasico' },
   { t: 'Dataset', d: 'Un conjunto de datos de ejemplo, como una planilla con miles de filas, para entrenar o probar un modelo.', m: 'ml-clasico' },
