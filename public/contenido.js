@@ -3147,6 +3147,7 @@ binario + re-puntuar:   99%</code></pre>
     'Distinguir A2A de MCP y diseñar la delegación a un agente externo: Agent Card, tareas con estados y manejo seguro de sus respuestas',
     'Reconocer y aplicar los patrones ReAct, planificar y ejecutar, y reflexión, sabiendo cuándo conviene cada uno',
     'Diseñar agentes que avancen en tareas largas a lo largo de muchas sesiones, con lista de funcionalidades, archivo de progreso y una funcionalidad por vez',
+    'Escalar un agente a muchas herramientas con búsqueda de herramientas y carga diferida, sabiendo cuándo conviene',
   ],
   lecciones: [
     { titulo: 'Tool use: el bucle que da superpoderes', video: { id: "F8NKVhkZZWI", t: "What are AI Agents? · IBM Technology, en inglés (12:29)" }, html: `
@@ -3488,6 +3489,47 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
       </table>
       <p>Por ejemplo, este mismo curso se mejora con un bucle así: cada sesión lee el registro de mejoras y la lista de pendientes, elige un solo cambio, lo valida con pruebas automáticas, hace commit y anota qué hizo. Ninguna sesión recuerda a la anterior, y aun así el trabajo avanza sin repetirse.</p>
     ` },
+    { titulo: 'Cuando el agente tiene cientos de herramientas: buscarlas en vez de cargarlas todas', html: `
+      <p class="idea">Pensalo así: un mecánico no carga en el cinturón las 300 herramientas del taller. Lleva las 4 que usa siempre y, cuando necesita otra, la busca en el tablero. Un agente con cientos de herramientas necesita lo mismo: si le cargás todas en el contexto, se confunde y gasta tokens antes de empezar.</p>
+      <p><strong>El problema.</strong> Cada herramienta ocupa tokens con su nombre, descripción y esquema. La documentación de Anthropic da un ejemplo: conectar los servidores MCP de GitHub, Slack, Sentry, Grafana y Splunk puede consumir unos <strong>55.000 tokens</strong> en definiciones antes de que el modelo haga nada. Además, con muchas herramientas parecidas, elegir la correcta se vuelve más difícil.</p>
+      <p><strong>La solución: búsqueda de herramientas.</strong> Marcás la mayoría como <code>defer_loading: true</code>: igual las mandás en el pedido, pero no entran al contexto. El modelo tiene una herramienta de búsqueda (con expresiones regulares o con BM25) que consulta nombres, descripciones y argumentos, y carga solo las que encuentra (5 por búsqueda, por defecto).</p>
+      <p>Una búsqueda por palabras en miniatura, para ver la idea:</p>
+      <pre><code>herramientas = {
+    "github_crear_issue": "crea un issue en un repositorio de github",
+    "github_buscar_pr": "busca pull requests abiertos en github",
+    "slack_enviar_mensaje": "envía un mensaje a un canal de slack",
+    "slack_buscar_mensajes": "busca mensajes en canales de slack",
+    "pedidos_buscar": "busca un pedido de un cliente por número",
+    "pedidos_reembolsar": "crea un reembolso para un pedido",
+    "calendario_crear_evento": "crea un evento en el calendario",
+    "facturas_descargar": "descarga la factura de un pedido en pdf",
+}
+
+def buscar(consulta, k=3):
+    VACIAS = {"en", "un", "una", "de", "del", "la", "el", "a", "por", "al", "quiero"}
+    palabras = set(consulta.lower().split()) - VACIAS
+    def puntaje(item):
+        nombre, desc = item
+        return len(palabras &amp; set((nombre.replace("_", " ") + " " + desc).split()))
+    return [n for n, _ in sorted(herramientas.items(), key=puntaje, reverse=True)[:k]]
+
+print(buscar("quiero la factura del pedido en pdf"))
+print(buscar("avisale al equipo por slack"))</code></pre>
+      <pre><code>Salida:
+['facturas_descargar', 'pedidos_buscar', 'pedidos_reembolsar']
+['slack_enviar_mensaje', 'slack_buscar_mensajes', 'github_crear_issue']</code></pre>
+      <p>Fijate en dos cosas. La búsqueda depende de las palabras de los nombres y descripciones: si una herramienta está mal descripta, nunca aparece. Y el prefijo (<code>slack_</code>, <code>pedidos_</code>) agrupa las del mismo servicio, que es justo lo que recomienda la documentación.</p>
+      <p><strong>Cuándo usarla, según Anthropic:</strong></p>
+      <table>
+        <tr><th>Conviene buscar</th><th>Conviene cargar todas</th></tr>
+        <tr><td>10 herramientas o más</td><td>Menos de 10</td></tr>
+        <tr><td>Definiciones que ocupan más de 10.000 tokens</td><td>Definiciones chicas</td></tr>
+        <tr><td>Varios servidores MCP juntos</td><td>Todas se usan en casi todos los pedidos</td></tr>
+        <tr><td>La precisión al elegir baja al sumar herramientas</td><td></td></tr>
+      </table>
+      <p><strong>Buenas prácticas de la documentación:</strong> dejá sin diferir las 3 a 5 herramientas que más se usan, para que el modelo las llame sin buscar; escribí nombres y descripciones claros; y usá prefijos por servicio para que una búsqueda encuentre todo el grupo.</p>
+      <p>Por ejemplo, un asistente interno conectado a 6 servidores MCP gastaba casi 50.000 tokens por pedido solo en definiciones y a veces llamaba a la herramienta de otro servicio con nombre parecido. Con búsqueda de herramientas y las 4 más usadas siempre cargadas, el costo por pedido bajó a menos de la mitad y las llamadas equivocadas casi desaparecieron.</p>
+    ` },
   ],
   practica: [
     'Implementá desde cero (sin frameworks) un agente con 3 herramientas: calculadora, búsqueda en tus archivos y lectura de una URL. Logueá cada paso.',
@@ -3502,6 +3544,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     'Escribí la Agent Card de un agente que conozcas (nombre, descripción, 2 skills y autenticación) y diagramá una tarea que pase por SUBMITTED, WORKING, INPUT_REQUIRED y COMPLETED. Anotá en qué paso tu agente necesita aprobación del usuario y por qué.',
     'Dale a tu agente una tarea de 6 pasos y corrélo 10 veces sin plan y 10 veces pidiéndole que escriba un plan primero y lo vaya tachando. Anotá en cuántas corridas se olvidó algún paso en cada versión.',
     'Armá para un proyecto tuyo una lista de 10 funcionalidades en JSON con el campo passes y un archivo de progreso. Corré 3 sesiones de un agente de código con la rutina de esta lección y anotá cuántas funcionalidades quedaron verificadas y si alguna sesión rompió algo de la anterior.',
+    'Contá cuántos tokens ocupan las definiciones de las herramientas de tu agente con el endpoint de contar tokens. Si son más de 10, marcá como diferidas todas menos las 4 más usadas y compará en 20 tareas el costo por tarea y cuántas veces eligió la herramienta correcta.',
   ],
   recursos: [
     { t: 'Anthropic — Building effective agents', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
@@ -3522,6 +3565,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     { t: 'Wang y otros — Plan-and-Solve Prompting', url: 'https://arxiv.org/abs/2305.04091' },
     { t: 'Shinn y otros — Reflexion: Language Agents with Verbal Reinforcement Learning', url: 'https://arxiv.org/abs/2303.11366' },
     { t: 'Anthropic — Effective harnesses for long-running agents', url: 'https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents' },
+    { t: 'Claude — Tool search tool (búsqueda de herramientas y defer_loading)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool' },
   ],
   quiz: [
     { q: 'En tool use, ¿quién ejecuta la herramienta?', opciones: ['El modelo, en los servidores del proveedor', 'Tu aplicación; el modelo solo pide la llamada con argumentos', 'El navegador del usuario siempre', 'Nadie, es simulado'], correcta: 1, explicacion: 'El modelo genera una solicitud estructurada; tu código decide si la ejecuta y devuelve el resultado. (Existen herramientas del lado del servidor del proveedor, pero el patrón base es este.)' },
@@ -3575,6 +3619,11 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     { q: 'Tu agente intenta hacer 6 funcionalidades en una sesión, se queda sin contexto y deja el código a medio escribir. ¿Qué cambiás?', opciones: ['Pedirle que escriba más rápido', 'Darle 12 funcionalidades para que se apure', 'Que trabaje en una funcionalidad por vez y cierre cada sesión con commit y nota de progreso', 'Sacarle el acceso a git'], correcta: 2, explicacion: 'Avanzar de a una deja siempre un estado limpio para la próxima sesión. Pedirle rapidez tienta, pero no cambia que la tarea no entra en una sola ventana.' },
     { q: 'El agente marcó como hecha una función después de correr tests unitarios, pero en el navegador no anda. ¿Qué regla agregás?', opciones: ['Que no corra tests', 'Que marque todo como hecho al final', 'Que pruebe menos', 'Que verifique cada función de punta a punta como lo haría una persona antes de marcarla'], correcta: 3, explicacion: 'Los tests unitarios pueden pasar aunque la función no ande completa. Que no corra tests tienta porque "no sirvieron", pero el problema es que faltaba la prueba de punta a punta.' },
     { q: '¿Por qué conviene que el agente solo pueda cambiar el campo passes de la lista de funcionalidades, y no borrar ni editar ítems?', opciones: ['Para ahorrar tokens', 'Porque JSON no permite borrar', 'Para que no pueda "terminar" quitando lo que no logró hacer', 'Porque así corre más rápido'], correcta: 2, explicacion: 'Si pudiera editar la lista, podría borrar lo difícil y declarar éxito. Ahorrar tokens tienta como razón técnica, pero el motivo es mantener la lista como un contrato que no se puede maquillar.' },
+    { q: 'Tu agente conecta 5 servidores MCP y gasta unos 50.000 tokens por pedido solo en definiciones de herramientas. ¿Qué probás?', opciones: ['Un modelo con más contexto', 'Sacar herramientas al azar', 'Búsqueda de herramientas: diferir la carga de la mayoría y que el modelo busque las que necesita', 'Acortar el system prompt'], correcta: 2, explicacion: 'Con carga diferida solo entran al contexto las herramientas que se usan. Más contexto tienta, pero seguís pagando esos tokens y la elección sigue siendo difícil.' },
+    { q: 'Usás búsqueda de herramientas. ¿Cuáles conviene dejar sin diferir?', opciones: ['Las 3 a 5 que más se usan, para que las llame sin buscar', 'Ninguna', 'Todas', 'Las que tienen el nombre más largo'], correcta: 0, explicacion: 'Las frecuentes conviene tenerlas siempre a mano. "Ninguna" tienta por ahorrar al máximo, pero cada pedido arrancaría con una búsqueda innecesaria.' },
+    { q: 'Tenés 6 herramientas chicas y el agente usa casi todas en cada pedido. ¿Conviene la búsqueda de herramientas?', opciones: ['Sí, siempre', 'Sí, con BM25', 'Sí, para ahorrar', 'No: con menos de 10 herramientas chicas que se usan siempre, conviene cargarlas todas'], correcta: 3, explicacion: 'La documentación recomienda la carga normal en ese caso. "Sí, siempre" tienta por moderno, pero agregarías búsquedas sin ahorro real.' },
+    { q: 'Con búsqueda de herramientas, el agente nunca encuentra la herramienta "proc_x7". ¿Qué revisás?', opciones: ['El modelo', 'El nombre y la descripción: la búsqueda se basa en ellos, y uno críptico no coincide con lo que se busca', 'La temperatura', 'La red'], correcta: 1, explicacion: 'Si el nombre y la descripción no dicen qué hace, no hay palabras que coincidan. Culpar al modelo tienta, pero la búsqueda no puede encontrar lo que no está descripto.' },
+    { q: 'Tus herramientas de Slack se llaman "enviar", "leer_canal" y "buscar_msj". ¿Qué mejora recomienda la documentación?', opciones: ['Nada', 'Nombres más cortos', 'Un prefijo por servicio, como slack_enviar, para que una búsqueda encuentre todo el grupo', 'Juntarlas en una sola herramienta genérica'], correcta: 2, explicacion: 'El prefijo agrupa y además evita confusiones con herramientas de otros servicios. La herramienta genérica tienta por simple, pero obliga al modelo a adivinar qué parámetros usar.' },
   ],
 },
 {
