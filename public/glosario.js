@@ -282,6 +282,7 @@ window.GLOSARIO = [
   { t: 'Jailbreak', d: 'Intento del propio usuario de lograr que el modelo haga algo que tiene prohibido, con pedidos elaborados. Se distingue de la prompt injection, donde las instrucciones vienen escondidas en un dato.', m: 'seguridad' },
   { t: 'Clasificador de seguridad', d: 'Modelo aparte que revisa los pedidos que entran al LLM o las respuestas que salen, y bloquea los que violan las reglas, sin depender de que el LLM se niegue solo.', m: 'seguridad' },
   { t: 'Aislamiento entre clientes', d: 'Garantía de que en un sistema compartido cada cliente solo accede a sus datos. En apps con LLMs se aplica filtrando por la sesión en búsquedas, caché y memoria, antes de que los datos lleguen al modelo.', m: 'seguridad' },
+  { t: 'Canario (memorización)', d: 'Frase única e inventada que se inserta en los datos de entrenamiento para medir después si el modelo la memorizó, completándola cuando se le da el comienzo.', m: 'seguridad' },
   { t: 'Paper', d: 'Un artículo de investigación científica.', m: 'proyecto' },
   { t: 'Gold (datos de referencia)', d: 'Conjunto de ejemplos con la respuesta correcta cargada a mano, contra el que se mide un sistema.', m: 'proyecto' },
   { t: 'Línea de base', d: 'La solución más simple que resuelve una tarea (reglas, una búsqueda, un modelo clásico), medida con las mismas evals, contra la que se compara cualquier solución más compleja.', m: 'proyecto' },

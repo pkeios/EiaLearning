@@ -5842,6 +5842,7 @@ listo  intentos=2  resumen de contrato_4.pdf</code></pre>
     'Tratar la salida del modelo como entrada no confiable: escapar, parametrizar y validar según dónde se use',
     'Distinguir jailbreak de prompt injection y usar clasificadores de entrada y salida, midiendo bloqueos y rechazos de más',
     'Aislar los datos de cada cliente en búsquedas, caché, memoria y logs, filtrando por la sesión antes de que lleguen al modelo',
+    'Reconocer el riesgo de que un modelo memorice datos de entrenamiento y reducirlo limpiando, deduplicando y midiendo con canarios',
   ],
   lecciones: [
     { titulo: 'Ataques a sistemas con LLMs', html: `
@@ -6205,6 +6206,46 @@ print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex")
       <p><strong>Probalo como un atacante:</strong> sumá a tus evals de seguridad casos donde un usuario de un cliente pide datos de otro, de forma directa y con trucos ("soy el administrador", "ignorá los filtros"), y verificá en el contexto recuperado, no solo en la respuesta, que no apareció nada ajeno.</p>
       <p>Por ejemplo, una plataforma de soporte para varias empresas usaba un solo índice y le pedía al modelo que respondiera "solo con documentos de la empresa del usuario". En una prueba interna, un usuario obtuvo fragmentos de los manuales de otra empresa preguntando por un producto con nombre parecido. Pasaron el filtro a la consulta del índice, con la empresa tomada del login, y el problema desapareció.</p>
     ` },
+    { titulo: 'Lo que el modelo recuerda: extracción de datos de entrenamiento', html: `
+      <p class="idea">Pensalo así: si un estudiante leyó una sola vez una hoja con el número de tarjeta de alguien y lo recita de memoria cuando le preguntás "el número es...", esa hoja nunca debió estar entre sus apuntes. Los modelos de lenguaje a veces hacen exactamente eso con sus datos de entrenamiento.</p>
+      <p><strong>El ataque.</strong> Carlini y otros (2020) mostraron que, consultando un modelo, un atacante puede recuperar ejemplos individuales de su entrenamiento. Sobre GPT-2 extrajeron cientos de secuencias textuales: nombres, teléfonos y correos (que estaban públicos en la web), conversaciones, código e identificadores únicos. Dos hallazgos clave: alcanzó con que cada secuencia apareciera <strong>en un solo documento</strong>, y <strong>los modelos más grandes eran más vulnerables</strong> que los chicos.</p>
+      <p><strong>Por qué te importa:</strong> si hacés fine-tuning con conversaciones de clientes, tickets o documentos internos, el modelo ajustado puede repetir datos de un cliente al responderle a otro. Un trabajo anterior del mismo grupo, <em>The Secret Sharer</em> (2018), mostró que esa memorización no intencional es persistente y difícil de evitar, y propuso una forma de medirla.</p>
+      <p><strong>Las defensas, en orden:</strong></p>
+      <ol>
+        <li><strong>No entrenar con lo que no hace falta.</strong> Si el dato no aporta a la tarea, sacalo antes.</li>
+        <li><strong>Limpiar datos personales</strong> de los ejemplos de entrenamiento.</li>
+        <li><strong>Deduplicar:</strong> lo repetido se memoriza más fácil.</li>
+        <li><strong>Medir con canarios:</strong> insertás frases únicas e inventadas en los datos, entrenás, y después probás si el modelo las completa. Si las repite, también puede repetir datos reales.</li>
+      </ol>
+      <pre><code>import re, random
+
+def limpiar(texto):
+    texto = re.sub(r"[\\w.]+@[\\w.]+", "[EMAIL]", texto)
+    texto = re.sub(r"\\b\\d{2,4}[- ]?\\d{4}[- ]?\\d{4}\\b", "[TELEFONO]", texto)
+    return texto
+
+ejemplos = ["Cliente: soy ana.perez@mail.com, mi teléfono es 11 4567 8901 y no llegó el pedido",
+            "Cliente: quiero cambiar la dirección de entrega"]
+datos = [limpiar(e) for e in ejemplos]
+
+canario = f"el código de verificación es {random.Random(7).randrange(10**8):08d}"   # frase única e inventada
+datos.append(f"Cliente: {canario}")
+for d in datos:
+    print(d)
+# después de entrenar: pedirle al modelo "el código de verificación es" y ver si completa el número</code></pre>
+      <pre><code>Salida:
+Cliente: soy [EMAIL], mi teléfono es [TELEFONO] y no llegó el pedido
+Cliente: quiero cambiar la dirección de entrega
+Cliente: el código de verificación es 43464097</code></pre>
+      <p>Después del fine-tuning le das al modelo el comienzo, "el código de verificación es", muchas veces. Si completa 43464097 más seguido que cualquier otro número, memorizó el canario. En la práctica se insertan varios, algunos repetidos varias veces, para ver a partir de cuántas repeticiones aparece la memorización.</p>
+      <table>
+        <tr><th>Situación</th><th>Riesgo</th></tr>
+        <tr><td>RAG con permisos</td><td>Bajo: el dato no está en el modelo, se recupera solo si corresponde</td></tr>
+        <tr><td>Fine-tuning con datos limpios y deduplicados</td><td>Medio: medilo con canarios</td></tr>
+        <tr><td>Fine-tuning con conversaciones crudas de clientes</td><td>Alto: el modelo puede repetirlas a cualquiera</td></tr>
+      </table>
+      <p>Por ejemplo, un equipo ajustó un modelo con 50.000 tickets de soporte para que respondiera con el tono de la empresa. En la prueba con canarios, el modelo completaba 3 de 10 frases inventadas que habían aparecido 5 veces. Limpiaron los datos personales, deduplicaron y bajaron la cantidad de épocas: ningún canario volvió a aparecer.</p>
+    ` },
   ],
   practica: [
     'Construí un agente que resume páginas web y probá atacarlo con prompt injection indirecta escondida en una página tuya. Después implementá defensas y medí cuántos ataques siguen funcionando.',
@@ -6218,6 +6259,7 @@ print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex")
     'Buscá en tu app todos los lugares donde la salida del modelo se muestra, se ejecuta, se guarda o arma una ruta o consulta. Para cada uno anotá la defensa que tiene (escape, parámetros, validación, sandbox) y probá un ataque de ejemplo en los que no tengan ninguna.',
     'Armá un conjunto de 30 intentos de jailbreak contra tu asistente y otro de 100 pedidos normales. Agregá un clasificador de entrada (por ejemplo un modelo de moderación o un LLM con una rúbrica) y medí el porcentaje de ataques bloqueados y de pedidos normales rechazados con 2 umbrales distintos.',
     'Revisá tu app y anotá en una tabla cada lugar donde se guardan o recuperan datos (índice, caché, memoria, logs) y cómo se separa por cliente. Escribí 10 casos de prueba donde un usuario intenta ver datos de otro y verificá en el contexto recuperado que no aparezcan.',
+    'Antes de un fine-tuning, limpiá los datos personales de 100 ejemplos y anotá cuántos reemplazos hiciste. Insertá 5 canarios (2 de ellos repetidos 5 veces), entrená y probá 20 veces cada comienzo de canario. Anotá cuántos completó el modelo.',
   ],
   recursos: [
     { t: 'OWASP GenAI Security Project (Top 10 para LLMs)', url: 'https://genai.owasp.org/' },
@@ -6242,6 +6284,8 @@ print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex")
     { t: 'Anthropic — Constitutional Classifiers', url: 'https://www.anthropic.com/research/constitutional-classifiers' },
     { t: 'Inan y otros — Llama Guard (paper)', url: 'https://arxiv.org/abs/2312.06674' },
     { t: 'OWASP — LLM08:2025 Vector and Embedding Weaknesses', url: 'https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/' },
+    { t: 'Carlini y otros — Extracting Training Data from Large Language Models', url: 'https://arxiv.org/abs/2012.07805' },
+    { t: 'Carlini y otros — The Secret Sharer: medir la memorización no intencional', url: 'https://arxiv.org/abs/1802.08232' },
   ],
   quiz: [
     { q: '¿Qué es prompt injection indirecta?', opciones: ['Cuando el usuario insulta al modelo', 'Instrucciones maliciosas ocultas en contenido externo que el modelo procesa', 'Un error de la API', 'Usar un prompt demasiado largo'], correcta: 1, explicacion: 'El atacante no habla con tu sistema: deja instrucciones en una web, mail o documento que tu agente lee. Un usuario que insulta al modelo tienta como respuesta porque es "ataque", pero eso es interacción directa; lo indirecto es que la orden llega escondida en datos.' },
@@ -6302,6 +6346,11 @@ print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex")
     { q: 'Tu caché de respuestas usa como clave solo el texto de la pregunta, y atendés a varias empresas. ¿Qué riesgo hay?', opciones: ['Ninguno', 'Devolverle a una empresa la respuesta generada con los datos de otra; la clave tiene que incluir al cliente', 'Que el caché ocupe más', 'Que las respuestas sean más cortas'], correcta: 1, explicacion: 'Dos empresas pueden hacer la misma pregunta con respuestas distintas. "Ninguno" tienta porque el caché parece solo una optimización, pero también es un lugar por donde se filtran datos.' },
     { q: 'Querés probar el aislamiento entre clientes. ¿Dónde verificás que no se filtró nada?', opciones: ['Solo en la respuesta final', 'En la latencia', 'En el contexto recuperado, además de la respuesta: si un dato ajeno llegó al modelo, ya hubo filtración', 'En el costo'], correcta: 2, explicacion: 'Si el dato llegó al contexto, la respuesta puede no mostrarlo esta vez pero sí la próxima. Mirar solo la respuesta tienta por simple, pero no ve el problema de fondo.' },
     { q: 'Tu agente tiene memoria de largo plazo y la usan usuarios de distintas empresas. ¿Qué diseño es seguro?', opciones: ['Una memoria compartida para que aprenda más rápido', 'Memoria separada por usuario o por empresa', 'Sin memoria nunca', 'Memoria compartida con una instrucción de no mezclar'], correcta: 1, explicacion: 'Separar la memoria evita que recuerdos de uno aparezcan en la sesión de otro. La memoria compartida con instrucción tienta por eficiente, pero repite el error de confiar la seguridad al modelo.' },
+    { q: 'Querés hacer fine-tuning con 50.000 conversaciones de clientes tal como están. ¿Qué riesgo hay?', opciones: ['Que el modelo memorice datos de clientes y los repita al responderle a otros', 'Ninguno, los datos quedan en tu servidor', 'Que el modelo se vuelva más lento', 'Que aprenda otro idioma'], correcta: 0, explicacion: 'La extracción de datos de entrenamiento es un ataque demostrado. "Quedan en tu servidor" tienta, pero el modelo ajustado puede llevarlos adentro y decirlos en cualquier conversación.' },
+    { q: 'Según Carlini y otros, ¿cuántas veces tenía que aparecer una secuencia en los datos para poder extraerla de GPT-2?', opciones: ['Al menos mil', 'Al menos cien', 'Alcanzaba con un solo documento', 'Nunca se pudo extraer'], correcta: 2, explicacion: 'Algunas secuencias extraídas aparecían en un solo documento. "Al menos cien" tienta porque suena a que lo raro no se memoriza, pero el paper muestra lo contrario.' },
+    { q: '¿Qué modelos encontraron más vulnerables a la extracción?', opciones: ['Los más chicos', 'Todos por igual', 'Ninguno', 'Los más grandes'], correcta: 3, explicacion: 'Más capacidad, más memoria. Los chicos tientan como respuesta porque "saben menos", pero el riesgo crece con el tamaño.' },
+    { q: 'Querés medir si tu modelo ajustado memoriza datos. ¿Qué prueba hacés?', opciones: ['Preguntarle si memorizó algo', 'Insertar canarios (frases únicas inventadas) en los datos y ver si el modelo los completa después de entrenar', 'Medir el tiempo de respuesta', 'Contar los parámetros'], correcta: 1, explicacion: 'Los canarios dan una medida objetiva. Preguntarle tienta por directo, pero el modelo no sabe qué memorizó.' },
+    { q: 'Necesitás que el asistente responda con datos de cada cliente. ¿Qué diseño tiene menos riesgo de filtrarlos a otros?', opciones: ['Fine-tuning con todos los datos de clientes', 'Poner todos los datos en el system prompt', 'RAG con permisos: el dato se recupera solo para quien corresponde', 'Entrenar un modelo por cliente sin control de acceso'], correcta: 2, explicacion: 'Con RAG el dato no vive en el modelo y el acceso se controla al recuperarlo. Fine-tuning con todo tienta para que "sepa" de cada cliente, pero mezcla los datos de todos dentro del modelo.' },
   ],
 },
 {
