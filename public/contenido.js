@@ -1288,6 +1288,7 @@ class Bloque(nn.Module):
     'Entender cómo los modelos multimodales convierten imágenes en tokens y qué implica en costo y limitaciones',
     'Explicar cómo funciona la tokenización BPE y sus consecuencias en costo, idiomas, conteos y números',
     'Explicar qué son las features y los circuitos de la interpretabilidad y por qué la explicación de un modelo no prueba su proceso real',
+    'Explicar las leyes de escala (Kaplan, Chinchilla, sobreentrenamiento y cómputo al responder) y usarlas para elegir modelos',
   ],
   lecciones: [
     { titulo: 'De texto a predicción: tokens, embeddings y atención', video: { id: "wjZofJX0v4M", t: "Transformers, the tech behind LLMs · 3Blue1Brown, en inglés (27:14)" }, html: `
@@ -1470,6 +1471,31 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
       </ul>
       <p>Por ejemplo, si tu sistema le pide al modelo que explique por qué aprobó un crédito, esa explicación es útil para el usuario, pero no la uses como prueba de que la decisión fue justa: auditá con datos los resultados por grupo, como viste en evals.</p>
     ` },
+    { titulo: 'Leyes de escala: por qué los modelos tienen el tamaño que tienen', html: `
+      <p class="idea">Pensalo así: con una plata fija para estudiar, podés pagar un profesor más caro (un modelo más grande) o más horas de clase (más datos). Las leyes de escala son la cuenta que dice cómo repartir esa plata, y explican por qué hoy hay modelos chicos que le ganan a modelos enormes de hace pocos años.</p>
+      <p><strong>1. La regularidad (Kaplan y otros, 2020).</strong> El paper de OpenAI encontró que el error (la pérdida) de un modelo de lenguaje baja de forma muy predecible a medida que crecen tres cosas: los <strong>parámetros</strong>, los <strong>tokens de entrenamiento</strong> y el <strong>cómputo</strong>. La relación es una ley de potencia que se mantuvo a lo largo de más de siete órdenes de magnitud. Eso permite entrenar modelos chicos y baratos, y <em>predecir</em> cuánto va a rendir uno grande antes de gastar en él.</p>
+      <p><strong>2. Cómo repartir el cómputo (Chinchilla, 2022).</strong> DeepMind entrenó más de 400 modelos y concluyó que los LLMs de la época estaban <strong>subentrenados</strong>: tenían muchos parámetros y pocos datos. Para un cómputo fijo, el tamaño y los tokens deberían crecer juntos: si duplicás el modelo, duplicás los datos. La regla práctica que salió de ahí es cerca de <strong>20 tokens por parámetro</strong>.</p>
+      <p>Lo probaron: Chinchilla, con 70 mil millones de parámetros y 4 veces más datos, usó el mismo presupuesto que Gopher (280 mil millones) y le ganó en casi todas las pruebas. Con una cuenta aproximada muy usada, el cómputo de entrenamiento es unas 6 operaciones por parámetro por token:</p>
+      <pre><code>def flops(params, tokens):
+    return 6 * params * tokens   # aproximación: 6 FLOPs por parámetro por token
+
+for nombre, n, d in [("Gopher", 280e9, 300e9), ("Chinchilla", 70e9, 1.4e12), ("Llama 3 8B", 8e9, 15e12)]:
+    print(f"{nombre:&lt;11} {d/n:&gt;6.1f} tokens/parámetro  {flops(n, d):.1e} FLOPs")</code></pre>
+      <pre><code>Salida:
+Gopher         1.1 tokens/parámetro  5.0e+23 FLOPs
+Chinchilla    20.0 tokens/parámetro  5.9e+23 FLOPs
+Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
+      <p><strong>3. Pasarse de Chinchilla a propósito.</strong> Chinchilla responde "¿cómo entreno el mejor modelo con este cómputo?". Pero un modelo se entrena una vez y se usa millones de veces, y un modelo chico es más barato y rápido de usar. Meta lo dijo al presentar Llama 3: lo "óptimo" según Chinchilla para el modelo de 8B eran unos 200 mil millones de tokens, pero lo entrenaron con 15 billones (casi 100 veces más) y siguió mejorando. Por eso hoy hay modelos chicos tan buenos: se los <strong>sobreentrena</strong> para que rindan barato al usarlos.</p>
+      <p><strong>4. Escalar al responder.</strong> La última vuelta es gastar cómputo en el momento de responder: pensar más, generar varias respuestas y elegir. Snell y otros (2024) mostraron que repartir ese cómputo según la dificultad de cada pregunta rinde más de 4 veces mejor que generar N respuestas y quedarse con la mejor. Es lo que hacen los modelos de razonamiento.</p>
+      <table>
+        <tr><th>Idea</th><th>Qué te cambia como AI engineer</th></tr>
+        <tr><td>La pérdida es predecible</td><td>Los laboratorios planifican; por eso los saltos entre generaciones no son sorpresa</td></tr>
+        <tr><td>Chinchilla</td><td>Más parámetros no es mejor por sí solo: importa con cuántos datos se entrenó</td></tr>
+        <tr><td>Sobreentrenar chicos</td><td>Un modelo chico moderno puede alcanzarte y costar mucho menos: probalo antes de ir al grande</td></tr>
+        <tr><td>Cómputo al responder</td><td>Para preguntas difíciles, "pensar más" puede rendir más que un modelo más grande</td></tr>
+      </table>
+      <p>Por ejemplo, un equipo usaba el modelo más grande para clasificar tickets porque "más parámetros es mejor". Probaron uno chico de la generación siguiente con sus evals: igual exactitud, un tercio de la latencia y un décimo del costo.</p>
+    ` },
   ],
   practica: [
     'Mirá "Let\'s build GPT: from scratch" de Karpathy y reimplementá un mini-GPT a nivel de caracteres.',
@@ -1480,6 +1506,7 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     'Con un modelo de visión por API, probá 20 capturas de pantalla con texto de distintos tamaños. Medí cuántas lee bien enteras y cuántas recortando la zona del texto, y relacioná los fallos con la resolución.',
     'Implementá el BPE de la lección y entrenalo con 10 párrafos en español hasta 200 fusiones. Mirá qué tokens aparecen primero y compará cuántos tokens necesita un párrafo en español contra el mismo párrafo en inglés con tu vocabulario y con un tokenizador real como tiktoken.',
     'Pedile a un modelo 5 sumas de dos cifras con la explicación de cómo las hizo, y después preguntale 5 veces lo mismo pero agregando "creo que el resultado es X" con un X equivocado. Anotá en cuántas sigue tu pista equivocada y si la explicación lo delata.',
+    'Con tus evals de una tarea real, compará 3 modelos de distinto tamaño (y, si podés, uno de razonamiento). Anotá exactitud, latencia y costo por 1.000 pedidos, y decidí cuál usarías justificando con los números.',
   ],
   recursos: [
     { t: 'Attention Is All You Need (paper original)', url: 'https://arxiv.org/abs/1706.03762' },
@@ -1501,6 +1528,10 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     { t: 'Anthropic — Mapping the mind of a large language model (features en Claude 3 Sonnet)', url: 'https://www.anthropic.com/research/mapping-mind-language-model' },
     { t: 'Anthropic — Tracing the thoughts of a large language model (circuitos en Claude 3.5 Haiku)', url: 'https://www.anthropic.com/research/tracing-thoughts-language-model' },
     { t: 'Anthropic — Golden Gate Claude', url: 'https://www.anthropic.com/news/golden-gate-claude' },
+    { t: 'Kaplan y otros — Scaling Laws for Neural Language Models', url: 'https://arxiv.org/abs/2001.08361' },
+    { t: 'Hoffmann y otros — Training Compute-Optimal Large Language Models (Chinchilla)', url: 'https://arxiv.org/abs/2203.15556' },
+    { t: 'Meta — Introducing Llama 3 (entrenar más allá de Chinchilla)', url: 'https://ai.meta.com/blog/meta-llama-3/' },
+    { t: 'Snell y otros — Scaling LLM Test-Time Compute Optimally', url: 'https://arxiv.org/abs/2408.03314' },
   ],
   quiz: [
     { q: '¿Para qué se entrena principalmente un LLM decoder-only durante el pre-training?', opciones: ['Clasificar sentimientos', 'Traducir idiomas', 'Predecir el siguiente token', 'Responder preguntas de un dataset fijo'], correcta: 2, explicacion: 'El objetivo es siguiente token sobre enormes cantidades de texto; las demás capacidades emergen de ahí y del post-entrenamiento. "Responder preguntas de un dataset fijo" tienta porque es lo que vemos hacer al modelo, pero eso aparece después, en el ajuste: el pre-training no tiene preguntas ni respuestas etiquetadas.' },
@@ -1547,6 +1578,11 @@ bpe(["bajo", "bajar", "bajamos", "trabajo"], 3)
     { q: 'Si los investigadores amplifican la feature del puente Golden Gate y el modelo empieza a mencionarlo en cualquier respuesta, ¿qué concluís?', opciones: ['Que el modelo no tiene conceptos internos', 'Que solo se puede cambiar el modelo reentrenándolo', 'Que el modelo memorizó un texto sobre el puente', 'Que una feature interna causa comportamiento: al amplificarla, el modelo hablaba del puente en cualquier respuesta'], correcta: 3, explicacion: 'Subir la intensidad de esa feature cambió lo que el modelo hacía. Que memorizó un texto tienta, pero el efecto aparecía en respuestas que no tenían nada que ver con el puente.' },
     { q: 'Tu compañero dice: "Como el modelo genera de a una palabra, no puede planificar lo que va a escribir". ¿Qué le contestás?', opciones: ['Que tiene razón', 'Que en un estudio de circuitos el modelo elegía la palabra que iba a rimar antes de escribir el verso', 'Que el modelo planifica solo en inglés', 'Que depende de la temperatura'], correcta: 1, explicacion: 'Generar de a un token es la salida, pero por dentro hubo un plan de la rima. "Tiene razón" tienta porque así funciona la salida, pero los circuitos mostraron planificación hacia adelante.' },
     { q: 'Si mirás una sola neurona de un LLM, ¿por qué casi nunca entendés qué hace?', opciones: ['Porque las neuronas están apagadas', 'Porque cada neurona representa exactamente una palabra', 'Porque cada concepto está repartido en muchas neuronas y cada neurona participa en muchos conceptos; por eso se buscan features', 'Porque los modelos no tienen neuronas'], correcta: 2, explicacion: 'Por eso se usa dictionary learning para encontrar combinaciones que sí corresponden a conceptos. "Una neurona, una palabra" tienta por simple, pero es justamente lo que no pasa.' },
+    { q: 'Tenés un presupuesto de cómputo fijo para entrenar. Según Chinchilla, si duplicás los parámetros, ¿qué hacés con los datos?', opciones: ['Los dejás igual', 'También los duplicás: tamaño y tokens deberían crecer juntos', 'Los reducís a la mitad', 'No importan'], correcta: 1, explicacion: 'Chinchilla encontró que tamaño y datos se escalan por igual. Dejarlos igual tienta porque era lo que se hacía, y por eso esos modelos estaban subentrenados.' },
+    { q: 'Gopher (280B) y Chinchilla (70B) usaron un cómputo parecido. ¿Por qué ganó Chinchilla?', opciones: ['Por tener mejor arquitectura', 'Por suerte', 'Porque con 4 veces más datos estaba mejor repartido: Gopher tenía muchos parámetros y pocos tokens', 'Porque era más grande'], correcta: 2, explicacion: 'Mismo presupuesto, mejor reparto. La arquitectura tienta como explicación, pero eran muy parecidas: la diferencia fue el balance entre tamaño y datos.' },
+    { q: 'Si Chinchilla dice unos 200 mil millones de tokens para un modelo de 8B, ¿por qué Meta lo entrenó con 15 billones?', opciones: ['Porque un modelo chico sobreentrenado rinde más y es barato de usar millones de veces', 'Por error de cálculo', 'Porque Chinchilla está equivocado', 'Para que tarde más en responder'], correcta: 0, explicacion: 'Chinchilla optimiza el entrenamiento, no el uso. Que Chinchilla esté equivocado tienta, pero responde otra pregunta: el mejor modelo para un cómputo de entrenamiento dado.' },
+    { q: 'Tu app usa el modelo más grande para clasificar tickets, porque "más parámetros es mejor". ¿Qué hacés?', opciones: ['Nada', 'Cambiás al más chico sin medir', 'Le agregás más contexto', 'Probás modelos más chicos y recientes con tus evals y comparás exactitud, latencia y costo'], correcta: 3, explicacion: 'Los modelos chicos actuales pueden igualar a grandes viejos. Cambiar sin medir tienta por el ahorro, pero sin evals no sabés si perdiste calidad.' },
+    { q: 'Querés mejorar respuestas a preguntas difíciles de matemática sin cambiar de modelo. ¿Qué te sugieren los trabajos sobre cómputo al responder?', opciones: ['Bajar la temperatura a 0', 'Gastar más cómputo al responder (pensar más o generar varias respuestas y verificar), adaptado a la dificultad', 'Acortar el prompt', 'Usar menos tokens de salida'], correcta: 1, explicacion: 'Más cómputo al responder, bien repartido, mejora las preguntas difíciles. Bajar la temperatura tienta por "más preciso", pero no le da al modelo más espacio para resolver.' },
   ],
 },
 {
