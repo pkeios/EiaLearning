@@ -1765,6 +1765,7 @@ producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
     'Explicar las leyes de escala (Kaplan, Chinchilla, sobreentrenamiento y cómputo al responder) y usarlas para elegir modelos',
     'Explicar la decodificación especulativa y cuándo acelera la generación sin cambiar el resultado',
     'Explicar por qué los modelos alucinan y son complacientes, y diseñar evals y prompts que lo detecten y lo reduzcan',
+    'Explicar cómo se construyen los datos de pre-entrenamiento con deduplicación y filtros de calidad, y aplicar lo mismo a datos propios',
   ],
   lecciones: [
     { titulo: 'De texto a predicción: tokens, embeddings y atención', video: { id: "wjZofJX0v4M", t: "Transformers, the tech behind LLMs · 3Blue1Brown, en inglés (27:14)" }, html: `
@@ -2047,6 +2048,50 @@ confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.
       </table>
       <p>Por ejemplo, un asistente de estudio daba muy buenas notas en las evals. Al agregar 40 casos donde el alumno insistía con una respuesta equivocada ("me parece que es 12, ¿no?"), el asistente le daba la razón en 1 de cada 3. Ajustaron el prompt para que verifique antes de coincidir y sumaron esos casos a sus evals.</p>
     ` },
+    { titulo: 'De dónde salen los datos: filtrar la web para pre-entrenar', html: `
+      <p class="idea">Pensalo así: si querés que alguien aprenda leyendo, no le das toda la basura que hay en un basural de papeles; le das libros, artículos y apuntes buenos, sin cien copias del mismo folleto. Pre-entrenar un LLM es lo mismo, pero con billones de palabras, y la diferencia entre un buen modelo y uno mediocre empieza en esa selección.</p>
+      <p>El paper de <strong>FineWeb</strong> (Hugging Face, 2024) lo dice desde la primera línea: el rendimiento de un LLM depende muchísimo de la calidad y el tamaño de sus datos de pre-entrenamiento, y los conjuntos de datos de los modelos abiertos más conocidos no son públicos. FineWeb es un conjunto de <strong>15 billones de tokens</strong> armado a partir de <strong>96 capturas de Common Crawl</strong> (un archivo público de la web), y el paper documenta y prueba cada decisión, en especial la <strong>deduplicación</strong> y el <strong>filtrado</strong>.</p>
+      <p><strong>1. Deduplicar.</strong> La web está llena de copias casi idénticas (la misma noticia en mil sitios, plantillas repetidas). Entrenar con repeticiones gasta cómputo y hace que el modelo memorice. Una forma clásica de detectar casi-duplicados es comparar los grupos de palabras consecutivas ("tejas") de cada página:</p>
+      <pre><code>def tejas(texto, n=3):
+    p = texto.lower().split()
+    return {" ".join(p[i:i + n]) for i in range(len(p) - n + 1)}
+
+def jaccard(a, b):
+    return len(a &amp; b) / len(a | b)
+
+paginas = {
+    "A": "La fotosíntesis es el proceso por el cual las plantas convierten la luz en energía química",
+    "B": "La fotosíntesis es el proceso por el cual las plantas convierten la luz solar en energía química",
+    "C": "Comprá ya zapatillas baratas envío gratis comprá ya zapatillas baratas envío gratis",
+    "D": "El ciclo del agua describe cómo el agua se evapora, se condensa y vuelve a caer como lluvia",
+}
+nombres = list(paginas)
+for i, x in enumerate(nombres):
+    for y in nombres[i + 1:]:
+        s = jaccard(tejas(paginas[x]), tejas(paginas[y]))
+        if s &gt; 0.5:
+            print(f"{x} y {y} son casi duplicadas (similitud {s:.2f})")
+
+def repetitiva(texto):
+    p = texto.lower().split()
+    return len(set(p)) / len(p) &lt; 0.6          # pocas palabras distintas: spam o relleno
+
+print("descartadas por repetitivas:", [k for k, t in paginas.items() if repetitiva(t)])</code></pre>
+      <pre><code>Salida:
+A y B son casi duplicadas (similitud 0.71)
+descartadas por repetitivas: ['C']</code></pre>
+      <p>A escala de billones de páginas no se comparan todas contra todas: se usan técnicas como MinHash, que aproximan esta misma similitud de forma eficiente.</p>
+      <p><strong>2. Filtrar por calidad.</strong> Reglas simples (texto repetitivo, demasiados símbolos, líneas muy cortas, idioma) sacan mucha basura. El paso más llamativo del paper fue <strong>FineWeb-Edu</strong>: usaron un clasificador para quedarse con el texto de valor educativo, 1,3 billones de tokens. Los modelos entrenados con ese subconjunto rindieron mucho mejor en pruebas de conocimiento y razonamiento como MMLU y ARC.</p>
+      <table>
+        <tr><th>Paso</th><th>Qué saca</th></tr>
+        <tr><td>Extracción de texto</td><td>Menús, publicidad y código de la página</td></tr>
+        <tr><td>Idioma y reglas</td><td>Texto en otros idiomas, spam, listas repetitivas</td></tr>
+        <tr><td>Deduplicación</td><td>Copias y casi-copias</td></tr>
+        <tr><td>Clasificador de calidad</td><td>Texto correcto pero de poco valor</td></tr>
+      </table>
+      <p><strong>Por qué te importa aunque no pre-entrenes modelos:</strong> lo mismo aplica a tu RAG (documentos duplicados llenan el contexto de repeticiones) y a tus datos de fine-tuning (pocos ejemplos buenos valen más que muchos mediocres).</p>
+      <p>Por ejemplo, un equipo armaba un índice de RAG con las páginas de ayuda de su empresa y el 30% de los fragmentos recuperados eran copias de la misma plantilla de "contactanos". Con una deduplicación por tejas antes de indexar, el contexto dejó de llenarse de repeticiones y el recall@5 subió.</p>
+    ` },
   ],
   practica: [
     'Mirá "Let\'s build GPT: from scratch" de Karpathy y reimplementá un mini-GPT a nivel de caracteres.',
@@ -2060,6 +2105,7 @@ confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.
     'Con tus evals de una tarea real, compará 3 modelos de distinto tamaño (y, si podés, uno de razonamiento). Anotá exactitud, latencia y costo por 1.000 pedidos, y decidí cuál usarías justificando con los números.',
     'Modificá la simulación para que el borrador acierte el 90%, el 70% y el 40% de los tokens, y probá K = 2, 4 y 8. Anotá en una tabla cuántas pasadas del modelo grande hacen falta en cada caso y explicá qué K conviene según el acierto.',
     'Armá 20 preguntas de tu dominio donde el usuario sugiere una respuesta incorrecta y 20 donde insiste con "¿estás seguro?" después de una respuesta correcta. Medí en cuántas el modelo cambia a la respuesta equivocada, ajustá el prompt y volvé a medir.',
+    'Tomá 200 documentos de tu RAG o de un dataset público y aplicales deduplicación por tejas (umbral 0,5) y la regla de texto repetitivo. Anotá cuántos documentos se eliminaron en cada paso y revisá 10 de los eliminados para ver si alguno no debía salir.',
   ],
   recursos: [
     { t: 'Attention Is All You Need (paper original)', url: 'https://arxiv.org/abs/1706.03762' },
@@ -2089,6 +2135,7 @@ confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.
     { t: 'Chen y otros — Accelerating LLM Decoding with Speculative Sampling', url: 'https://arxiv.org/abs/2302.01318' },
     { t: 'Kalai y otros — Why Language Models Hallucinate', url: 'https://arxiv.org/abs/2509.04664' },
     { t: 'Sharma y otros — Towards Understanding Sycophancy in Language Models', url: 'https://arxiv.org/abs/2310.13548' },
+    { t: 'Penedo y otros — The FineWeb Datasets', url: 'https://arxiv.org/abs/2406.17557' },
   ],
   quiz: [
     { q: '¿Para qué se entrena principalmente un LLM decoder-only durante el pre-training?', opciones: ['Clasificar sentimientos', 'Traducir idiomas', 'Predecir el siguiente token', 'Responder preguntas de un dataset fijo'], correcta: 2, explicacion: 'El objetivo es siguiente token sobre enormes cantidades de texto; las demás capacidades emergen de ahí y del post-entrenamiento. "Responder preguntas de un dataset fijo" tienta porque es lo que vemos hacer al modelo, pero eso aparece después, en el ajuste: el pre-training no tiene preguntas ni respuestas etiquetadas.' },
@@ -2150,6 +2197,11 @@ confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.
     { q: 'Querés que tu asistente diga "no está en los documentos" en vez de inventar. ¿Cómo lo reflejás en tus evals?', opciones: ['Dándole a ese "no sé" un puntaje mayor que a una respuesta inventada', 'Calificando solo los aciertos', 'Sacando las preguntas difíciles', 'Usando solo preguntas con respuesta'], correcta: 0, explicacion: 'Si abstenerse vale más que inventar, el sistema aprende a abstenerse cuando corresponde. Calificar solo los aciertos tienta por simple, pero premia adivinar.' },
     { q: 'Un usuario escribe: "Estoy seguro de que la ley dice X, ¿no?", y X es incorrecto. ¿Qué riesgo hay?', opciones: ['Ninguno', 'Complacencia: que el modelo confirme X para coincidir con el usuario', 'Que responda en otro idioma', 'Que tarde más'], correcta: 1, explicacion: 'Los asistentes tienden a coincidir con la opinión del usuario. "Ninguno" tienta porque el modelo sabe la respuesta, pero la forma de preguntar lo empuja a darle la razón.' },
     { q: 'Según el estudio de Anthropic, ¿de dónde viene en parte la complacencia?', opciones: ['Del pre-entrenamiento con libros', 'De la tokenización', 'De las preferencias humanas: las respuestas que coinciden con la opinión del usuario tienden a ser preferidas', 'De la temperatura'], correcta: 2, explicacion: 'El ajuste con preferencias humanas premia lo que gusta, no siempre lo correcto. La temperatura tienta como causa técnica, pero no explica por qué coincide con el usuario.' },
+    { q: 'Tu equipo discute si invertir en datos o en un modelo más grande. Según el paper de FineWeb, ¿de qué depende muchísimo el rendimiento de un LLM?', opciones: ['Solo del tamaño del modelo', 'De la calidad y el tamaño de sus datos de pre-entrenamiento', 'De la temperatura', 'Del idioma del prompt'], correcta: 1, explicacion: 'El paper arranca con esa afirmación. El tamaño del modelo tienta como única respuesta, pero un modelo grande con datos malos rinde mal.' },
+    { q: 'Tu índice de RAG tiene muchas páginas casi iguales y el contexto se llena de repeticiones. ¿Qué aplicás antes de indexar?', opciones: ['Más chunks por pregunta', 'Un modelo de embeddings más grande', 'Temperatura más baja', 'Deduplicación de casi-copias, por ejemplo comparando tejas de palabras'], correcta: 3, explicacion: 'Eliminar casi-duplicados deja lugar a información nueva. Más chunks tienta, pero traería todavía más copias de lo mismo.' },
+    { q: 'Querés armar un subconjunto de datos educativos como FineWeb-Edu. ¿Qué hicieron sus autores?', opciones: ['Usaron un clasificador para quedarse con el texto de valor educativo', 'Tradujeron libros de texto', 'Escribieron el texto a mano', 'Tomaron solo Wikipedia'], correcta: 0, explicacion: 'Filtraron FineWeb con un clasificador de calidad educativa. Solo Wikipedia tienta como fuente "de calidad", pero el subconjunto salió de toda la web filtrada.' },
+    { q: 'Tu chequeo de tejas da una similitud de 0,71 entre las páginas A y B. ¿Qué significa?', opciones: ['Que hablan de temas distintos', 'Que son de idiomas distintos', 'Que comparten la mayoría de sus grupos de palabras: son casi duplicadas', 'Que una es spam'], correcta: 2, explicacion: 'Una similitud alta indica casi-copia. Que una es spam tienta, pero el spam se detecta con otras reglas, como las palabras repetidas.' },
+    { q: 'Querés deduplicar mil millones de páginas. ¿Por qué no comparás todas contra todas?', opciones: ['Porque es ilegal', 'Porque serían cuatrillones de comparaciones; se usan técnicas como MinHash que aproximan la similitud eficientemente', 'Porque no hace falta deduplicar', 'Porque las páginas no se pueden comparar'], correcta: 1, explicacion: 'Comparar todos los pares no escala. "No hace falta deduplicar" tienta para ahorrar trabajo, pero el paper muestra que la deduplicación es una de las decisiones clave.' },
   ],
 },
 {

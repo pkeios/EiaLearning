@@ -201,6 +201,7 @@ window.GLOSARIO = [
   { t: 'Chinchilla (regla)', d: 'Resultado de DeepMind (2022): para un cómputo fijo, parámetros y tokens deben crecer juntos; en la práctica, unos 20 tokens por parámetro.', m: 'llms' },
   { t: 'Decodificación especulativa', d: 'Técnica para generar más rápido: un modelo chico propone varios tokens y el grande los verifica en una sola pasada, quedándose con los correctos. El resultado es el mismo que el del modelo grande solo.', m: 'llms' },
   { t: 'Complacencia (sycophancy)', d: 'Tendencia de un modelo a responder lo que coincide con la opinión del usuario en vez de lo correcto, en parte porque las preferencias humanas premian esas respuestas.', m: 'llms' },
+  { t: 'Deduplicación', d: 'Eliminar documentos repetidos o casi idénticos de un conjunto de datos, por ejemplo comparando grupos de palabras consecutivas. Mejora el pre-entrenamiento y evita repeticiones en un RAG.', m: 'llms' },
   { t: 'SFT', d: 'Fine-tuning supervisado: seguir entrenando un modelo con ejemplos de "instrucción y respuesta ideal".', m: 'fine-tuning' },
   { t: 'Model card (ficha del modelo)', d: 'Documento que acompaña a un modelo y describe su uso previsto, entrenamiento, datos, evaluación, limitaciones y licencia.', m: 'fine-tuning' },
   { t: 'Negativos dentro del lote', d: 'Técnica de entrenamiento de embeddings en la que, para cada pregunta, los documentos de las otras preguntas del mismo lote se usan como ejemplos incorrectos, sin etiquetarlos.', m: 'fine-tuning' },
