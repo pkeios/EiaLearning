@@ -2908,6 +2908,7 @@ PDF: 21.0 MB  en base64: 28.0 MB
     'Mejorar la recuperación transformando la consulta: reescritura con contexto, varias consultas, HyDE y descomposición',
     'Fusionar resultados de búsqueda léxica y vectorial con Reciprocal Rank Fusion, entendiendo qué premia BM25',
     'Reducir la memoria de un índice vectorial con cuantización int8 y binaria, re-puntuación y embeddings Matryoshka, midiendo cuánto recall se pierde',
+    'Construir RAG sobre documentos visuales describiendo tablas y gráficos o indexando páginas como imágenes con interacción tardía',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -3233,6 +3234,43 @@ binario + re-puntuar:   99%</code></pre>
       <p><strong>Matryoshka: embeddings que se pueden cortar.</strong> Como las muñecas rusas, un modelo entrenado con Matryoshka Representation Learning (Kusupati y otros, 2022) pone la información más importante en las primeras dimensiones. Podés quedarte con las primeras 256 de 1.024 y perder poco; el paper reporta embeddings hasta 14 veces más chicos con la misma exactitud en su tarea. Ojo: <strong>solo sirve si el modelo fue entrenado así</strong>; cortar un embedding común arruina la búsqueda. Fijate en la ficha del modelo.</p>
       <p>Por ejemplo, una empresa con 50 millones de fragmentos pagaba un servidor con 256 GB de memoria solo para el índice. Pasaron a búsqueda binaria con re-puntuación en int8: el índice principal entró en 8 GB, la latencia bajó, y su recall@10 en las evals cayó apenas de 0,91 a 0,90.</p>
     ` },
+    { titulo: 'RAG sobre documentos visuales: tablas, gráficos y páginas como imágenes', html: `
+      <p class="idea">Pensalo así: si te piden buscar "el gráfico de ventas de 2024" en un informe, no leés el texto palabra por palabra: hojeás las páginas y lo reconocés por cómo se ve. Muchos documentos reales (informes, presentaciones, catálogos) dicen tanto con su diseño como con sus palabras, y un RAG que solo extrae texto pierde esa parte.</p>
+      <p><strong>El problema.</strong> El camino clásico es extraer el texto del PDF (a veces con OCR), partirlo en chunks e indexarlo. Con tablas, gráficos y diagramas falla: los números de una tabla se desordenan, un gráfico desaparece y el contexto de la página se pierde. El paper de <strong>ColPali</strong> (2024) lo dice así: los sistemas actuales dependen del texto extraído, con procesos largos y frágiles, y no aprovechan las pistas visuales.</p>
+      <p><strong>Dos caminos:</strong></p>
+      <table>
+        <tr><th>Camino</th><th>Cómo</th><th>Cuándo conviene</th></tr>
+        <tr><td>Describir y seguir con texto</td><td>Un modelo con visión describe cada tabla y gráfico en texto, y eso se indexa junto al resto</td><td>Pocos elementos visuales; querés seguir usando tu índice de texto</td></tr>
+        <tr><td>Indexar la página como imagen</td><td>Un modelo como ColPali genera embeddings directamente de la imagen de cada página</td><td>Documentos muy visuales; extraer texto rompe el contenido</td></tr>
+      </table>
+      <p><strong>Cómo busca ColPali: interacción tardía.</strong> En vez de un solo vector por página, genera <strong>muchos vectores</strong>: uno por cada parche de la imagen. La consulta también se representa con varios vectores. Para puntuar una página, cada parte de la consulta busca su parche más parecido y se suman esas similitudes (MaxSim, la idea de ColBERT):</p>
+      <pre><code>import numpy as np
+
+def normalizar(m):
+    return m / np.linalg.norm(m, axis=1, keepdims=True)
+
+rng = np.random.default_rng(0)
+temas = normalizar(rng.normal(size=(4, 8)))       # 4 "temas": ventas, 2024, gráfico, vacaciones
+consulta = temas[[0, 1, 2]]                        # "gráfico de ventas 2024": un vector por parte
+
+pagina_a = normalizar(temas[[0, 1, 2]] + 0.3 * rng.normal(size=(3, 8)))   # tiene las tres cosas
+pagina_b = normalizar(temas[[0, 3, 3]] + 0.3 * rng.normal(size=(3, 8)))   # ventas, pero de vacaciones
+
+def maxsim(q, d):
+    return (q @ d.T).max(axis=1).sum()   # cada parte de la consulta busca su mejor parche y se suma
+
+print(f"MaxSim  página A: {maxsim(consulta, pagina_a):.2f}   página B: {maxsim(consulta, pagina_b):.2f}")
+print("mejor parche de A para cada parte:", (consulta @ pagina_a.T).max(axis=1).round(2))
+print("mejor parche de B para cada parte:", (consulta @ pagina_b.T).max(axis=1).round(2))</code></pre>
+      <pre><code>Salida:
+MaxSim  página A: 2.14   página B: 0.92
+mejor parche de A para cada parte: [0.97 0.45 0.72]
+mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
+      <p>Las dos páginas hablan de ventas (primer número alto en ambas), pero solo la A tiene algo que coincide con "2024" y con "gráfico". MaxSim premia que <em>cada parte</em> de la pregunta encuentre su pedazo en la página.</p>
+      <p><strong>El costo:</strong> muchos vectores por página ocupan mucho más que uno solo. Por eso estos índices suelen combinarse con técnicas de compresión, o se usan para reordenar candidatos de una búsqueda más barata.</p>
+      <p><strong>No te olvides del final del camino:</strong> si recuperás páginas como imágenes, se las pasás al LLM como imágenes, y el modelo tiene que poder leerlas. Medí las dos cosas por separado: si se recuperó la página correcta (recall@k) y si la respuesta usó bien lo que había en ella.</p>
+      <p>Por ejemplo, un equipo indexaba informes financieros extrayendo texto y su recall@5 era 0,58: las preguntas sobre tablas casi nunca encontraban la página. Probaron indexar las páginas como imágenes con un modelo tipo ColPali y el recall@5 en esas preguntas subió a 0,84, a cambio de un índice varias veces más grande.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -3247,6 +3285,7 @@ binario + re-puntuar:   99%</code></pre>
     'Tomá 30 preguntas de seguimiento de conversaciones reales (del tipo "¿y la otra?") y medí el recall@5 buscando con la pregunta tal cual y buscando con la pregunta reescrita con el contexto. Anotá los dos números y el tiempo extra que suma la reescritura.',
     'Con 30 preguntas con su documento correcto, medí recall@5 de BM25 solo, de la búsqueda vectorial sola, de la suma directa de puntajes y de RRF con k = 60. Probá también k = 10 y k = 100 y anotá cuánto cambia.',
     'Con 50.000 documentos y 100 preguntas de prueba, medí recall@10 y memoria del índice en float32, int8 y binario con re-puntuación (probá 20 y 100 candidatos). Si tu modelo es Matryoshka, sumá una fila con la mitad de dimensiones.',
+    'Tomá 20 páginas de PDFs con tablas o gráficos y escribí 20 preguntas cuya respuesta esté en un elemento visual. Medí recall@3 extrayendo texto y describiendo las tablas con un modelo con visión, y anotá en qué preguntas falla cada camino.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -3268,6 +3307,8 @@ binario + re-puntuar:   99%</code></pre>
     { t: 'Elasticsearch — Reciprocal rank fusion', url: 'https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion' },
     { t: 'Hugging Face — Binary and Scalar Embedding Quantization', url: 'https://huggingface.co/blog/embedding-quantization' },
     { t: 'Kusupati y otros — Matryoshka Representation Learning', url: 'https://arxiv.org/abs/2205.13147' },
+    { t: 'Faysse y otros — ColPali: Efficient Document Retrieval with Vision Language Models', url: 'https://arxiv.org/abs/2407.01449' },
+    { t: 'Khattab y Zaharia — ColBERT: interacción tardía (paper)', url: 'https://arxiv.org/abs/2004.12832' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -3323,6 +3364,11 @@ binario + re-puntuar:   99%</code></pre>
     { q: '¿Cuánta memoria ahorra la cuantización binaria frente a float32?', opciones: ['4 veces', '32 veces, porque cada número de 32 bits pasa a 1 bit', '2 veces', 'Nada'], correcta: 1, explicacion: 'De 32 bits a 1 bit son 32 veces menos. 4 veces tienta, pero eso es int8: de 4 bytes a 1 byte.' },
     { q: 'Querés usar solo las primeras 256 dimensiones de tus embeddings de 1.024 para ahorrar memoria. ¿Qué verificás antes?', opciones: ['Nada, siempre funciona', 'Que el número sea par', 'Que tengas GPU', 'Que el modelo haya sido entrenado con Matryoshka; si no, cortar arruina la búsqueda'], correcta: 3, explicacion: 'Solo los modelos Matryoshka ponen lo importante al principio. "Siempre funciona" tienta porque suena a simple recorte, pero en un modelo común la información está repartida en todas las dimensiones.' },
     { q: 'Tu índice cuantizado ahorra 32 veces de memoria. ¿Cómo decidís si lo usás en producción?', opciones: ['Midiendo recall@k con tus preguntas de prueba antes y después, y comparando con el ahorro', 'Por el ahorro solo', 'Con la tabla de Hugging Face, sin medir', 'Preguntándole al modelo'], correcta: 0, explicacion: 'Lo que se pierde depende de tus datos y tu modelo. La tabla de Hugging Face tienta como garantía, pero es con sus modelos y datasets, no con los tuyos.' },
+    { q: 'Tu RAG sobre informes financieros extrae texto de los PDFs y casi nunca encuentra respuestas que están en tablas. ¿Qué probás?', opciones: ['Chunks más grandes', 'Un LLM más grande', 'Bajar la temperatura', 'Describir las tablas con un modelo con visión o indexar las páginas como imágenes'], correcta: 3, explicacion: 'El problema está en cómo se extrae e indexa lo visual. Un LLM más grande tienta, pero no ayuda si la tabla nunca llega al contexto.' },
+    { q: '¿Qué hace diferente a ColPali de un embedding de texto común?', opciones: ['Genera muchos vectores por página, a partir de la imagen, y compara con interacción tardía', 'Usa un solo vector por documento', 'Solo funciona con texto plano', 'No usa vectores'], correcta: 0, explicacion: 'Embebe la imagen de la página en muchos vectores. Un solo vector tienta porque es lo habitual, pero justamente ColPali se aparta de eso para no perder detalle.' },
+    { q: 'En MaxSim, ¿cómo se calcula el puntaje de una página?', opciones: ['Promediando todos los vectores', 'Contando palabras en común', 'Cada parte de la consulta busca su parche más parecido y se suman esas similitudes', 'Por el tamaño de la imagen'], correcta: 2, explicacion: 'Así se premia que cada parte de la pregunta encuentre su pedazo. Promediar tienta por simple, pero diluye los detalles que hacen única a la página.' },
+    { q: 'Querés usar ColPali sobre un millón de páginas. ¿Qué costo tenés que considerar?', opciones: ['Ninguno', 'Que no funciona con PDFs', 'Que solo sirve en inglés', 'Que muchos vectores por página ocupan mucho más espacio: conviene comprimir o usarlo para reordenar candidatos'], correcta: 3, explicacion: 'La calidad viene a cambio de tamaño. "Ninguno" tienta porque el paper dice que es simple y rápido, pero simple de construir no es lo mismo que liviano de guardar.' },
+    { q: 'Tu sistema recupera bien las páginas correctas como imágenes, pero las respuestas siguen siendo malas. ¿Qué revisás?', opciones: ['Si el LLM puede leer bien esas imágenes y usa lo que hay en ellas', 'El índice otra vez', 'La cantidad de páginas', 'Nada, es aleatorio'], correcta: 0, explicacion: 'Recuperar y responder son pasos distintos y se miden por separado. Revisar el índice tienta, pero el recall ya está bien: el problema está después.' },
   ],
 },
 {
