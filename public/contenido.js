@@ -4935,6 +4935,7 @@ TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
     'Definir objetivos de servicio y diseñar tiempos máximos, respaldo, interruptor y degradación ordenada ante fallas del proveedor',
     'Recolectar feedback explícito e implícito, validar qué significa cada señal y convertir los fallos en casos de evaluación',
     'Decidir cuándo cachear respuestas de un LLM y con qué clave (exacta, semántica o por identificador), midiendo la tasa de aciertos y sus riesgos',
+    'Procesar tareas largas con LLMs en segundo plano con colas, estados consultables, reintentos limitados e idempotencia',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -5311,6 +5312,68 @@ tráfico concentrado:  65% de aciertos</code></pre>
       <p><strong>Cuándo no cachear:</strong> respuestas que dependen del usuario (su saldo, su pedido), datos que cambian seguido sin una forma de invalidar el caché, y conversaciones donde la respuesta depende del historial.</p>
       <p>Por ejemplo, el asistente de una universidad recibía 30.000 consultas en la semana de inscripción, y el 40% eran variantes de 50 preguntas. Precalcularon esas 50 respuestas, revisadas por una persona, y las sirvieron por coincidencia exacta normalizada: bajaron el costo de esa semana a la mitad y las respuestas más pedidas quedaron verificadas.</p>
     ` },
+    { titulo: 'Tareas largas en segundo plano: colas, estados y reintentos', html: `
+      <p class="idea">Pensalo así: en una tintorería no te quedás parado en el mostrador mientras te lavan el saco. Te dan un ticket, te vas, y volvés cuando está listo. Si una tarea con LLMs tarda minutos (resumir 200 páginas, un agente que investiga), tu app tiene que funcionar igual: dar un ticket y avisar cuando termine.</p>
+      <p><strong>El problema.</strong> Una petición web que espera varios minutos se corta por timeout en algún punto del camino (el navegador, el balanceador, el servidor), el usuario recarga la página y la tarea se lanza dos veces, y si el servidor se reinicia, el trabajo se pierde.</p>
+      <p><strong>El patrón de pedido y respuesta asíncronos</strong> (así lo describe el Azure Architecture Center de Microsoft):</p>
+      <ol>
+        <li>El cliente pide el trabajo. El servidor lo encola y responde enseguida con <strong>HTTP 202</strong> (aceptado) y la dirección donde consultar el estado.</li>
+        <li>El cliente consulta esa dirección cada tanto; la respuesta indica el estado (en cola, procesando, listo, falló).</li>
+        <li>Cuando termina, el estado indica dónde buscar el resultado. En vez de consultar, también se puede avisar con un webhook o una notificación.</li>
+      </ol>
+      <p>Del lado del servidor, una cola y un trabajador que procesa, con reintentos limitados:</p>
+      <pre><code>import queue, threading, random, time, uuid
+
+trabajos, cola = {}, queue.Queue()
+random.seed(1)
+
+def encolar(documento):
+    id_ = str(uuid.uuid4())[:8]
+    trabajos[id_] = {"estado": "en cola", "intentos": 0, "resultado": None}
+    cola.put((id_, documento))
+    return id_                                    # se responde YA, con 202 y este id
+
+def procesar(documento):                          # la llamada lenta al LLM
+    time.sleep(0.01)
+    if random.random() &lt; 0.6:
+        raise TimeoutError("la API tardó demasiado")
+    return f"resumen de {documento}"
+
+def trabajador():
+    while True:
+        id_, doc = cola.get()
+        t = trabajos[id_]; t["estado"] = "procesando"; t["intentos"] += 1
+        try:
+            t["resultado"], t["estado"] = procesar(doc), "listo"
+        except TimeoutError:
+            t["estado"] = "en cola" if t["intentos"] &lt; 3 else "falló"
+            if t["estado"] == "en cola":
+                cola.put((id_, doc))              # reintento, hasta 3 intentos
+        cola.task_done()
+
+threading.Thread(target=trabajador, daemon=True).start()
+ids = [encolar(f"contrato_{i}.pdf") for i in range(5)]
+cola.join()
+for i in ids:
+    t = trabajos[i]
+    print(f"{t['estado']:&lt;6} intentos={t['intentos']}  {t['resultado']}")</code></pre>
+      <pre><code>Salida:
+falló  intentos=3  None
+listo  intentos=1  resumen de contrato_1.pdf
+listo  intentos=1  resumen de contrato_2.pdf
+listo  intentos=2  resumen de contrato_3.pdf
+listo  intentos=2  resumen de contrato_4.pdf</code></pre>
+      <p>Con una falla simulada del 60% (exagerada a propósito), dos trabajos necesitaron un reintento y uno falló después de 3 intentos: queda marcado como "falló" en vez de reintentarse para siempre, y se puede revisar a mano.</p>
+      <p><strong>En producción</strong> la cola no vive en memoria: se usa un servicio de colas o una base de datos, para que los trabajos sobrevivan a un reinicio. Y tres cuidados:</p>
+      <table>
+        <tr><th>Cuidado</th><th>Por qué</th></tr>
+        <tr><td>Idempotencia</td><td>Si el usuario manda dos veces lo mismo, que no se cobre ni procese dos veces: usá una clave por pedido</td></tr>
+        <tr><td>Tope de reintentos y cola de fallidos</td><td>Un trabajo que falla siempre no puede consumir recursos para siempre</td></tr>
+        <tr><td>Estado visible para el usuario</td><td>"Procesando: 3 de 10 documentos" evita que recargue o abandone</td></tr>
+      </table>
+      <p>Si la tarea no es urgente y son muchas, recordá la API de lotes: es asíncrona por diseño y cuesta la mitad.</p>
+      <p>Por ejemplo, una app de análisis de contratos hacía todo en la misma petición web. Con documentos largos, el 15% de las peticiones se cortaba por timeout y los usuarios reintentaban, duplicando el costo. Pasaron a 202 + cola + estado visible: los cortes desaparecieron y el costo bajó porque cada documento se procesaba una sola vez.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -5327,6 +5390,7 @@ tráfico concentrado:  65% de aciertos</code></pre>
     'Definí un SLO para tu app (porcentaje de pedidos exitosos y latencia p95). Después simulá una caída del modelo principal haciendo que falle a propósito el 100% de las llamadas durante 2 minutos, y medí con y sin interruptor y respaldo cuántos pedidos salieron bien y cuánto esperaron.',
     'Registrá en tu app 3 señales implícitas (por ejemplo copiar, editar y regenerar) junto con la versión del prompt. Validá cada señal leyendo 20 casos y anotá si significa lo que pensabas. Pasá 10 casos con señal negativa a tus evals.',
     'Tomá 1.000 preguntas de tus logs, normalizalas (minúsculas, sin signos ni espacios de más) y calculá qué porcentaje del tráfico se llevan las 50 más frecuentes. Armá 10 pares de preguntas parecidas con respuestas distintas y anotá con qué umbral de similitud un caché semántico las confundiría.',
+    'Armá una versión de tu tarea más lenta con el patrón de la lección: un endpoint que responde 202 con un id, otro de estado y un trabajador con 3 reintentos. Mandá 20 pedidos con 30% de fallas simuladas y anotá cuántos terminaron, cuántos fallaron y cuántos intentos hubo en total.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -5345,6 +5409,7 @@ tráfico concentrado:  65% de aciertos</code></pre>
     { t: 'Martin Fowler — CircuitBreaker', url: 'https://martinfowler.com/bliki/CircuitBreaker.html' },
     { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (feedback de usuarios)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
     { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (caching)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
+    { t: 'Microsoft Azure Architecture Center — Asynchronous Request-Reply pattern', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -5403,6 +5468,11 @@ tráfico concentrado:  65% de aciertos</code></pre>
     { q: 'En tus logs, las preguntas están repartidas casi al azar y pocas se repiten. ¿Conviene un caché de respuestas?', opciones: ['Sí, siempre conviene', 'Sí, uno semántico con umbral bajo', 'Probablemente no: la tasa de aciertos sería baja y no compensa mantenerlo', 'Sí, si es grande'], correcta: 2, explicacion: 'El caché rinde cuando pocas preguntas concentran el tráfico. Un umbral bajo tienta para subir los aciertos, pero empezarías a devolver respuestas equivocadas.' },
     { q: 'Querés cachear la respuesta a "¿cuál es mi saldo?". ¿Qué problema hay?', opciones: ['Depende del usuario y cambia: devolverías el saldo de otra persona o uno viejo', 'Ninguno', 'Que la pregunta es corta', 'Que el caché se llena'], correcta: 0, explicacion: 'Las respuestas personales o que cambian no se cachean por texto. "Ninguno" tienta porque la pregunta se repite mucho, pero la respuesta es distinta para cada usuario.' },
     { q: 'Una tienda genera un resumen de reseñas para cada producto. ¿Qué clave de caché conviene?', opciones: ['El texto de la pregunta del usuario', 'Ninguna', 'Similitud semántica con umbral bajo', 'El identificador del producto, recalculando cuando llegan reseñas nuevas'], correcta: 3, explicacion: 'El resumen depende del producto, no de cómo se pregunte. La similitud semántica tienta por flexible, pero acá la clave natural es el identificador.' },
+    { q: 'Tu app resume documentos largos en la misma petición web y muchas se cortan por timeout. ¿Qué patrón usás?', opciones: ['Subir el timeout a una hora', 'Pedir al usuario que espere sin recargar', 'Comprimir el documento', 'Encolar el trabajo, responder 202 con un id y dejar consultar el estado'], correcta: 3, explicacion: 'El trabajo largo sale de la petición y se consulta aparte. Subir el timeout tienta por simple, pero hay otros cortes en el camino (navegador, balanceador) y el usuario igual espera mirando la pantalla.' },
+    { q: '¿Qué indica una respuesta HTTP 202 en este patrón?', opciones: ['Que el trabajo ya terminó', 'Que el pedido fue aceptado y se va a procesar; el estado se consulta en otra dirección', 'Que hubo un error', 'Que el servidor está sobrecargado'], correcta: 1, explicacion: '202 significa aceptado, no terminado. "Ya terminó" tienta porque es un código 2xx, pero 200 o 201 son los que indican el resultado.' },
+    { q: 'Un trabajo de tu cola falla siempre por un documento corrupto. ¿Qué evita que consuma recursos para siempre?', opciones: ['Un tope de reintentos y marcarlo como fallido para revisión', 'Reintentarlo cada segundo', 'Borrar la cola', 'Subir la temperatura'], correcta: 0, explicacion: 'Con tope, el trabajo deja de reintentarse y queda para revisar. Reintentarlo cada segundo tienta por insistente, pero un documento corrupto no se arregla solo.' },
+    { q: 'Un usuario impaciente manda el mismo pedido tres veces. ¿Qué evita procesarlo y cobrarlo tres veces?', opciones: ['Nada', 'Un servidor más rápido', 'Idempotencia: una clave por pedido para reconocer los repetidos', 'Más trabajadores'], correcta: 2, explicacion: 'La clave de idempotencia identifica que es el mismo pedido. Más trabajadores tienta para atender rápido, pero procesarían los tres duplicados.' },
+    { q: 'Guardás la cola de trabajos en la memoria del servidor y el servidor se reinicia. ¿Qué pasa?', opciones: ['Nada', 'Se pierden los trabajos pendientes; en producción la cola tiene que estar en un servicio de colas o una base de datos', 'Se procesan dos veces', 'Se terminan más rápido'], correcta: 1, explicacion: 'La memoria se borra al reiniciar. "Nada" tienta porque en pruebas locales funciona, pero en producción los reinicios pasan seguido.' },
   ],
 },
 {
