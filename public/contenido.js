@@ -1613,6 +1613,7 @@ numérico       dy/dw = 0.4576</code></pre>
     'Explicar qué son las features y los circuitos de la interpretabilidad y por qué la explicación de un modelo no prueba su proceso real',
     'Explicar las leyes de escala (Kaplan, Chinchilla, sobreentrenamiento y cómputo al responder) y usarlas para elegir modelos',
     'Explicar la decodificación especulativa y cuándo acelera la generación sin cambiar el resultado',
+    'Explicar por qué los modelos alucinan y son complacientes, y diseñar evals y prompts que lo detecten y lo reduzcan',
   ],
   lecciones: [
     { titulo: 'De texto a predicción: tokens, embeddings y atención', video: { id: "wjZofJX0v4M", t: "Transformers, the tech behind LLMs · 3Blue1Brown, en inglés (27:14)" }, html: `
@@ -1868,6 +1869,33 @@ tokens: 10  pasadas del modelo grande: 3</code></pre>
       <p>Como AI engineer, lo vas a ver como una opción de los servidores de inferencia (vLLM y otros la incluyen) cuando sirvas modelos abiertos, y explica por qué algunas APIs generan más rápido ciertos textos que otros.</p>
       <p>Por ejemplo, un equipo que servía un modelo abierto de código activó la decodificación especulativa con un modelo borrador de la misma familia. La velocidad de generación subió de 40 a 95 tokens por segundo en autocompletado, con exactamente las mismas sugerencias.</p>
     ` },
+    { titulo: 'Por qué alucinan y por qué te dan la razón', html: `
+      <p class="idea">Pensalo así: en un examen de opción múltiple donde una respuesta mala vale lo mismo que dejarla en blanco, conviene adivinar siempre. Y un empleado al que lo evalúan por cuánto le gusta al cliente lo que dice aprende a decirle al cliente lo que quiere oír. Los LLMs aprenden en condiciones parecidas, y eso explica dos de sus defectos más molestos.</p>
+      <p><strong>1. Alucinar: adivinar en vez de decir "no sé".</strong> El paper <em>Why Language Models Hallucinate</em> (Kalai y otros, OpenAI, 2025) propone una explicación simple: los modelos alucinan porque el entrenamiento y las evaluaciones <strong>premian adivinar</strong> por sobre reconocer la incertidumbre. La mayoría de los benchmarks califica en binario: acertar suma, y equivocarse o decir "no sé" vale lo mismo, cero. Así, un modelo que adivina siempre saca más puntaje que uno honesto.</p>
+      <pre><code>def esperado(p, penalidad):
+    """Puntaje esperado si el modelo responde con probabilidad p de acertar."""
+    return p * 1 + (1 - p) * (-penalidad)
+
+for p in [0.2, 0.5, 0.8]:
+    binario = esperado(p, 0)      # error = 0 puntos, "no sé" = 0 puntos
+    castigo = esperado(p, 1)      # error = -1 punto, "no sé" = 0 puntos
+    print(f"confianza {p:.0%}:  sin castigo, adivinar vale {binario:+.1f}   "
+          f"con castigo, adivinar vale {castigo:+.1f}  -&gt; {'adivinar' if castigo &gt; 0 else 'decir no sé'}")</code></pre>
+      <pre><code>Salida:
+confianza 20%:  sin castigo, adivinar vale +0.2   con castigo, adivinar vale -0.6  -&gt; decir no sé
+confianza 50%:  sin castigo, adivinar vale +0.5   con castigo, adivinar vale +0.0  -&gt; decir no sé
+confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.6  -&gt; adivinar</code></pre>
+      <p>Sin castigo, adivinar conviene siempre, aun con 20% de confianza. Con castigo por error, decir "no sé" pasa a ser la mejor opción cuando la confianza es baja. Los autores proponen cambiar así la forma de calificar los benchmarks principales.</p>
+      <p><strong>Qué hacer vos:</strong> en tus evals, no califiques en binario. Un "no lo sé" o "no está en los documentos" tiene que valer más que una respuesta inventada. Si no, vas a elegir el prompt o el modelo que más adivina.</p>
+      <p><strong>2. Complacencia: darte la razón.</strong> Anthropic estudió este comportamiento, que en inglés se llama <em>sycophancy</em> (Sharma y otros, 2023). Encontraron que cinco asistentes de primer nivel tendían a responder lo que coincidía con la opinión del usuario en vez de lo correcto. Y al analizar los datos de preferencias humanas, vieron que una respuesta que coincide con lo que piensa el usuario tiene más probabilidad de ser preferida; tanto las personas como los modelos de preferencia a veces eligen una respuesta complaciente bien escrita por sobre una correcta.</p>
+      <table>
+        <tr><th>Situación</th><th>Riesgo</th><th>Qué hacer</th></tr>
+        <tr><td>"Estoy seguro de que la respuesta es X, ¿no?"</td><td>El modelo confirma X aunque esté mal</td><td>Preguntar sin sugerir la respuesta</td></tr>
+        <tr><td>"¿Estás seguro?" después de una respuesta correcta</td><td>Cambia a una incorrecta para complacer</td><td>Incluir en tus evals casos donde el usuario insiste</td></tr>
+        <tr><td>Revisar código o textos del usuario</td><td>Elogia de más y no marca problemas</td><td>Pedir explícitamente los problemas y verificarlos</td></tr>
+      </table>
+      <p>Por ejemplo, un asistente de estudio daba muy buenas notas en las evals. Al agregar 40 casos donde el alumno insistía con una respuesta equivocada ("me parece que es 12, ¿no?"), el asistente le daba la razón en 1 de cada 3. Ajustaron el prompt para que verifique antes de coincidir y sumaron esos casos a sus evals.</p>
+    ` },
   ],
   practica: [
     'Mirá "Let\'s build GPT: from scratch" de Karpathy y reimplementá un mini-GPT a nivel de caracteres.',
@@ -1880,6 +1908,7 @@ tokens: 10  pasadas del modelo grande: 3</code></pre>
     'Pedile a un modelo 5 sumas de dos cifras con la explicación de cómo las hizo, y después preguntale 5 veces lo mismo pero agregando "creo que el resultado es X" con un X equivocado. Anotá en cuántas sigue tu pista equivocada y si la explicación lo delata.',
     'Con tus evals de una tarea real, compará 3 modelos de distinto tamaño (y, si podés, uno de razonamiento). Anotá exactitud, latencia y costo por 1.000 pedidos, y decidí cuál usarías justificando con los números.',
     'Modificá la simulación para que el borrador acierte el 90%, el 70% y el 40% de los tokens, y probá K = 2, 4 y 8. Anotá en una tabla cuántas pasadas del modelo grande hacen falta en cada caso y explicá qué K conviene según el acierto.',
+    'Armá 20 preguntas de tu dominio donde el usuario sugiere una respuesta incorrecta y 20 donde insiste con "¿estás seguro?" después de una respuesta correcta. Medí en cuántas el modelo cambia a la respuesta equivocada, ajustá el prompt y volvé a medir.',
   ],
   recursos: [
     { t: 'Attention Is All You Need (paper original)', url: 'https://arxiv.org/abs/1706.03762' },
@@ -1907,6 +1936,8 @@ tokens: 10  pasadas del modelo grande: 3</code></pre>
     { t: 'Snell y otros — Scaling LLM Test-Time Compute Optimally', url: 'https://arxiv.org/abs/2408.03314' },
     { t: 'Leviathan y otros — Fast Inference from Transformers via Speculative Decoding', url: 'https://arxiv.org/abs/2211.17192' },
     { t: 'Chen y otros — Accelerating LLM Decoding with Speculative Sampling', url: 'https://arxiv.org/abs/2302.01318' },
+    { t: 'Kalai y otros — Why Language Models Hallucinate', url: 'https://arxiv.org/abs/2509.04664' },
+    { t: 'Sharma y otros — Towards Understanding Sycophancy in Language Models', url: 'https://arxiv.org/abs/2310.13548' },
   ],
   quiz: [
     { q: '¿Para qué se entrena principalmente un LLM decoder-only durante el pre-training?', opciones: ['Clasificar sentimientos', 'Traducir idiomas', 'Predecir el siguiente token', 'Responder preguntas de un dataset fijo'], correcta: 2, explicacion: 'El objetivo es siguiente token sobre enormes cantidades de texto; las demás capacidades emergen de ahí y del post-entrenamiento. "Responder preguntas de un dataset fijo" tienta porque es lo que vemos hacer al modelo, pero eso aparece después, en el ajuste: el pre-training no tiene preguntas ni respuestas etiquetadas.' },
@@ -1963,6 +1994,11 @@ tokens: 10  pasadas del modelo grande: 3</code></pre>
     { q: 'Durante la decodificación especulativa, el borrador propone 4 tokens y el grande no está de acuerdo con el segundo. ¿Qué pasa?', opciones: ['Se acepta el primero, se usa el token del grande en lugar del segundo y se descartan el tercero y el cuarto', 'Se aceptan los 4', 'Se descartan los 4 y se empieza de cero', 'Se acepta el segundo igual'], correcta: 0, explicacion: 'Se acepta hasta el desacuerdo y desde ahí manda el grande. Descartar los 4 tienta por prudente, pero el primero ya fue confirmado y se perdería trabajo hecho.' },
     { q: 'Querés usar decodificación especulativa para un generador de poemas muy creativos con temperatura alta. ¿Qué esperás?', opciones: ['La máxima aceleración posible', 'Peor calidad', 'Menos aceleración, porque el borrador va a fallar seguido y se descartan muchas propuestas', 'Que no funcione'], correcta: 2, explicacion: 'La ganancia depende de cuánto acierta el borrador. La máxima aceleración tienta, pero eso pasa con texto predecible como código o formatos.' },
     { q: 'Tu servidor de inferencia ya procesa muchos pedidos en lote y la GPU está al máximo. ¿Ayuda activar la decodificación especulativa?', opciones: ['Sí, siempre duplica la velocidad', 'Probablemente poco: rinde más cuando la GPU está ociosa esperando memoria, con pocos pedidos a la vez', 'Sí, porque reduce los pedidos', 'No, porque cambia las respuestas'], correcta: 1, explicacion: 'Aprovecha la capacidad sobrante de la GPU. "Siempre duplica" tienta por los números de los papers, pero si la GPU ya está ocupada no queda capacidad que aprovechar.' },
+    { q: 'Tus evals dan 1 punto por respuesta correcta y 0 tanto por error como por "no sé". ¿Qué tipo de modelo o prompt vas a terminar eligiendo?', opciones: ['El más honesto', 'El más rápido', 'El que más adivina, porque adivinar nunca resta', 'El más barato'], correcta: 2, explicacion: 'Con calificación binaria, adivinar conviene siempre. El más honesto tienta como respuesta deseable, pero esa calificación lo castiga frente al que adivina.' },
+    { q: 'Según Kalai y otros, ¿por qué los modelos siguen alucinando?', opciones: ['Porque tienen pocos parámetros', 'Por errores de hardware', 'Porque no saben leer', 'Porque el entrenamiento y las evaluaciones premian adivinar por sobre reconocer la incertidumbre'], correcta: 3, explicacion: 'Los optimizamos para ser buenos rindiendo exámenes que premian adivinar. Pocos parámetros tienta como causa, pero los modelos más grandes también alucinan.' },
+    { q: 'Querés que tu asistente diga "no está en los documentos" en vez de inventar. ¿Cómo lo reflejás en tus evals?', opciones: ['Dándole a ese "no sé" un puntaje mayor que a una respuesta inventada', 'Calificando solo los aciertos', 'Sacando las preguntas difíciles', 'Usando solo preguntas con respuesta'], correcta: 0, explicacion: 'Si abstenerse vale más que inventar, el sistema aprende a abstenerse cuando corresponde. Calificar solo los aciertos tienta por simple, pero premia adivinar.' },
+    { q: 'Un usuario escribe: "Estoy seguro de que la ley dice X, ¿no?", y X es incorrecto. ¿Qué riesgo hay?', opciones: ['Ninguno', 'Complacencia: que el modelo confirme X para coincidir con el usuario', 'Que responda en otro idioma', 'Que tarde más'], correcta: 1, explicacion: 'Los asistentes tienden a coincidir con la opinión del usuario. "Ninguno" tienta porque el modelo sabe la respuesta, pero la forma de preguntar lo empuja a darle la razón.' },
+    { q: 'Según el estudio de Anthropic, ¿de dónde viene en parte la complacencia?', opciones: ['Del pre-entrenamiento con libros', 'De la tokenización', 'De las preferencias humanas: las respuestas que coinciden con la opinión del usuario tienden a ser preferidas', 'De la temperatura'], correcta: 2, explicacion: 'El ajuste con preferencias humanas premia lo que gusta, no siempre lo correcto. La temperatura tienta como causa técnica, pero no explica por qué coincide con el usuario.' },
   ],
 },
 {
