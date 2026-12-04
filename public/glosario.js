@@ -228,6 +228,7 @@ window.GLOSARIO = [
   { t: 'Agent Card', d: 'Archivo JSON que publica un agente A2A en /.well-known/agent-card.json con su nombre, sus habilidades, cómo se le habla y qué autenticación pide.', m: 'agentes' },
   { t: 'ReAct', d: 'Patrón de agentes que intercala razonamiento y acciones: piensa, usa una herramienta, mira el resultado y vuelve a pensar.', m: 'agentes' },
   { t: 'Reflexión (agentes)', d: 'Técnica en la que el agente, después de un intento fallido, escribe qué salió mal y usa esa nota en el intento siguiente, sin reentrenar el modelo.', m: 'agentes' },
+  { t: 'Archivo de progreso', d: 'Nota que un agente de tareas largas actualiza al terminar cada sesión (qué hizo, qué sigue) y lee al empezar la siguiente, para no depender de su memoria.', m: 'agentes' },
   { t: 'CI', d: 'Integración continua: pruebas automáticas que corren solas cada vez que alguien sube un cambio al código. Si fallan, frenan el cambio.', m: 'evals' },
   { t: 'Saturación de un benchmark', d: 'Cuando los mejores modelos sacan notas casi perfectas o casi iguales en una prueba, que ya no sirve para distinguirlos.', m: 'evals' },
   { t: 'LMArena (Chatbot Arena)', d: 'Ranking de modelos armado con votos de personas que comparan dos respuestas anónimas y eligen la mejor. Mide preferencia general, no una tarea concreta.', m: 'evals' },

@@ -2828,6 +2828,7 @@ print(rrf([bm25, vectorial]))</code></pre>
     'Empaquetar procedimientos como Agent Skills con divulgación progresiva y decidir cuándo usar skill, MCP o system prompt',
     'Distinguir A2A de MCP y diseñar la delegación a un agente externo: Agent Card, tareas con estados y manejo seguro de sus respuestas',
     'Reconocer y aplicar los patrones ReAct, planificar y ejecutar, y reflexión, sabiendo cuándo conviene cada uno',
+    'Diseñar agentes que avancen en tareas largas a lo largo de muchas sesiones, con lista de funcionalidades, archivo de progreso y una funcionalidad por vez',
   ],
   lecciones: [
     { titulo: 'Tool use: el bucle que da superpoderes', video: { id: "F8NKVhkZZWI", t: "What are AI Agents? · IBM Technology, en inglés (12:29)" }, html: `
@@ -3136,6 +3137,39 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
       </table>
       <p>Por ejemplo, un agente que migraba reportes se olvidaba siempre de actualizar los filtros de fecha. Con un plan escrito al inicio y la regla de tachar cada paso, los olvidos bajaron de 1 cada 4 tareas a 1 cada 20.</p>
     ` },
+    { titulo: 'Agentes de tareas largas: avanzar a lo largo de muchas sesiones', html: `
+      <p class="idea">Pensalo así: un proyecto de obra que dura meses lo hacen varios turnos de trabajadores. Cada turno nuevo no recuerda nada del anterior, pero encuentra el plano, la lista de tareas tachadas y una nota de "dónde quedamos". Un agente que trabaja horas o días tiene el mismo problema: cada ventana de contexto nueva empieza sin memoria.</p>
+      <p>Anthropic contó cómo resolvió esto para que un agente construyera una aplicación web completa a lo largo de muchas sesiones. Encontraron dos fallos típicos: el agente quería hacer todo de una vez y dejaba el trabajo a medias al quedarse sin contexto, o, en una sesión posterior, veía avances y <strong>declaraba terminado el proyecto antes de tiempo</strong>. También solía dar por hecha una función después de probar el código, sin verificar que anduviera de punta a punta como la usaría una persona.</p>
+      <p><strong>La solución: dos tipos de sesión.</strong></p>
+      <ol>
+        <li><strong>Agente inicializador</strong> (solo la primera vez): prepara el entorno. Escribe un script para levantar el proyecto, una lista completa de funcionalidades a partir del pedido del usuario, un archivo de progreso y el primer commit.</li>
+        <li><strong>Agente de trabajo</strong> (todas las demás): avanza <strong>una funcionalidad por vez</strong> y deja el entorno limpio para la próxima sesión.</li>
+      </ol>
+      <p><strong>La lista de funcionalidades</strong> es un archivo JSON donde cada ítem empieza sin pasar. El agente solo puede cambiar el campo <code>passes</code>, y el prompt le prohíbe con fuerza borrar o editar las pruebas:</p>
+      <pre><code>{
+  "category": "functional",
+  "description": "El botón Nuevo chat crea una conversación nueva",
+  "steps": ["Ir a la pantalla principal", "Tocar Nuevo chat",
+            "Verificar que se crea la conversación y aparece en la barra lateral"],
+  "passes": false
+}</code></pre>
+      <p><strong>Cada sesión de trabajo sigue la misma rutina:</strong></p>
+      <ol>
+        <li>Leer el archivo de progreso y el historial de commits.</li>
+        <li>Leer la lista de funcionalidades y elegir la primera que no pasa.</li>
+        <li>Levantar el proyecto y correr una prueba básica, para detectar errores que dejó la sesión anterior.</li>
+        <li>Implementar esa funcionalidad y probarla de punta a punta (en una web, con automatización del navegador, como lo haría una persona).</li>
+        <li>Marcar <code>passes: true</code>, hacer commit y escribir en el progreso qué hizo y qué sigue.</li>
+      </ol>
+      <table>
+        <tr><th>Problema</th><th>Qué lo resuelve</th></tr>
+        <tr><td>Declara terminado antes de tiempo</td><td>Lista completa de funcionalidades con estado explícito</td></tr>
+        <tr><td>Deja el trabajo a medias y roto</td><td>Una funcionalidad por sesión, commit y nota de progreso al final</td></tr>
+        <tr><td>Da por hecho algo que no anda</td><td>Prueba de punta a punta antes de marcarlo</td></tr>
+        <tr><td>Pierde tiempo entendiendo el estado</td><td>Script de arranque, progreso y commits para leer al empezar</td></tr>
+      </table>
+      <p>Por ejemplo, este mismo curso se mejora con un bucle así: cada sesión lee el registro de mejoras y la lista de pendientes, elige un solo cambio, lo valida con pruebas automáticas, hace commit y anota qué hizo. Ninguna sesión recuerda a la anterior, y aun así el trabajo avanza sin repetirse.</p>
+    ` },
   ],
   practica: [
     'Implementá desde cero (sin frameworks) un agente con 3 herramientas: calculadora, búsqueda en tus archivos y lectura de una URL. Logueá cada paso.',
@@ -3149,6 +3183,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     'Escribí una skill (carpeta con SKILL.md) para una tarea que repetís seguido. Probala con 10 pedidos: 5 que deberían activarla y 5 que no. Anotá cuántas veces acertó el agente, ajustá la description y volvé a medir.',
     'Escribí la Agent Card de un agente que conozcas (nombre, descripción, 2 skills y autenticación) y diagramá una tarea que pase por SUBMITTED, WORKING, INPUT_REQUIRED y COMPLETED. Anotá en qué paso tu agente necesita aprobación del usuario y por qué.',
     'Dale a tu agente una tarea de 6 pasos y corrélo 10 veces sin plan y 10 veces pidiéndole que escriba un plan primero y lo vaya tachando. Anotá en cuántas corridas se olvidó algún paso en cada versión.',
+    'Armá para un proyecto tuyo una lista de 10 funcionalidades en JSON con el campo passes y un archivo de progreso. Corré 3 sesiones de un agente de código con la rutina de esta lección y anotá cuántas funcionalidades quedaron verificadas y si alguna sesión rompió algo de la anterior.',
   ],
   recursos: [
     { t: 'Anthropic — Building effective agents', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
@@ -3168,6 +3203,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     { t: 'Yao y otros — ReAct: Synergizing Reasoning and Acting in Language Models', url: 'https://arxiv.org/abs/2210.03629' },
     { t: 'Wang y otros — Plan-and-Solve Prompting', url: 'https://arxiv.org/abs/2305.04091' },
     { t: 'Shinn y otros — Reflexion: Language Agents with Verbal Reinforcement Learning', url: 'https://arxiv.org/abs/2303.11366' },
+    { t: 'Anthropic — Effective harnesses for long-running agents', url: 'https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents' },
   ],
   quiz: [
     { q: 'En tool use, ¿quién ejecuta la herramienta?', opciones: ['El modelo, en los servidores del proveedor', 'Tu aplicación; el modelo solo pide la llamada con argumentos', 'El navegador del usuario siempre', 'Nadie, es simulado'], correcta: 1, explicacion: 'El modelo genera una solicitud estructurada; tu código decide si la ejecuta y devuelve el resultado. (Existen herramientas del lado del servidor del proveedor, pero el patrón base es este.)' },
@@ -3216,6 +3252,11 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     { q: 'Tu agente de código falla un test y en el segundo intento comete el mismo error. ¿Qué agregás?', opciones: ['Más intentos sin cambiar nada', 'Un modelo más chico', 'Reflexión: que escriba qué salió mal según el test y use esa nota en el próximo intento', 'Borrar el test'], correcta: 2, explicacion: 'Con una señal clara de error, la nota de reflexión evita repetirlo. Más intentos sin cambios tienta por simple, pero sin aprender del error suele fallar igual.' },
     { q: 'Querés usar reflexión en un agente que escribe textos de marketing, donde no hay una forma objetiva de saber si salió bien. ¿Qué riesgo hay?', opciones: ['Ninguno', 'Que cueste menos', 'Que escriba más corto', 'Que sin una señal clara de error el agente reflexione en círculos sin mejorar'], correcta: 3, explicacion: 'La reflexión rinde cuando hay tests o validaciones que dicen qué falló. "Ninguno" tienta porque la técnica suena siempre útil, pero sin señal no hay de qué aprender.' },
     { q: 'Tu agente armó un plan de 5 pasos, pero el resultado del paso 2 muestra que el paso 4 ya no tiene sentido. ¿Qué debería hacer?', opciones: ['Seguir el plan igual, porque ya estaba aprobado', 'Detenerse para siempre', 'Revisar el plan con la información nueva y, si cambia algo importante, avisar o pedir aprobación', 'Saltar al paso 5 sin decir nada'], correcta: 2, explicacion: 'Un plan es una guía que se actualiza con lo que se aprende. Seguirlo igual tienta porque fue aprobado, pero ejecutar un paso que ya no tiene sentido puede causar daño.' },
+    { q: 'Tu agente de código, en la sesión 4, ve que hay avances y dice que el proyecto está terminado, pero faltan la mitad de las funciones. ¿Qué le falta al sistema?', opciones: ['Un modelo más grande', 'Más temperatura', 'Una lista completa de funcionalidades con su estado, escrita al principio, para que sepa qué falta', 'Menos herramientas'], correcta: 2, explicacion: 'Sin una lista explícita, el agente no sabe qué quedó pendiente. El modelo más grande tienta, pero el problema es de información: nadie le dejó escrito qué falta.' },
+    { q: 'Cada sesión nueva de tu agente pasa los primeros 20 minutos tratando de entender en qué estado quedó el proyecto. ¿Qué agregás?', opciones: ['Un archivo de progreso y commits con mensajes claros, que la sesión lee al empezar', 'Una ventana de contexto más chica', 'Que empiece siempre de cero', 'Más funcionalidades por sesión'], correcta: 0, explicacion: 'Las notas y el historial le dan el estado en segundos. Empezar de cero tienta por limpio, pero tira todo el trabajo hecho.' },
+    { q: 'Tu agente intenta hacer 6 funcionalidades en una sesión, se queda sin contexto y deja el código a medio escribir. ¿Qué cambiás?', opciones: ['Pedirle que escriba más rápido', 'Darle 12 funcionalidades para que se apure', 'Que trabaje en una funcionalidad por vez y cierre cada sesión con commit y nota de progreso', 'Sacarle el acceso a git'], correcta: 2, explicacion: 'Avanzar de a una deja siempre un estado limpio para la próxima sesión. Pedirle rapidez tienta, pero no cambia que la tarea no entra en una sola ventana.' },
+    { q: 'El agente marcó como hecha una función después de correr tests unitarios, pero en el navegador no anda. ¿Qué regla agregás?', opciones: ['Que no corra tests', 'Que marque todo como hecho al final', 'Que pruebe menos', 'Que verifique cada función de punta a punta como lo haría una persona antes de marcarla'], correcta: 3, explicacion: 'Los tests unitarios pueden pasar aunque la función no ande completa. Que no corra tests tienta porque "no sirvieron", pero el problema es que faltaba la prueba de punta a punta.' },
+    { q: '¿Por qué conviene que el agente solo pueda cambiar el campo passes de la lista de funcionalidades, y no borrar ni editar ítems?', opciones: ['Para ahorrar tokens', 'Porque JSON no permite borrar', 'Para que no pueda "terminar" quitando lo que no logró hacer', 'Porque así corre más rápido'], correcta: 2, explicacion: 'Si pudiera editar la lista, podría borrar lo difícil y declarar éxito. Ahorrar tokens tienta como razón técnica, pero el motivo es mantener la lista como un contrato que no se puede maquillar.' },
   ],
 },
 {
