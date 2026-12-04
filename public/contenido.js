@@ -3822,6 +3822,7 @@ umbral 0.65: responde 76% de las que tienen respuesta, se abstiene en 84% de las
     'Diseñar agentes que avancen en tareas largas a lo largo de muchas sesiones, con lista de funcionalidades, archivo de progreso y una funcionalidad por vez',
     'Escalar un agente a muchas herramientas con búsqueda de herramientas y carga diferida, sabiendo cuándo conviene',
     'Diseñar la experiencia de un agente con plan visible, progreso, pausas de aprobación y control del usuario',
+    'Usar la ejecución de código en un sandbox para que los agentes calculen y analicen archivos con exactitud, conociendo sus límites',
   ],
   lecciones: [
     { titulo: 'Tool use: el bucle que da superpoderes', video: { id: "F8NKVhkZZWI", t: "What are AI Agents? · IBM Technology, en inglés (12:29)" }, html: `
@@ -4247,6 +4248,41 @@ ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el
       <p><strong>Ojo con el exceso:</strong> pedir aprobación para cada paso cansa y la gente termina aprobando sin leer. Reservá las pausas para lo irreversible o caro, y para el resto mostrá progreso.</p>
       <p>Por ejemplo, un agente de conciliación bancaria hacía todo en 3 minutos de silencio y mandaba el informe solo. Los usuarios lo desactivaban por desconfianza. Al mostrar el plan, el avance paso a paso y pedir OK antes de enviar, el uso semanal se triplicó, aunque el agente hacía exactamente lo mismo.</p>
     ` },
+    { titulo: 'Agentes que ejecutan código: calcular en vez de adivinar', html: `
+      <p class="idea">Pensalo así: a un buen analista no le pedís que sume 500 facturas de cabeza; le das una planilla. Un LLM hace cuentas "de cabeza" prediciendo tokens, y con números largos o muchos datos se equivoca. Si le das un lugar seguro donde ejecutar código, deja de adivinar y calcula.</p>
+      <p>La herramienta de <strong>ejecución de código</strong> de Claude es una herramienta del servidor: el modelo escribe código (sobre todo Python), la API lo ejecuta en un contenedor aislado y el modelo ve el resultado para seguir razonando. Es ideal para analizar archivos, hacer cálculos exactos y generar gráficos. Lo que escribiría el modelo para responder "¿cómo vienen las ventas por región?":</p>
+      <pre><code>import pandas as pd
+
+ventas = pd.DataFrame({
+    "mes": ["ene", "ene", "feb", "feb", "mar", "mar"],
+    "region": ["norte", "sur", "norte", "sur", "norte", "sur"],
+    "monto": [1250.40, 980.10, 1310.75, 1022.30, 1189.90, 1105.65],
+})
+tabla = ventas.pivot_table(index="mes", columns="region", values="monto", aggfunc="sum", sort=False)
+tabla["total"] = tabla.sum(axis=1)
+print(tabla.round(2))
+print(f"crecimiento sur ene-&gt;mar: {(1105.65 / 980.10 - 1):.1%}")</code></pre>
+      <pre><code>Salida:
+region    norte      sur    total
+mes
+ene     1250.40   980.10  2230.50
+feb     1310.75  1022.30  2333.05
+mar     1189.90  1105.65  2295.55
+crecimiento sur ene-&gt;mar: 12.8%</code></pre>
+      <p>Con seis filas el modelo quizás acierta de memoria; con 50.000 filas de un CSV, no. Ejecutando código, el número es exacto y el razonamiento queda a la vista.</p>
+      <p><strong>Cómo es el entorno</strong>, según la documentación:</p>
+      <table>
+        <tr><th>Aspecto</th><th>Detalle</th></tr>
+        <tr><td>Aislamiento</td><td>Contenedor separado del resto, con acceso solo a su carpeta de trabajo</td></tr>
+        <tr><td>Internet</td><td>Totalmente deshabilitado: no puede descargar paquetes ni llamar a otros servicios</td></tr>
+        <tr><td>Librerías</td><td>Preinstaladas: pandas, numpy, scipy, scikit-learn, matplotlib y herramientas para PDF, Excel y Word</td></tr>
+        <tr><td>Recursos</td><td>1 CPU, 5 GiB de memoria y 5 GiB de disco</td></tr>
+        <tr><td>Contenedor</td><td>Se puede reusar entre pedidos con su id; vence a los 30 días</td></tr>
+        <tr><td>Costo</td><td>1.550 horas gratis por mes por organización; después, un costo por hora y por contenedor</td></tr>
+      </table>
+      <p><strong>Cuándo conviene y cuándo no:</strong> conviene para cálculos, análisis de archivos y gráficos. No sirve si la tarea necesita internet o librerías que no están instaladas. Y ojo con los datos: la documentación indica que los datos del contenedor se guardan hasta 30 días y que la herramienta no es elegible para retención cero, así que revisá eso antes de subir datos sensibles.</p>
+      <p>Por ejemplo, un asistente financiero respondía preguntas sobre extractos bancarios leyendo el texto y "sumando" de memoria; en las evals, 1 de cada 6 totales estaba mal por centavos o por filas salteadas. Con la ejecución de código, el modelo cargaba el archivo con pandas y calculaba: los errores de suma desaparecieron.</p>
+    ` },
   ],
   practica: [
     'Implementá desde cero (sin frameworks) un agente con 3 herramientas: calculadora, búsqueda en tus archivos y lectura de una URL. Logueá cada paso.',
@@ -4263,6 +4299,7 @@ ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el
     'Armá para un proyecto tuyo una lista de 10 funcionalidades en JSON con el campo passes y un archivo de progreso. Corré 3 sesiones de un agente de código con la rutina de esta lección y anotá cuántas funcionalidades quedaron verificadas y si alguna sesión rompió algo de la anterior.',
     'Contá cuántos tokens ocupan las definiciones de las herramientas de tu agente con el endpoint de contar tokens. Si son más de 10, marcá como diferidas todas menos las 4 más usadas y compará en 20 tareas el costo por tarea y cuántas veces eligió la herramienta correcta.',
     'Tomá un agente tuyo y agregale 3 cosas: el plan al inicio, el progreso por paso y una pausa de aprobación antes de la acción más riesgosa. Pedile a 3 personas que lo usen y anotá en qué momento lo frenaron o corrigieron, y si confiaron más que en la versión silenciosa.',
+    'Dale a un agente un CSV de al menos 1.000 filas y 10 preguntas numéricas. Respondelas una vez sin ejecución de código y otra con la herramienta activada, y anotá en una tabla cuántas respuestas fueron exactas en cada caso y cuánto tardó.',
   ],
   recursos: [
     { t: 'Anthropic — Building effective agents', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
@@ -4286,6 +4323,7 @@ ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el
     { t: 'Claude — Tool search tool (búsqueda de herramientas y defer_loading)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool' },
     { t: 'Anthropic — Building effective agents (transparencia y planificación)', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
     { t: 'Google PAIR — People + AI Guidebook: Feedback + Control', url: 'https://pair.withgoogle.com/chapter/feedback-controls/' },
+    { t: 'Claude — Code execution tool', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool' },
   ],
   quiz: [
     { q: 'En tool use, ¿quién ejecuta la herramienta?', opciones: ['El modelo, en los servidores del proveedor', 'Tu aplicación; el modelo solo pide la llamada con argumentos', 'El navegador del usuario siempre', 'Nadie, es simulado'], correcta: 1, explicacion: 'El modelo genera una solicitud estructurada; tu código decide si la ejecuta y devuelve el resultado. (Existen herramientas del lado del servidor del proveedor, pero el patrón base es este.)' },
@@ -4349,6 +4387,11 @@ ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el
     { q: 'Tu agente pide aprobación antes de cada uno de sus 15 pasos y los usuarios terminan aprobando sin leer. ¿Qué cambiás?', opciones: ['Quitar todas las aprobaciones', 'Pedir aprobación dos veces', 'Pedir aprobación solo para lo irreversible o caro, y mostrar progreso para el resto', 'Agregar un temporizador'], correcta: 2, explicacion: 'Demasiadas pausas entrenan a aprobar sin mirar. Quitarlas todas tienta para agilizar, pero deja pasar sin control lo que sí importa.' },
     { q: 'El agente terminó la tarea pero no pudo completar uno de los pasos. ¿Cómo lo reporta?', opciones: ['No lo menciona para no preocupar', 'Dice que todo salió bien', 'Repite el paso indefinidamente', 'Resume lo hecho e indica claramente qué paso falló o saltó'], correcta: 3, explicacion: 'Un resultado honesto evita que el usuario confíe en algo incompleto. No mencionarlo tienta para dar buena impresión, pero el problema aparece después y peor.' },
     { q: 'A mitad de camino, el usuario se da cuenta de que el agente buscó el mes equivocado. ¿Qué control debería tener?', opciones: ['Ninguno: tiene que esperar que termine', 'Poder frenarlo o darle una instrucción para reorientarlo sin empezar de cero', 'Cerrar la aplicación', 'Llamar a soporte'], correcta: 1, explicacion: 'Poder intervenir ahorra tiempo y costo. Esperar que termine tienta porque es lo más simple de programar, pero se gasta todo el trabajo en algo equivocado.' },
+    { q: 'Tu asistente suma montos de extractos "de memoria" y a veces se equivoca por centavos. ¿Qué cambiás?', opciones: ['Un modelo más grande', 'Bajar la temperatura', 'Pedirle que revise dos veces', 'Darle ejecución de código para que cargue el archivo y calcule'], correcta: 3, explicacion: 'Calcular con código es exacto. Revisar dos veces tienta, pero sigue sumando prediciendo tokens y puede repetir el mismo error.' },
+    { q: 'El modelo intenta instalar una librería con pip dentro del contenedor de ejecución de código y falla. ¿Por qué?', opciones: ['Porque pip está prohibido por ley', 'Porque el contenedor no tiene acceso a internet: solo están las librerías preinstaladas', 'Porque Python no está instalado', 'Porque el disco está lleno'], correcta: 1, explicacion: 'Internet está deshabilitado por seguridad. El disco lleno tienta como explicación técnica, pero el bloqueo es de red, no de espacio.' },
+    { q: 'Querés que el agente analice un Excel en varios pedidos seguidos sin volver a cargarlo cada vez. ¿Qué usás?', opciones: ['Reusar el mismo contenedor pasando su id en los pedidos siguientes', 'Un contenedor nuevo cada vez', 'Copiar el Excel en el prompt', 'Pedir que lo memorice'], correcta: 0, explicacion: 'El contenedor se puede reusar con su id. Copiar el Excel en el prompt tienta por simple, pero gasta tokens y pierde la exactitud del análisis con código.' },
+    { q: 'Tu empresa exige retención cero de datos y querés usar la ejecución de código con datos de clientes. ¿Qué revisás?', opciones: ['Nada', 'El tamaño del archivo', 'Que según la documentación los datos del contenedor se guardan hasta 30 días y la herramienta no es elegible para retención cero', 'La versión de Python'], correcta: 2, explicacion: 'La política de datos de la herramienta puede chocar con tus requisitos. "Nada" tienta porque el contenedor es aislado, pero aislado no significa que no se guarde.' },
+    { q: '¿Para qué tarea NO sirve la herramienta de ejecución de código?', opciones: ['Calcular totales de un CSV', 'Generar un gráfico de ventas', 'Leer un PDF subido', 'Consultar una API externa de cotizaciones en tiempo real'], correcta: 3, explicacion: 'Sin internet, no puede llamar a servicios externos. Leer un PDF tienta como límite, pero las librerías para PDF vienen preinstaladas.' },
   ],
 },
 {

@@ -256,6 +256,7 @@ window.GLOSARIO = [
   { t: 'Archivo de progreso', d: 'Nota que un agente de tareas largas actualiza al terminar cada sesión (qué hizo, qué sigue) y lee al empezar la siguiente, para no depender de su memoria.', m: 'agentes' },
   { t: 'Búsqueda de herramientas', d: 'Técnica para agentes con muchas herramientas: la mayoría se marca como de carga diferida y el modelo busca y carga solo las que necesita, ahorrando contexto y errores de elección.', m: 'agentes' },
   { t: 'Transparencia del agente', d: 'Práctica de mostrarle al usuario el plan, el progreso y las decisiones de un agente mientras trabaja, para que pueda entender, corregir y confiar.', m: 'agentes' },
+  { t: 'Ejecución de código (herramienta)', d: 'Herramienta del servidor que permite al modelo escribir y ejecutar código en un contenedor aislado sin internet, para calcular, analizar archivos y generar gráficos con exactitud.', m: 'agentes' },
   { t: 'CI', d: 'Integración continua: pruebas automáticas que corren solas cada vez que alguien sube un cambio al código. Si fallan, frenan el cambio.', m: 'evals' },
   { t: 'Saturación de un benchmark', d: 'Cuando los mejores modelos sacan notas casi perfectas o casi iguales en una prueba, que ya no sirve para distinguirlos.', m: 'evals' },
   { t: 'LMArena (Chatbot Arena)', d: 'Ranking de modelos armado con votos de personas que comparan dos respuestas anónimas y eligen la mejor. Mide preferencia general, no una tarea concreta.', m: 'evals' },
