@@ -239,6 +239,7 @@ window.GLOSARIO = [
   { t: 'Procesamiento por lotes', d: 'Mandar muchos pedidos juntos para que el proveedor los resuelva en las horas siguientes, a cambio de un descuento. Sirve para lo que no necesita respuesta inmediata.', m: 'produccion' },
   { t: 'SLO', d: 'Objetivo de nivel de servicio: la meta para un indicador, como "99,5% de pedidos sin error en el mes". Lo que sobra hasta la meta es el presupuesto de error.', m: 'produccion' },
   { t: 'Circuit breaker', d: 'Interruptor que, después de varias fallas seguidas, deja de llamar por un rato a un servicio caído y devuelve error o usa un respaldo de inmediato.', m: 'produccion' },
+  { t: 'Feedback implícito', d: 'Información sobre la calidad de las respuestas que surge de lo que hace el usuario (copiar, editar, regenerar, abandonar), sin pedirle una calificación.', m: 'produccion' },
   { t: 'Sandbox', d: 'Un entorno aislado, como una computadora dentro de otra, donde un programa puede ejecutarse sin tocar nada importante.', m: 'seguridad' },
   { t: 'Envenenamiento de datos', d: 'Ataque que mete datos falsos o maliciosos en lo que el modelo aprende o en lo que busca (por ejemplo el índice de un RAG) para cambiar sus respuestas.', m: 'seguridad' },
   { t: 'Puerta trasera (backdoor)', d: 'Comportamiento oculto que un modelo aprendió y que solo aparece cuando recibe una frase gatillo elegida por el atacante.', m: 'seguridad' },

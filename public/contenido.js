@@ -3935,6 +3935,7 @@ for p in [8, 70]:
     'Bajar costo sin perder calidad con routing y cascadas de modelos, calibrados con evals',
     'Calcular el costo por tarea y por usuario, compararlo con el precio y elegir las palancas que bajan el costo',
     'Definir objetivos de servicio y diseñar tiempos máximos, respaldo, interruptor y degradación ordenada ante fallas del proveedor',
+    'Recolectar feedback explícito e implícito, validar qué significa cada señal y convertir los fallos en casos de evaluación',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -4234,6 +4235,43 @@ def responder(pedido):
       <p><strong>Degradar con honestidad.</strong> Si no hay ningún modelo disponible: mostrá las preguntas frecuentes, ofrecé una búsqueda común o tomá el pedido para responderlo más tarde ("Lo estamos procesando; te avisamos por mail"). Nunca devuelvas una respuesta inventada para disimular la caída.</p>
       <p>Por ejemplo, un asistente de una aseguradora quedaba colgado 30 segundos cada vez que el proveedor se ponía lento. Con un tiempo máximo de 8 segundos, un interruptor y un modelo de respaldo ya evaluado, durante la siguiente caída los usuarios casi no lo notaron: el 97% de los pedidos salió por el respaldo.</p>
     ` },
+    { titulo: 'Escuchar a los usuarios: feedback explícito, implícito y el ciclo de mejora', html: `
+      <p class="idea">Pensalo así: un mozo que pregunta "¿todo bien?" recibe casi siempre un "sí" de compromiso. Uno que mira qué quedó en el plato sabe mucho más. En una app con LLMs pasa lo mismo: lo que los usuarios <em>hacen</em> con una respuesta dice más que los botones que tocan.</p>
+      <p>Eugene Yan, en su guía de patrones para productos con LLMs, separa dos tipos de feedback:</p>
+      <table>
+        <tr><th>Tipo</th><th>Qué es</th><th>Ejemplos</th></tr>
+        <tr><td>Explícito</td><td>Lo que el usuario te dice cuando se lo pedís</td><td>Pulgar arriba o abajo, una nota, un comentario, "reportar respuesta"</td></tr>
+        <tr><td>Implícito</td><td>Lo que aprendés de cómo usa el producto, sin pedirle nada</td><td>Copia la respuesta, la edita, regenera, abandona, vuelve al día siguiente</td></tr>
+      </table>
+      <p>Sus ejemplos: en un asistente de código, aceptar la sugerencia entera es una señal positiva fuerte; aceptarla y retocarla, positiva; ignorarla, neutra o negativa. En un generador de imágenes, pedir otra tanda es negativo, pedir una variación es positivo y descargar es muy positivo. El explícito es más claro pero escaso (poca gente toca los botones); el implícito es abundante pero hay que interpretarlo.</p>
+      <p><strong>Cuidado con las señales ambiguas:</strong> una conversación larga ¿es buena porque el usuario está interesado, o mala porque le costó conseguir lo que quería? Antes de usar una señal, validala: leé 30 casos con esa señal y fijate si de verdad significa lo que creés.</p>
+      <p><strong>Cómo usarlo para comparar versiones:</strong> registrá cada acción con la versión del prompt o del modelo que generó la respuesta, y resumilo con pesos que hayas validado:</p>
+      <pre><code>from collections import Counter
+
+eventos = [  # (versión del prompt, qué hizo el usuario con la respuesta)
+    ("v7", "copio"), ("v7", "regenero"), ("v7", "copio"), ("v7", "edito"), ("v7", "abandono"),
+    ("v8", "copio"), ("v8", "copio"), ("v8", "edito"), ("v8", "copio"), ("v8", "regenero"),
+]
+PESO = {"copio": 1.0, "edito": 0.5, "regenero": -1.0, "abandono": -1.0}
+
+for v in ["v7", "v8"]:
+    acciones = Counter(a for ver, a in eventos if ver == v)
+    puntaje = sum(PESO[a] * n for a, n in acciones.items()) / sum(acciones.values())
+    print(v, dict(acciones), f"señal={puntaje:+.2f}")</code></pre>
+      <pre><code>Salida:
+v7 {'copio': 2, 'regenero': 1, 'edito': 1, 'abandono': 1} señal=+0.10
+v8 {'copio': 3, 'edito': 1, 'regenero': 1} señal=+0.50</code></pre>
+      <p>Con 5 eventos por versión esto es solo ilustrativo: en serio necesitás cientos y una comparación justa (mismo tipo de usuarios y de pedidos, como en un test A/B).</p>
+      <p><strong>El ciclo de mejora (data flywheel):</strong></p>
+      <ol>
+        <li>Las respuestas con señal negativa (pulgar abajo, regenerar, abandonar) van a una cola de revisión.</li>
+        <li>Alguien las lee y clasifica el tipo de fallo, como en el análisis de errores.</li>
+        <li>Los casos representativos se suman a tus evals, con la respuesta correcta.</li>
+        <li>Mejorás el prompt o el sistema, y las evals confirman que no rompiste nada.</li>
+      </ol>
+      <p>Así, cada fallo que ve un usuario se convierte en una prueba que ese fallo no vuelva.</p>
+      <p>Por ejemplo, un asistente de redacción tenía 92% de pulgares arriba y el equipo creía que andaba bien. Pero solo el 3% de los usuarios tocaba los botones. Al medir lo implícito vieron que el 40% de las respuestas se regeneraba al menos una vez. La cola de revisión mostró la causa: las respuestas eran demasiado formales.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -4248,6 +4286,7 @@ def responder(pedido):
     'Medí la latencia p50, p95 y p99 de tu app con 200 pedidos reales. Con las trazas, identificá qué paso explica la cola (los pedidos del p99), aplicá una mejora concreta y volvé a medir los tres percentiles.',
     'Con los logs de tu app (o 50 llamadas de prueba), calculá el costo promedio por tarea contando reintentos, y el costo por usuario típico y del 5% más intenso. Compará con lo que cobrarías y anotá cuánto bajan los números si activás caché en el system prompt.',
     'Definí un SLO para tu app (porcentaje de pedidos exitosos y latencia p95). Después simulá una caída del modelo principal haciendo que falle a propósito el 100% de las llamadas durante 2 minutos, y medí con y sin interruptor y respaldo cuántos pedidos salieron bien y cuánto esperaron.',
+    'Registrá en tu app 3 señales implícitas (por ejemplo copiar, editar y regenerar) junto con la versión del prompt. Validá cada señal leyendo 20 casos y anotá si significa lo que pensabas. Pasá 10 casos con señal negativa a tus evals.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -4264,6 +4303,7 @@ def responder(pedido):
     { t: 'Anthropic — Precios: caché de prompts y procesamiento por lotes', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
     { t: 'Google — Site Reliability Engineering: Service Level Objectives', url: 'https://sre.google/sre-book/service-level-objectives/' },
     { t: 'Martin Fowler — CircuitBreaker', url: 'https://martinfowler.com/bliki/CircuitBreaker.html' },
+    { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (feedback de usuarios)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -4312,6 +4352,11 @@ def responder(pedido):
     { q: 'El proveedor principal falla en 20 pedidos seguidos. ¿Qué hace un interruptor bien armado?', opciones: ['Sigue llamando al proveedor en cada pedido', 'Apaga la app', 'Deja de llamarlo por un rato y va directo al respaldo, probando cada tanto si volvió', 'Borra los pedidos'], correcta: 2, explicacion: 'Al saltar, evita esperar fallas seguras y deja pasar pruebas para volver solo. Seguir llamando tienta por si se recupera, pero cada pedido sufre el timeout completo.' },
     { q: 'Configuraste como respaldo un modelo de otro proveedor, pero nunca lo probaste con tu prompt. ¿Qué riesgo hay?', opciones: ['Que en la próxima caída responda mucho peor, porque el par prompt más modelo no fue evaluado', 'Ninguno, todos los modelos son iguales', 'Que sea más caro siempre', 'Que borre el historial'], correcta: 0, explicacion: 'Cada modelo responde distinto al mismo prompt; el respaldo se evalúa antes de necesitarlo. "Todos son iguales" tienta, pero lo viste al cambiar de modelo: el par cambia el resultado.' },
     { q: 'No hay ningún modelo disponible por una caída grande. ¿Qué hace tu app?', opciones: ['Inventa una respuesta genérica para que nadie note la caída', 'Muestra un error técnico en inglés', 'Se queda cargando', 'Ofrece algo útil sin IA, como preguntas frecuentes o tomar el pedido para responder después, y lo dice con honestidad'], correcta: 3, explicacion: 'Degradar con honestidad mantiene la confianza. Inventar una respuesta tienta para disimular, pero puede dar información falsa a un cliente.' },
+    { q: 'Tu asistente tiene 92% de pulgares arriba, pero solo el 3% de los usuarios toca los botones. ¿Qué te falta?', opciones: ['Nada: 92% es excelente', 'Medir señales implícitas, como regenerar, editar o abandonar, que cubren a casi todos los usuarios', 'Poner los botones más grandes y listo', 'Sacar los botones'], correcta: 1, explicacion: 'El explícito es escaso y puede venir de un grupo particular. "92% es excelente" tienta, pero no sabés qué piensa el 97% que no votó.' },
+    { q: 'En un asistente de código, ¿qué señal implícita es la más positiva?', opciones: ['Que ignore la sugerencia', 'Que borre el comentario que la generó', 'Que cierre el editor', 'Que acepte la sugerencia entera sin cambios'], correcta: 3, explicacion: 'Aceptarla tal cual es la señal más fuerte. Ignorarla tienta como "neutra", pero en general indica que no le sirvió.' },
+    { q: 'Querés usar "conversaciones más largas" como señal de que el chat funciona mejor. ¿Qué hacés antes?', opciones: ['Validar la señal leyendo casos: puede ser interés o que le costó conseguir lo que quería', 'Usarla directamente', 'Pedirle al modelo que alargue las respuestas', 'Descartar todas las señales implícitas'], correcta: 0, explicacion: 'Una señal ambigua puede apuntar al revés. Usarla directamente tienta porque es fácil de medir, pero podrías premiar justo lo que frustra al usuario.' },
+    { q: 'Querés comparar la versión v7 y v8 del prompt con señales implícitas. ¿Qué tenés que registrar en cada evento?', opciones: ['Solo la acción del usuario', 'Solo la hora', 'La acción y la versión del prompt o del modelo que generó la respuesta', 'El nombre completo del usuario'], correcta: 2, explicacion: 'Sin la versión no podés atribuir la señal a un cambio. El nombre del usuario tienta para analizar por persona, pero no hace falta y suma datos personales sin necesidad.' },
+    { q: 'Un usuario marcó una respuesta con pulgar abajo. En un buen ciclo de mejora, ¿qué termina pasando con ese caso?', opciones: ['Se borra', 'Se revisa, se clasifica el fallo y, si es representativo, se suma a las evals con la respuesta correcta', 'Se usa directo para fine-tuning sin revisar', 'Se le responde al usuario y nada más'], correcta: 1, explicacion: 'Revisar y sumarlo a las evals evita que el fallo vuelva. Usarlo directo para fine-tuning tienta por automático, pero sin revisar podés entrenar con etiquetas equivocadas.' },
   ],
 },
 {
