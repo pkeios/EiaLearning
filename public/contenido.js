@@ -1038,6 +1038,7 @@ calibrado     AUC=0.817  Brier=0.164
     'Explicar cómo entrena y genera un modelo de difusión (ruido, pasos, espacio latente y guía sin clasificador)',
     'Explicar por qué las conexiones residuales y la normalización permiten entrenar redes profundas, y evitar el error de olvidar model.eval()',
     'Detectar memorización por la brecha entre train y validación, y reducirla con más datos, aumento de datos y regularización',
+    'Explicar cómo funciona backpropagation con un grafo de cómputo y la regla de la cadena, y verificar gradientes numéricamente',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', video: { id: "jKCQsndqEGQ", t: "¿Qué es una red neuronal? Aprendizaje profundo, capítulo 1 · 3Blue1Brown Español (20:51)" }, html: `
@@ -1332,6 +1333,62 @@ for n in [50, 200, 1000]:
       <p><strong>Cómo diagnosticar:</strong> mirá las dos curvas. Si train mejora y validación empeora, estás memorizando: más datos, aumento o regularización. Si las dos están mal, el problema es el contrario (el modelo no alcanza o hay un error): ahí regularizar más empeora las cosas.</p>
       <p>Por ejemplo, un clasificador de fotos de productos daba 99% en train y 72% en producción. Las fotos de entrenamiento eran todas con fondo blanco de estudio. Con aumento de datos (fondos variados, recortes y cambios de luz) más 800 fotos reales de clientes, producción subió a 91%.</p>
     ` },
+    { titulo: 'Backpropagation por dentro: un autograd en 30 líneas', html: `
+      <p class="idea">Pensalo así: si un auto tarda de más en llegar, para saber cuánto culpa tiene cada tramo del camino vas desde el final hacia atrás, sumando cuánto aportó cada uno. Backpropagation hace eso con los errores de una red: recorre las cuentas desde el resultado hacia atrás y le asigna a cada peso su parte de culpa.</p>
+      <p>Cuando en PyTorch escribís <code>loss.backward()</code>, el framework calcula el gradiente de la pérdida respecto de cada peso. No es magia: guarda cada operación que hiciste en un <strong>grafo de cómputo</strong> y después lo recorre al revés aplicando la <strong>regla de la cadena</strong>. Andrej Karpathy lo muestra en <em>micrograd</em>; esta es una versión mínima con la misma idea:</p>
+      <pre><code>import math
+
+class Valor:
+    def __init__(self, dato, hijos=()):
+        self.dato, self.grad, self.hijos, self._atras = dato, 0.0, hijos, lambda: None
+    def __add__(self, otro):
+        out = Valor(self.dato + otro.dato, (self, otro))
+        def atras():
+            self.grad += out.grad; otro.grad += out.grad
+        out._atras = atras; return out
+    def __mul__(self, otro):
+        out = Valor(self.dato * otro.dato, (self, otro))
+        def atras():
+            self.grad += otro.dato * out.grad; otro.grad += self.dato * out.grad
+        out._atras = atras; return out
+    def tanh(self):
+        t = math.tanh(self.dato); out = Valor(t, (self,))
+        def atras():
+            self.grad += (1 - t * t) * out.grad
+        out._atras = atras; return out
+    def backward(self):
+        orden, vistos = [], set()
+        def visitar(v):
+            if v not in vistos:
+                vistos.add(v); [visitar(h) for h in v.hijos]; orden.append(v)
+        visitar(self); self.grad = 1.0
+        for v in reversed(orden):
+            v._atras()
+
+def neurona(x, w, b):
+    return (x * w + b).tanh()
+
+x, w, b = Valor(0.5), Valor(-1.2), Valor(0.3)
+y = neurona(x, w, b)
+y.backward()
+print(f"salida = {y.dato:.4f}   dy/dw = {w.grad:.4f}")
+
+h = 1e-6   # verificación numérica: mover w un poquito y ver cuánto cambia la salida
+num = (neurona(x, Valor(-1.2 + h), b).dato - neurona(x, Valor(-1.2 - h), b).dato) / (2 * h)
+print(f"numérico       dy/dw = {num:.4f}")</code></pre>
+      <pre><code>Salida:
+salida = -0.2913   dy/dw = 0.4576
+numérico       dy/dw = 0.4576</code></pre>
+      <p><strong>Cómo leerlo:</strong></p>
+      <ul>
+        <li><strong>Hacia adelante:</strong> cada operación crea un <code>Valor</code> nuevo que recuerda de qué valores salió (sus "hijos") y cómo pasar el gradiente hacia atrás.</li>
+        <li><strong>Regla de cada operación:</strong> en una suma el gradiente pasa igual a los dos lados; en una multiplicación, cada lado recibe el gradiente por <em>el otro</em> factor; en tanh, se multiplica por 1 − tanh².</li>
+        <li><strong>Hacia atrás:</strong> <code>backward</code> ordena el grafo para procesar cada nodo después de todos los que dependen de él, y llama a cada regla.</li>
+        <li><strong>El <code>+=</code> importa:</strong> si un valor se usa en dos lugares, su gradiente es la suma de los dos caminos. Por eso en PyTorch hay que poner los gradientes en cero (<code>zero_grad</code>) antes de cada paso: si no, se siguen sumando.</li>
+      </ul>
+      <p><strong>La verificación numérica</strong> es una herramienta real: movés un parámetro un poquito y medís cuánto cambia la salida. Si coincide con el gradiente calculado, tu implementación está bien. Así se prueban las capas nuevas antes de entrenar.</p>
+      <p>Por ejemplo, un equipo escribió una capa propia y la red no aprendía nada. Una verificación numérica mostró que el gradiente de un peso daba el doble del valor real: habían sumado dos veces el mismo camino. Se arregló en una línea.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1344,6 +1401,7 @@ for n in [50, 200, 1000]:
     'Con la librería diffusers, generá la misma imagen (mismo prompt y misma semilla) con escala de guía 2, 7,5 y 15, y con 10, 25 y 50 pasos. Armá una grilla de 9 imágenes y anotá en cuál combinación la imagen sigue mejor el prompt sin verse forzada.',
     'Entrená dos versiones de una red de 20 capas lineales con el mismo dataset chico: una sin atajos y otra con conexiones residuales y LayerNorm. Graficá la loss de entrenamiento de las dos durante 20 épocas y anotá cuál baja más y más estable.',
     'Entrená una red sobre un dataset chico con 3 tamaños de entrenamiento y anotá train, test y la brecha. Después, con el tamaño más chico, probá aumento de datos o dropout y medí cuánto se achica la brecha.',
+    'Agregá al autograd las operaciones resta y potencia (x**2), verificá cada una con la derivada numérica y entrená una neurona con 20 pasos de descenso de gradiente para que su salida llegue a 0,8. Anotá la salida cada 5 pasos.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1366,6 +1424,8 @@ for n in [50, 200, 1000]:
     { t: 'Ioffe y Szegedy — Batch Normalization', url: 'https://arxiv.org/abs/1502.03167' },
     { t: 'Zhang y otros — Understanding deep learning requires rethinking generalization', url: 'https://arxiv.org/abs/1611.03530' },
     { t: 'Srivastava y otros — Dropout: A Simple Way to Prevent Neural Networks from Overfitting (JMLR)', url: 'https://jmlr.org/papers/v15/srivastava14a.html' },
+    { t: 'Karpathy — micrograd (autograd mínimo, GitHub)', url: 'https://github.com/karpathy/micrograd' },
+    { t: 'PyTorch — A Gentle Introduction to torch.autograd', url: 'https://docs.pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1418,6 +1478,11 @@ for n in [50, 200, 1000]:
     { q: 'Querés hacer aumento de datos para un clasificador de dígitos escritos a mano. ¿Qué transformación evitás?', opciones: ['Recortes chicos', 'Cambios de brillo', 'Espejar horizontalmente la imagen', 'Rotaciones de pocos grados'], correcta: 2, explicacion: 'Espejar puede cambiar la respuesta: un 2 o un 6 espejado ya no es el mismo dígito. Las rotaciones tientan para evitarlas, pero si son chicas no cambian el número.' },
     { q: 'Las curvas muestran que train y validación están las dos mal y casi iguales. ¿Qué no conviene hacer?', opciones: ['Probar un modelo con más capacidad', 'Revisar si hay un error en los datos o el código', 'Entrenar más tiempo', 'Agregar más dropout'], correcta: 3, explicacion: 'Si las dos están mal, el modelo no alcanza o hay un error, y regularizar más lo empeora. Entrenar más tiempo tienta para descartarlo, pero ahí sí puede ayudar.' },
     { q: 'Durante el entrenamiento, la pérdida de validación bajó hasta la época 12 y después empezó a subir mientras train seguía bajando. ¿Qué hacés?', opciones: ['Seguir hasta la época 100', 'Usar early stopping y quedarte con el modelo de la época 12', 'Borrar los datos de validación', 'Usar el modelo de la última época'], correcta: 1, explicacion: 'Desde ahí empezó a memorizar. Usar la última época tienta porque es "la más entrenada", pero es la que peor generaliza.' },
+    { q: '¿Qué hace PyTorch cuando llamás a loss.backward()?', opciones: ['Vuelve a entrenar el modelo desde cero', 'Borra los pesos', 'Recorre al revés el grafo de operaciones que se registró y aplica la regla de la cadena para calcular el gradiente de cada peso', 'Calcula la pérdida de nuevo'], correcta: 2, explicacion: 'backward calcula gradientes, no actualiza pesos ni entrena. Entrenar desde cero tienta porque es parte del entrenamiento, pero el paso de actualización lo hace el optimizador.' },
+    { q: 'En tu autograd, un valor se usa en dos lugares de la cuenta. ¿Cómo se combina su gradiente?', opciones: ['Se suman los gradientes de los dos caminos', 'Se queda el último', 'Se promedian', 'Se multiplican'], correcta: 0, explicacion: 'Cada camino aporta a la culpa total, por eso se usa +=. Quedarse con el último tienta por simple, pero perderías la contribución del otro camino.' },
+    { q: 'Te olvidás de llamar a zero_grad() en tu bucle de entrenamiento. ¿Qué pasa?', opciones: ['Nada', 'El modelo se borra', 'Los gradientes de cada paso se suman a los anteriores y las actualizaciones salen mal', 'Entrena el doble de rápido'], correcta: 2, explicacion: 'Como los gradientes se acumulan con +=, sin ponerlos en cero se mezclan pasos. "Nada" tienta porque no tira error, y justamente por eso es un bug difícil de ver.' },
+    { q: 'Escribiste una capa propia y querés saber si su gradiente está bien. ¿Qué hacés?', opciones: ['Entrenar una semana y ver', 'Mirar el código', 'Preguntarle a un LLM', 'Una verificación numérica: mover un parámetro un poquito y comparar el cambio con el gradiente calculado'], correcta: 3, explicacion: 'La verificación numérica da una respuesta exacta en segundos. Entrenar y ver tienta porque es lo que querés que funcione, pero si falla no sabés por qué.' },
+    { q: 'En una multiplicación z = a × b, ¿qué gradiente recibe a?', opciones: ['El mismo de z', 'El gradiente de z multiplicado por b', 'Cero', 'El gradiente de z multiplicado por a'], correcta: 1, explicacion: 'Cada factor recibe el gradiente por el otro factor. "El mismo de z" tienta, pero esa es la regla de la suma, no de la multiplicación.' },
   ],
 },
 {

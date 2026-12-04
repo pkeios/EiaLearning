@@ -182,6 +182,7 @@ window.GLOSARIO = [
   { t: 'Batch norm', d: 'Normalización que usa las estadísticas de todos los ejemplos del batch. Se comporta distinto al entrenar y al predecir: hay que usar model.eval().', m: 'deep-learning' },
   { t: 'Aumento de datos', d: 'Crear variantes de los ejemplos de entrenamiento que no cambian la respuesta (recortes, giros, ruido, paráfrasis) para que el modelo generalice mejor.', m: 'deep-learning' },
   { t: 'Dropout', d: 'Técnica de regularización que apaga neuronas al azar en cada paso de entrenamiento para que la red no dependa de unas pocas. Al predecir se usan todas.', m: 'deep-learning' },
+  { t: 'Grafo de cómputo', d: 'Registro de las operaciones que se hicieron para llegar a un resultado. Backpropagation lo recorre al revés para calcular el gradiente de cada valor con la regla de la cadena.', m: 'deep-learning' },
   { t: 'Transformer', d: 'El tipo de red neuronal en el que se basan los LLMs como ChatGPT o Claude. Usa la atención para que cada palabra mire a todas las demás.', m: 'llms' },
   { t: 'LLM', d: 'Large Language Model, modelo de lenguaje grande, como ChatGPT o Claude. Aprendió leyendo muchísimo texto y escribe de a un token por vez.', m: 'llms' },
   { t: 'Inferencia', d: 'Usar un modelo ya entrenado para obtener respuestas, a diferencia de entrenarlo.', m: 'llms' },
