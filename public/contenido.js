@@ -1247,6 +1247,7 @@ columnas derivadas  AUC=0.953</code></pre>
     'Detectar memorización por la brecha entre train y validación, y reducirla con más datos, aumento de datos y regularización',
     'Explicar cómo funciona backpropagation con un grafo de cómputo y la regla de la cadena, y verificar gradientes numéricamente',
     'Implementar la atención de producto punto escalado con máscara causal y explicar el papel de Q, K, V y de la división por raíz de d',
+    'Explicar por qué la escala de los pesos iniciales decide si una red profunda puede aprender, y elegir Glorot o He según la activación',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', video: { id: "jKCQsndqEGQ", t: "¿Qué es una red neuronal? Aprendizaje profundo, capítulo 1 · 3Blue1Brown Español (20:51)" }, html: `
@@ -1645,6 +1646,34 @@ producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
       <p>En un modelo real hay muchas <strong>cabezas</strong> de atención en paralelo (cada una con sus propias Q, K y V, mirando relaciones distintas) y, al generar, se guardan K y V de los tokens anteriores para no recalcularlos: es la KV cache que viste en servir modelos.</p>
       <p>Por ejemplo, un estudiante implementó la atención sin dividir por √d y su modelo chico no aprendía: la pérdida quedaba plana. Al revisar los pesos de atención vio que casi todas las filas eran [0, 1, 0, 0...]: el softmax estaba saturado. Agregar la división arregló el entrenamiento.</p>
     ` },
+    { titulo: 'Arrancar bien: por qué la inicialización de los pesos importa', html: `
+      <p class="idea">Pensalo así: en el juego del teléfono descompuesto, si cada persona habla un poco más fuerte que la anterior, al final de una fila de 30 alguien está gritando; si cada una habla un poco más bajo, al final no se oye nada. En una red profunda, cada capa multiplica la señal, y con los pesos iniciales mal elegidos pasa exactamente eso.</p>
+      <p>Antes de entrenar, los pesos se llenan con números al azar. Parece un detalle, pero define si la red puede aprender. Glorot y Bengio (2010) estudiaron por qué el descenso de gradiente desde una inicialización al azar andaba tan mal en redes profundas, y propusieron escalar los pesos según la cantidad de entradas y salidas de cada capa. He y otros (2015) ajustaron esa receta para la activación ReLU: pesos con desvío <strong>raíz de 2/n</strong>, donde n es la cantidad de entradas de la capa.</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(0)
+ancho, capas = 512, 30
+x0 = rng.normal(size=(1000, ancho))
+
+for nombre, escala in [("normal(0, 1)", 1.0), ("normal(0, 0.01)", 0.01), ("He: raíz(2/n)", np.sqrt(2 / ancho))]:
+    x = x0
+    for _ in range(capas):
+        x = np.maximum(0, x @ (rng.normal(size=(ancho, ancho)) * escala))   # capa lineal + ReLU
+    print(f"{nombre:&lt;16} desvío de las activaciones tras {capas} capas: {x.std():.3g}")</code></pre>
+      <pre><code>Salida:
+normal(0, 1)     desvío de las activaciones tras 30 capas: 8.24e+35
+normal(0, 0.01)  desvío de las activaciones tras 30 capas: 1.31e-24
+He: raíz(2/n)    desvío de las activaciones tras 30 capas: 0.844</code></pre>
+      <p><strong>Qué pasó:</strong> con pesos de desvío 1, cada capa agranda la señal y después de 30 capas los números explotan (10 a la 35). Con pesos muy chicos, la señal se achica hasta prácticamente cero. Con la escala de He, la señal se mantiene en un rango razonable a lo largo de toda la red. Y lo mismo pasa con los gradientes al volver hacia atrás: si explotan o desaparecen, la red no aprende.</p>
+      <table>
+        <tr><th>Inicialización</th><th>Para qué</th></tr>
+        <tr><td>Glorot (Xavier)</td><td>Activaciones como tanh o sigmoide</td></tr>
+        <tr><td>He (Kaiming)</td><td>ReLU y sus variantes</td></tr>
+        <tr><td>Todo en cero</td><td>Nunca para los pesos: todas las neuronas de una capa reciben el mismo gradiente y aprenden lo mismo</td></tr>
+      </table>
+      <p><strong>En la práctica</strong> las capas de PyTorch ya traen una inicialización razonable por defecto, y técnicas que viste antes, como la normalización y las conexiones residuales, hacen que las redes modernas sean mucho menos sensibles a este detalle. Pero cuando escribís una capa propia, cargás pesos a mano o una red nueva no aprende desde el primer paso, revisar la escala de las activaciones capa por capa es de los primeros diagnósticos.</p>
+      <p>Por ejemplo, un estudiante armó una red de 20 capas a mano con pesos <code>randn</code> sin escalar y la pérdida daba NaN en el primer paso. Imprimió el desvío de las activaciones de cada capa: crecía 20 veces por capa. Al usar la escala de He, la pérdida empezó a bajar normalmente.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1659,6 +1688,7 @@ producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
     'Entrená una red sobre un dataset chico con 3 tamaños de entrenamiento y anotá train, test y la brecha. Después, con el tamaño más chico, probá aumento de datos o dropout y medí cuánto se achica la brecha.',
     'Agregá al autograd las operaciones resta y potencia (x**2), verificá cada una con la derivada numérica y entrená una neurona con 20 pasos de descenso de gradiente para que su salida llegue a 0,8. Anotá la salida cada 5 pasos.',
     'Implementá la atención de la lección y agregale varias cabezas (por ejemplo 2 cabezas de 4 dimensiones cada una). Compará los pesos de atención con y sin dividir por raíz de d usando d = 64, y anotá cuántas filas quedan con un peso mayor a 0,95 en cada caso.',
+    'Repetí la simulación de la lección con activación tanh en vez de ReLU y probá 3 escalas: 1, 0,01 y la de Glorot, raíz de 1/n. Anotá el desvío de las activaciones en las capas 5, 15 y 30 para cada una y explicá cuál se mantiene estable.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1684,6 +1714,8 @@ producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
     { t: 'Karpathy — micrograd (autograd mínimo, GitHub)', url: 'https://github.com/karpathy/micrograd' },
     { t: 'PyTorch — A Gentle Introduction to torch.autograd', url: 'https://docs.pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html' },
     { t: 'Vaswani y otros — Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' },
+    { t: 'Glorot y Bengio — Understanding the difficulty of training deep feedforward neural networks', url: 'https://proceedings.mlr.press/v9/glorot10a.html' },
+    { t: 'He y otros — Delving Deep into Rectifiers (inicialización para ReLU)', url: 'https://arxiv.org/abs/1502.01852' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1746,6 +1778,11 @@ producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
     { q: 'En un modelo que genera texto, ¿para qué sirve la máscara causal?', opciones: ['Para ahorrar memoria', 'Para que cada token solo mire a los anteriores y a sí mismo, sin ver el futuro que todavía no generó', 'Para que todos los tokens se vean entre sí', 'Para normalizar los pesos'], correcta: 1, explicacion: 'Al generar, el futuro no existe todavía, así que tampoco se puede mirar al entrenar. Ahorrar memoria tienta, pero la máscara no reduce el cálculo: solo bloquea posiciones.' },
     { q: 'Entran a una capa de atención 10 tokens de 768 dimensiones. ¿Qué forma tiene la salida?', opciones: ['10 por 10', '1 por 768', '768 por 768', '10 por 768: la misma que la entrada, y por eso se pueden apilar capas'], correcta: 3, explicacion: 'La matriz de pesos es 10 por 10, pero la salida es pesos por V, que vuelve a tener 768 dimensiones. 10 por 10 tienta porque es la forma de los pesos.' },
     { q: 'Al generar texto, ¿qué se guarda de los tokens anteriores para no recalcularlo en cada paso?', opciones: ['Las claves K y los valores V: es la KV cache', 'Las consultas Q', 'Los pesos de atención', 'Nada'], correcta: 0, explicacion: 'Los tokens nuevos necesitan comparar su Q con las K y V anteriores, que no cambian. Guardar las Q tienta, pero cada token nuevo trae su propia Q.' },
+    { q: 'Inicializás una red de 30 capas con ReLU usando pesos normal(0, 1) y la pérdida da NaN en el primer paso. ¿Qué pasó probablemente?', opciones: ['Faltan datos', 'Las activaciones crecieron capa a capa hasta explotar', 'El learning rate es muy bajo', 'La red es muy chica'], correcta: 1, explicacion: 'Con pesos de desvío 1, cada capa agranda la señal. El learning rate tienta como culpable, pero el NaN aparece antes de cualquier actualización.' },
+    { q: 'Para una red con ReLU, ¿qué escala de pesos propone la inicialización de He?', opciones: ['Siempre 0,01', 'Desvío 1', 'Todo en cero', 'Desvío raíz de 2/n, con n la cantidad de entradas de la capa'], correcta: 3, explicacion: 'Esa escala mantiene la señal estable con ReLU. 0,01 tienta por "chiquito y seguro", pero en redes profundas hace que la señal desaparezca.' },
+    { q: '¿Por qué no se inicializan todos los pesos de una capa en cero?', opciones: ['Porque todas las neuronas reciben el mismo gradiente y terminan aprendiendo lo mismo', 'Porque ocupa más memoria', 'Porque es más lento', 'Porque PyTorch no lo permite'], correcta: 0, explicacion: 'Sin diferencias iniciales, las neuronas nunca se diferencian. "PyTorch no lo permite" tienta, pero se puede hacer: simplemente no funciona.' },
+    { q: 'Usás activaciones tanh. ¿Qué inicialización es la más adecuada?', opciones: ['He', 'Todo en cero', 'Glorot (Xavier)', 'Desvío 10'], correcta: 2, explicacion: 'Glorot se pensó para activaciones como tanh o sigmoide. He tienta porque es la más conocida hoy, pero está ajustada para ReLU.' },
+    { q: 'Escribiste una capa propia y la red no aprende desde el primer paso. ¿Qué revisás primero?', opciones: ['La cantidad de épocas', 'El desvío de las activaciones capa por capa, para ver si explotan o desaparecen', 'El tamaño del dataset', 'El color de los gráficos'], correcta: 1, explicacion: 'Si la señal ya está rota al principio, el problema está en la escala. Más épocas tienta, pero entrenar más tiempo no arregla una señal que explota en el primer paso.' },
   ],
 },
 {

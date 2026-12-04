@@ -190,6 +190,7 @@ window.GLOSARIO = [
   { t: 'Dropout', d: 'Técnica de regularización que apaga neuronas al azar en cada paso de entrenamiento para que la red no dependa de unas pocas. Al predecir se usan todas.', m: 'deep-learning' },
   { t: 'Grafo de cómputo', d: 'Registro de las operaciones que se hicieron para llegar a un resultado. Backpropagation lo recorre al revés para calcular el gradiente de cada valor con la regla de la cadena.', m: 'deep-learning' },
   { t: 'Atención de producto punto escalado', d: 'Operación central del transformer: softmax(Q·Kᵀ / raíz de d)·V. Cada token reparte su atención entre los demás según el parecido entre su consulta y las claves.', m: 'deep-learning' },
+  { t: 'Inicialización de pesos', d: 'Elección de los valores al azar con los que arrancan los pesos de una red. Una escala adecuada (Glorot o He) evita que las activaciones y los gradientes exploten o desaparezcan.', m: 'deep-learning' },
   { t: 'Transformer', d: 'El tipo de red neuronal en el que se basan los LLMs como ChatGPT o Claude. Usa la atención para que cada palabra mire a todas las demás.', m: 'llms' },
   { t: 'LLM', d: 'Large Language Model, modelo de lenguaje grande, como ChatGPT o Claude. Aprendió leyendo muchísimo texto y escribe de a un token por vez.', m: 'llms' },
   { t: 'Inferencia', d: 'Usar un modelo ya entrenado para obtener respuestas, a diferencia de entrenarlo.', m: 'llms' },
