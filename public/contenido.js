@@ -4220,6 +4220,7 @@ esa misma en test: 77%</code></pre>
     'Evaluar un modelo ajustado contra el base con buen prompt en la tarea, el olvido catastrófico y la seguridad antes de publicarlo',
     'Elegir un modelo abierto revisando licencia, memoria necesaria y ficha del modelo, y confirmarlo con evals propias',
     'Ajustar un modelo de embeddings con pares del dominio y negativos dentro del lote, midiendo recall@k antes y después',
+    'Combinar modelos ajustados con model soups, aritmética de tareas y TIES-Merging, sabiendo cuándo funciona y midiendo cada tarea',
   ],
   lecciones: [
     { titulo: '¿Cuándo hacer fine-tuning?', html: `
@@ -4507,6 +4508,53 @@ trainer.train()</code></pre>
       <p>Medí recall@k en tu conjunto de prueba con el modelo base y con el ajustado (la librería trae un evaluador de recuperación que lo calcula). Revisá también que no empeore en preguntas generales, y recordá que al cambiar de modelo hay que <strong>recalcular los embeddings de todo el índice</strong>.</p>
       <p>Por ejemplo, un buscador interno de una aseguradora tenía recall@5 de 0,64 con un modelo general. Generaron 6.000 pares con un LLM sobre sus pólizas, revisaron 300 a mano, y después de ajustar el modelo el recall@5 subió a 0,81.</p>
     ` },
+    { titulo: 'Fusionar modelos: sumar habilidades sin volver a entrenar', html: `
+      <p class="idea">Pensalo así: dos cocineros aprendieron, partiendo de la misma escuela, uno a hacer pastas y otro a hacer postres. Fusionar modelos es como juntar las anotaciones de los dos en un solo recetario. Funciona si parten de la misma base; si se contradicen en un paso, hay que decidir a quién hacerle caso.</p>
+      <p><strong>Tres ideas que vas a ver en la práctica:</strong></p>
+      <ul>
+        <li><strong>Model soups</strong> (Wortsman y otros, 2022): promediar los pesos de varios ajustes del <em>mismo</em> modelo base, hechos con distintos hiperparámetros, suele mejorar la exactitud y la robustez. A diferencia de un ensamble, el resultado es un solo modelo: no cuesta más al usarlo.</li>
+        <li><strong>Aritmética de tareas</strong> (Ilharco y otros, 2022): un <em>vector de tarea</em> es la diferencia entre los pesos ajustados y los del modelo base. Esos vectores se pueden sumar (combinar habilidades) o restar (quitar un comportamiento).</li>
+        <li><strong>TIES-Merging</strong> (Yadav y otros, 2023): al sumar vectores de tareas distintas aparecen interferencias. Su receta: (1) descartar los cambios chicos, (2) elegir el signo dominante en cada parámetro y (3) combinar solo los que coinciden con ese signo.</li>
+      </ul>
+      <p>Un ejemplo en miniatura, con 5 "pesos":</p>
+      <pre><code>import numpy as np
+
+base = np.array([0.50, 0.10, -0.30, 0.80, 0.00])
+modelo_a = np.array([0.90, 0.11, -0.30, 0.20, 0.40])   # ajustado para tarea A
+modelo_b = np.array([0.50, 0.60, -0.31, 1.30, 0.00])   # ajustado para tarea B
+
+va, vb = modelo_a - base, modelo_b - base               # vectores de tarea
+print("vector A:", va.round(2))
+print("vector B:", vb.round(2))
+
+promedio = base + (va + vb) / 2
+print("promedio simple:", promedio.round(2))
+
+def ties(vectores, k=0.6):
+    V = np.array(vectores)
+    corte = np.quantile(np.abs(V), 1 - k, axis=1, keepdims=True)
+    V = np.where(np.abs(V) &gt;= corte, V, 0)                    # 1) recortar cambios chicos
+    signo = np.sign(V.sum(axis=0))                            # 2) elegir el signo dominante
+    acuerdo = np.where(np.sign(V) == signo, V, 0)             # 3) sumar solo los que coinciden
+    cuantos = np.maximum((acuerdo != 0).sum(axis=0), 1)
+    return acuerdo.sum(axis=0) / cuantos
+
+print("TIES:           ", (base + ties([va, vb])).round(2))</code></pre>
+      <pre><code>Salida:
+vector A: [ 0.4   0.01  0.   -0.6   0.4 ]
+vector B: [ 0.    0.5  -0.01  0.5   0.  ]
+promedio simple: [ 0.7   0.36 -0.3   0.75  0.2 ]
+TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
+      <p><strong>Qué pasó:</strong> el promedio simple diluye cada habilidad a la mitad (el primer peso queda en 0,7 en vez de 0,9) y, en el cuarto peso, donde A bajó y B subió, los cambios se cancelan y el modelo vuelve casi al punto de partida: no aprende ninguna de las dos cosas ahí. TIES conserva el tamaño completo de los cambios que no chocan y, donde chocan, se queda con el signo dominante.</p>
+      <table>
+        <tr><th>Funciona</th><th>No funciona</th></tr>
+        <tr><td>Modelos ajustados desde el <strong>mismo</strong> modelo base</td><td>Modelos de familias o tamaños distintos</td></tr>
+        <tr><td>Combinar tareas que no se pisan (un idioma y un formato)</td><td>Tareas que piden comportamientos opuestos</td></tr>
+        <tr><td>Adaptadores LoRA del mismo modelo</td><td>Asumir que funcionó sin medir cada tarea por separado</td></tr>
+      </table>
+      <p>En la práctica se usan herramientas como <strong>mergekit</strong>, que implementan estos métodos para modelos abiertos. Y siempre, después de fusionar, corré las evals de <em>cada</em> tarea original: la fusión puede mejorar una y romper otra.</p>
+      <p>Por ejemplo, un equipo tenía un modelo ajustado para responder en español rioplatense y otro, del mismo modelo base, para devolver JSON con su esquema. Entrenar uno nuevo con los dos datasets les llevaba días. Con TIES los fusionaron en minutos; en sus evals, el modelo fusionado mantuvo el 96% del acierto de cada uno por separado.</p>
+    ` },
   ],
   practica: [
     'Instalá Ollama, corré un modelo abierto de 7-8B y compará calidad y velocidad en 4 bits vs 8 bits con 10 prompts tuyos.',
@@ -4519,6 +4567,7 @@ trainer.train()</code></pre>
     'Antes de usar un modelo ajustado, armá tres evals: 50 casos nuevos de tu tarea, 30 de tareas generales que tu app necesita y 30 pedidos que el modelo base rechaza bien. Corré el base con tu mejor prompt y el ajustado, y anotá en una tabla las tres tasas de cada uno.',
     'Elegí 3 modelos abiertos candidatos para una tarea tuya. Para cada uno anotá licencia y sus condiciones, memoria estimada en 16 y 4 bits, idiomas y contexto según la ficha, y su resultado en 20 casos de tus evals. Decidí cuál usarías y por qué.',
     'Armá 1.000 pares (pregunta, fragmento) de tus documentos y separá 100 para prueba. Medí recall@5 con un modelo de embeddings base, ajustalo con MultipleNegativesRankingLoss y volvé a medir. Anotá también el resultado con 2 tamaños de lote distintos.',
+    'Tomá 2 adaptadores LoRA del mismo modelo base (tuyos o públicos), fusionalos con mergekit usando promedio simple y TIES, y medí con 30 casos de cada tarea el acierto de cada modelo original y de las 2 fusiones. Anotá los resultados en una tabla.',
   ],
   recursos: [
     { t: 'LoRA (paper)', url: 'https://arxiv.org/abs/2106.09685' },
@@ -4543,6 +4592,10 @@ trainer.train()</code></pre>
     { t: 'Meta — Llama 3 Community License', url: 'https://www.llama.com/llama3/license/' },
     { t: 'Sentence Transformers — Training Overview', url: 'https://sbert.net/docs/sentence_transformer/training_overview.html' },
     { t: 'Sentence Transformers — Losses (MultipleNegativesRankingLoss)', url: 'https://sbert.net/docs/package_reference/sentence_transformer/losses.html' },
+    { t: 'Wortsman y otros — Model soups', url: 'https://arxiv.org/abs/2203.05482' },
+    { t: 'Ilharco y otros — Editing Models with Task Arithmetic', url: 'https://arxiv.org/abs/2212.04089' },
+    { t: 'Yadav y otros — TIES-Merging: Resolving Interference When Merging Models', url: 'https://arxiv.org/abs/2306.01708' },
+    { t: 'mergekit — herramienta para fusionar modelos (GitHub)', url: 'https://github.com/arcee-ai/mergekit' },
   ],
   quiz: [
     { q: '¿Qué hace LoRA?', opciones: ['Entrena todos los pesos con menor learning rate', 'Entrena matrices de bajo rango añadidas, con los pesos originales congelados', 'Elimina capas del modelo', 'Cuantiza el modelo a 4 bits'], correcta: 1, explicacion: 'Aprende un "delta" de bajo rango por capa. Mucho menos memoria y almacenamiento que un fine-tuning completo. "Entrena todos los pesos con menor learning rate" tienta porque también suena a ajuste suave, pero es justo lo contrario: LoRA no toca los pesos originales.' },
@@ -4598,6 +4651,11 @@ trainer.train()</code></pre>
     { q: 'Con esta pérdida, ¿por qué suele ayudar un tamaño de lote más grande?', opciones: ['Porque entrena más rápido siempre', 'Porque usa menos memoria', 'Porque cada pregunta compite contra más documentos negativos y la señal mejora', 'No ayuda'], correcta: 2, explicacion: 'Más documentos en el lote son más negativos por pregunta. Que entrene más rápido tienta, pero el beneficio es la calidad de la señal, y de hecho usa más memoria.' },
     { q: 'Minaste negativos difíciles y notás que algunos "negativos" también responden bien la pregunta. ¿Qué problema hay?', opciones: ['Ninguno, cuanto más difíciles mejor', 'Que el entrenamiento tarda más', 'Que ocupan espacio', 'Que le enseñás al modelo a alejar documentos que en realidad son correctos'], correcta: 3, explicacion: 'Un falso negativo es una etiqueta equivocada. "Cuanto más difíciles mejor" tienta, pero si son correctos, empeorás justamente lo que querías mejorar.' },
     { q: 'Ajustaste el modelo de embeddings y el recall subió en tus pruebas. ¿Qué tenés que hacer antes de usarlo en producción?', opciones: ['Recalcular los embeddings de todos los documentos del índice con el modelo nuevo', 'Nada, ya está', 'Solo cambiar el nombre del modelo en la configuración', 'Borrar el conjunto de prueba'], correcta: 0, explicacion: 'Las preguntas y los documentos tienen que estar en el mismo espacio. Cambiar solo el nombre tienta por simple, pero mezclarías vectores de dos modelos distintos y la búsqueda se rompe.' },
+    { q: 'Querés fusionar un modelo ajustado de Llama con uno ajustado de Mistral. ¿Qué esperás?', opciones: ['Que funcione mejor que los dos', 'Que funcione igual que el promedio', 'Que tarde más', 'Que no funcione: la fusión de pesos necesita que los modelos partan del mismo modelo base'], correcta: 3, explicacion: 'Los pesos de modelos distintos no se corresponden entre sí. "Que funcione mejor" tienta por la idea de sumar habilidades, pero solo tiene sentido con la misma base.' },
+    { q: '¿Qué es un vector de tarea?', opciones: ['La diferencia entre los pesos del modelo ajustado y los del modelo base', 'El embedding de la tarea', 'El dataset de la tarea', 'Una lista de instrucciones'], correcta: 0, explicacion: 'Representa lo que cambió el ajuste. El embedding tienta por el nombre de "vector", pero un vector de tarea vive en el espacio de los pesos, no del texto.' },
+    { q: 'Al promediar dos vectores de tarea, en un parámetro uno sube 0,5 y el otro baja 0,6. ¿Qué pasa?', opciones: ['Se suman y queda en 1,1', 'Gana siempre el primero', 'Se cancelan casi por completo y ese parámetro no refleja ninguna de las dos tareas', 'El modelo se rompe'], correcta: 2, explicacion: 'Es la interferencia de signo que ataca TIES. Que se sumen tienta, pero tienen signos opuestos: en el promedio se anulan.' },
+    { q: '¿Cuáles son los tres pasos de TIES-Merging?', opciones: ['Entrenar, evaluar y desplegar', 'Promediar, normalizar y cuantizar', 'Copiar, pegar y comprimir', 'Recortar cambios chicos, elegir el signo dominante y combinar solo los parámetros que coinciden con ese signo'], correcta: 3, explicacion: 'Así reduce las dos interferencias del paper: cambios redundantes y signos en conflicto. Promediar tienta porque es lo que hace una sopa, pero TIES justamente evita el promedio ciego.' },
+    { q: 'Fusionaste dos modelos y en las evals de la tarea A mejoró. ¿Qué te falta?', opciones: ['Medir también la tarea B, porque la fusión puede mejorar una y romper la otra', 'Nada', 'Publicarlo', 'Fusionar uno más'], correcta: 0, explicacion: 'Cada tarea original se mide por separado. "Nada" tienta porque la que miraste mejoró, pero la fusión pudo cancelar lo que había aprendido el otro modelo.' },
   ],
 },
 {
