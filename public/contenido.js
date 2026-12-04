@@ -934,6 +934,7 @@ for i in r.importances_mean.argsort()[::-1]:
     'Aplicar transfer learning: congelar capas, entrenar una cabeza nueva y ajustar con learning rates diferenciados',
     'Explicar cómo entrena y genera un modelo de difusión (ruido, pasos, espacio latente y guía sin clasificador)',
     'Explicar por qué las conexiones residuales y la normalización permiten entrenar redes profundas, y evitar el error de olvidar model.eval()',
+    'Detectar memorización por la brecha entre train y validación, y reducirla con más datos, aumento de datos y regularización',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', video: { id: "jKCQsndqEGQ", t: "¿Qué es una red neuronal? Aprendizaje profundo, capítulo 1 · 3Blue1Brown Español (20:51)" }, html: `
@@ -1194,6 +1195,40 @@ class Bloque(nn.Module):
       <p><strong>Una trampa práctica.</strong> Batch norm se comporta distinto al entrenar y al predecir: entrenando usa las estadísticas del batch; prediciendo, las promedio que guardó. En PyTorch eso depende de <code>model.train()</code> y <code>model.eval()</code>. Si te olvidás de llamar a <code>model.eval()</code> antes de predecir, la predicción de un ejemplo cambia según qué otros ejemplos vinieron en el mismo batch (y el dropout sigue apagando neuronas al azar).</p>
       <p>Por ejemplo, un modelo de imágenes daba resultados distintos para la misma foto según con qué otras fotos se la mandaba. El código de predicción no llamaba a <code>model.eval()</code>: con una línea, las predicciones quedaron estables.</p>
     ` },
+    { titulo: 'Generalizar, no memorizar: más datos, aumento de datos y regularización', html: `
+      <p class="idea">Pensalo así: un alumno que se aprende de memoria las respuestas del examen de práctica saca 10 en ese examen y se rompe en el real. Una red neuronal grande hace lo mismo con mucha facilidad. Todo lo de esta lección sirve para que aprenda el patrón y no las respuestas.</p>
+      <p><strong>Las redes pueden memorizar cualquier cosa.</strong> Zhang y otros (2016) mostraron que redes convolucionales de primer nivel llegan a acertar el 100% del entrenamiento aunque las etiquetas sean <em>aleatorias</em>, y aunque las imágenes sean ruido puro. O sea: un 100% en train no prueba que la red aprendió algo. Lo único que lo prueba es el rendimiento en datos que no vio.</p>
+      <p><strong>1. Más datos: el remedio más fuerte.</strong> La misma red, entrenada con más o menos ejemplos de dígitos escritos a mano:</p>
+      <pre><code>from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+
+X, y = load_digits(return_X_y=True)
+X = X / 16
+X_resto, X_te, y_resto, y_te = train_test_split(X, y, test_size=500, random_state=0, stratify=y)
+
+for n in [50, 200, 1000]:
+    red = MLPClassifier(hidden_layer_sizes=(256,), max_iter=2000, random_state=0)
+    red.fit(X_resto[:n], y_resto[:n])
+    tr, te = red.score(X_resto[:n], y_resto[:n]), red.score(X_te, y_te)
+    print(f"{n:&gt;5} ejemplos  train={tr:.2f}  test={te:.2f}  brecha={tr - te:.2f}")</code></pre>
+      <pre><code>Salida:
+   50 ejemplos  train=1.00  test=0.71  brecha=0.29
+  200 ejemplos  train=1.00  test=0.94  brecha=0.06
+ 1000 ejemplos  train=1.00  test=0.98  brecha=0.02</code></pre>
+      <p>En los tres casos la red acierta todo el entrenamiento. Lo que cambia es la <strong>brecha</strong> con test: con 50 ejemplos memoriza; con 1.000 generaliza. Por eso, antes de tocar la arquitectura, preguntate si podés conseguir más datos.</p>
+      <p><strong>2. Aumento de datos: más ejemplos sin etiquetar más.</strong> Creás variantes de los ejemplos que no cambian la respuesta: en imágenes, recortes, giros chicos, espejar (si tiene sentido: un 6 espejado no es un 6), cambios de brillo; en audio, ruido de fondo; en texto, paráfrasis. La red aprende que esas variaciones no importan.</p>
+      <p><strong>3. Regularización: hacer más difícil memorizar.</strong></p>
+      <table>
+        <tr><th>Técnica</th><th>Qué hace</th></tr>
+        <tr><td>Dropout</td><td>En cada paso de entrenamiento apaga neuronas al azar, para que ninguna dependa demasiado de otras. Al predecir se usan todas (Srivastava y otros, 2014).</td></tr>
+        <tr><td>Weight decay</td><td>Empuja los pesos hacia valores chicos; es lo que separa AdamW de Adam.</td></tr>
+        <tr><td>Early stopping</td><td>Cortar el entrenamiento cuando la pérdida de validación deja de bajar y quedarse con ese punto.</td></tr>
+        <tr><td>Un modelo más chico</td><td>Menos capacidad para memorizar; a veces es lo más simple.</td></tr>
+      </table>
+      <p><strong>Cómo diagnosticar:</strong> mirá las dos curvas. Si train mejora y validación empeora, estás memorizando: más datos, aumento o regularización. Si las dos están mal, el problema es el contrario (el modelo no alcanza o hay un error): ahí regularizar más empeora las cosas.</p>
+      <p>Por ejemplo, un clasificador de fotos de productos daba 99% en train y 72% en producción. Las fotos de entrenamiento eran todas con fondo blanco de estudio. Con aumento de datos (fondos variados, recortes y cambios de luz) más 800 fotos reales de clientes, producción subió a 91%.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1205,6 +1240,7 @@ class Bloque(nn.Module):
     'Con unas 300 imágenes de 3 clases, entrená un clasificador sobre una ResNet preentrenada de dos formas: solo la cabeza nueva, y después también la última etapa con un learning rate más chico. Compará exactitud en validación y tiempo de entrenamiento contra entrenar la misma red desde cero.',
     'Con la librería diffusers, generá la misma imagen (mismo prompt y misma semilla) con escala de guía 2, 7,5 y 15, y con 10, 25 y 50 pasos. Armá una grilla de 9 imágenes y anotá en cuál combinación la imagen sigue mejor el prompt sin verse forzada.',
     'Entrená dos versiones de una red de 20 capas lineales con el mismo dataset chico: una sin atajos y otra con conexiones residuales y LayerNorm. Graficá la loss de entrenamiento de las dos durante 20 épocas y anotá cuál baja más y más estable.',
+    'Entrená una red sobre un dataset chico con 3 tamaños de entrenamiento y anotá train, test y la brecha. Después, con el tamaño más chico, probá aumento de datos o dropout y medí cuánto se achica la brecha.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1225,6 +1261,8 @@ class Bloque(nn.Module):
     { t: 'He y otros — Deep Residual Learning for Image Recognition (ResNet)', url: 'https://arxiv.org/abs/1512.03385' },
     { t: 'Ba y otros — Layer Normalization', url: 'https://arxiv.org/abs/1607.06450' },
     { t: 'Ioffe y Szegedy — Batch Normalization', url: 'https://arxiv.org/abs/1502.03167' },
+    { t: 'Zhang y otros — Understanding deep learning requires rethinking generalization', url: 'https://arxiv.org/abs/1611.03530' },
+    { t: 'Srivastava y otros — Dropout: A Simple Way to Prevent Neural Networks from Overfitting (JMLR)', url: 'https://jmlr.org/papers/v15/srivastava14a.html' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1272,6 +1310,11 @@ class Bloque(nn.Module):
     { q: 'Entrenás un Transformer con textos de largo variable y batches chicos. ¿Qué normalización usás?', opciones: ['Batch norm, porque normaliza mejor', 'Layer norm, que normaliza cada ejemplo por sí solo y no depende del tamaño del batch', 'Ninguna', 'Normalizar solo al final'], correcta: 1, explicacion: 'Layer norm no depende del batch, por eso la usan los Transformers. Batch norm tienta porque es la clásica, pero con batches chicos sus estadísticas son ruidosas.' },
     { q: 'Tu modelo de imágenes da resultados distintos para la misma foto según con qué otras fotos la mandás. Usa batch norm. ¿Qué revisás?', opciones: ['El tamaño de las fotos', 'El learning rate', 'Que el código de predicción llame a model.eval() antes de predecir', 'La cantidad de capas'], correcta: 2, explicacion: 'Sin model.eval(), batch norm usa las estadísticas del batch actual y la predicción depende de las otras fotos. El learning rate tienta, pero solo afecta al entrenamiento, no a predecir con un modelo ya entrenado.' },
     { q: '¿Qué logró el paper de ResNet gracias a las conexiones residuales?', opciones: ['Eliminar el entrenamiento', 'Entrenar redes de hasta 152 capas, ocho veces más profundas que las anteriores, y ganar ImageNet 2015', 'Reemplazar a los Transformers', 'Entrenar sin datos'], correcta: 1, explicacion: 'Los atajos hicieron entrenable una profundidad antes imposible. Reemplazar a los Transformers tienta por la fecha, pero ResNet es de 2015 y los Transformers justamente adoptaron sus atajos.' },
+    { q: 'Tu red llega al 100% de acierto en entrenamiento. ¿Qué podés concluir?', opciones: ['Nada todavía: las redes pueden memorizar incluso etiquetas aleatorias; hay que mirar datos que no vio', 'Que va a andar perfecto en producción', 'Que hay que entrenar más', 'Que la arquitectura es la mejor posible'], correcta: 0, explicacion: 'Zhang y otros mostraron que una red puede aprender de memoria etiquetas al azar. Que ande perfecto tienta por el 100%, pero eso solo mide memoria.' },
+    { q: 'Tu modelo tiene 100% en train y 71% en test, y entrenaste con 50 ejemplos. ¿Qué probás primero?', opciones: ['Una red más grande', 'Conseguir más datos o aumentarlos', 'Entrenar más épocas', 'Subir el learning rate'], correcta: 1, explicacion: 'Con pocos datos la red memoriza; más ejemplos achican la brecha. Una red más grande tienta por potencia, pero tiene todavía más capacidad para memorizar.' },
+    { q: 'Querés hacer aumento de datos para un clasificador de dígitos escritos a mano. ¿Qué transformación evitás?', opciones: ['Recortes chicos', 'Cambios de brillo', 'Espejar horizontalmente la imagen', 'Rotaciones de pocos grados'], correcta: 2, explicacion: 'Espejar puede cambiar la respuesta: un 2 o un 6 espejado ya no es el mismo dígito. Las rotaciones tientan para evitarlas, pero si son chicas no cambian el número.' },
+    { q: 'Las curvas muestran que train y validación están las dos mal y casi iguales. ¿Qué no conviene hacer?', opciones: ['Probar un modelo con más capacidad', 'Revisar si hay un error en los datos o el código', 'Entrenar más tiempo', 'Agregar más dropout'], correcta: 3, explicacion: 'Si las dos están mal, el modelo no alcanza o hay un error, y regularizar más lo empeora. Entrenar más tiempo tienta para descartarlo, pero ahí sí puede ayudar.' },
+    { q: 'Durante el entrenamiento, la pérdida de validación bajó hasta la época 12 y después empezó a subir mientras train seguía bajando. ¿Qué hacés?', opciones: ['Seguir hasta la época 100', 'Usar early stopping y quedarte con el modelo de la época 12', 'Borrar los datos de validación', 'Usar el modelo de la última época'], correcta: 1, explicacion: 'Desde ahí empezó a memorizar. Usar la última época tienta porque es "la más entrenada", pero es la que peor generaliza.' },
   ],
 },
 {
