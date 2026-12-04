@@ -15,6 +15,7 @@ window.TEMARIO = [
     'Aplicar probabilidad y estadística para decidir: Bayes, valor esperado, percentiles y tamaño de muestra',
     'Razonar sobre formas de tensores y broadcasting para evitar bugs silenciosos',
     'Usar anotaciones de tipo, dataclasses y Pydantic para validar datos externos y generar esquemas JSON',
+    'Analizar resultados de evals y logs con pandas: agrupar, cruzar por categoría y filtrar los casos a revisar',
   ],
   lecciones: [
     { titulo: 'Python para IA: lo imprescindible', html: `
@@ -330,6 +331,53 @@ urgencia : less_than_equal
       </table>
       <p>Por ejemplo, un clasificador de reclamos guardaba directo lo que devolvía el modelo, y aparecían categorías como "envío" con tilde o "otros" que rompían los reportes. Con un modelo de Pydantic con <code>Literal</code>, esos casos se rechazan en la entrada y se reintentan con el mensaje de error.</p>
     ` },
+    { titulo: 'pandas para analizar resultados: agrupar, cruzar y filtrar', html: `
+      <p class="idea">Pensalo así: un promedio general es como la nota final del año. Te dice si aprobaste, pero no en qué materia te fue mal. Cuando comparás dos versiones de un sistema de IA, lo importante suele estar en el detalle por categoría, y pandas es la herramienta para verlo en tres líneas.</p>
+      <p>Casi todo el trabajo de evals, costos y logs termina en una tabla: una fila por caso, con columnas como versión, categoría, acierto y costo. pandas guarda esa tabla en un <strong>DataFrame</strong> y te deja hacerle preguntas. Tres operaciones cubren la mayoría:</p>
+      <pre><code>import pandas as pd
+
+df = pd.DataFrame({
+    "version":   ["v1", "v1", "v1", "v1", "v2", "v2", "v2", "v2"],
+    "categoria": ["envio", "factura", "envio", "producto", "envio", "factura", "envio", "producto"],
+    "acierto":   [1, 0, 0, 1, 1, 1, 1, 0],
+    "costo_usd": [0.004, 0.006, 0.005, 0.004, 0.005, 0.007, 0.005, 0.005],
+})
+
+print(df.groupby("version").agg(acierto=("acierto", "mean"), costo=("costo_usd", "sum")))
+print()
+print(df.pivot_table(index="categoria", columns="version", values="acierto", aggfunc="mean"))
+print()
+print(df[(df.version == "v2") &amp; (df.acierto == 0)])</code></pre>
+      <pre><code>Salida:
+         acierto  costo
+version
+v1          0.50  0.019
+v2          0.75  0.022
+
+version     v1   v2
+categoria
+envio      0.5  1.0
+factura    0.0  1.0
+producto   1.0  0.0
+
+  version categoria  acierto  costo_usd
+7      v2  producto        0      0.005</code></pre>
+      <ol>
+        <li><strong><code>groupby</code> + <code>agg</code>: resumir por grupo.</strong> La v2 acierta 75% contra 50% de la v1, y cuesta un poco más. Si te quedabas acá, la v2 ganaba sin discusión.</li>
+        <li><strong><code>pivot_table</code>: cruzar dos columnas.</strong> Categorías en filas, versiones en columnas. Aparece lo que el promedio escondía: la v2 <strong>empeoró en "producto"</strong> (de 1,0 a 0,0). Eso se llama regresión, y si "producto" es la categoría más importante del negocio, cambia la decisión.</li>
+        <li><strong>Filtrar con condiciones:</strong> <code>df[(condición) &amp; (condición)]</code> te da las filas exactas para ir a leer esos casos. Cada condición va entre paréntesis y se combinan con <code>&amp;</code> (y) o <code>|</code> (o), no con <code>and</code>/<code>or</code>.</li>
+      </ol>
+      <p>Con 8 filas los números son ilustrativos (con tan pocos casos, un 0,0 o un 1,0 no prueba nada). Con cientos de casos el método es el mismo, y ahí sí te muestra problemas reales.</p>
+      <table>
+        <tr><th>Pregunta</th><th>Operación</th></tr>
+        <tr><td>¿Cuál versión anda mejor en general?</td><td><code>groupby("version")</code></td></tr>
+        <tr><td>¿En qué categoría mejoró o empeoró?</td><td><code>pivot_table(index="categoria", columns="version")</code></td></tr>
+        <tr><td>¿Qué casos tengo que leer?</td><td>Filtrar por versión y acierto</td></tr>
+        <tr><td>¿Cuánto cuesta cada versión?</td><td><code>agg(costo=("costo_usd", "sum"))</code></td></tr>
+      </table>
+      <p>Para cargar tus datos reales usás <code>pd.read_csv("resultados.csv")</code> o <code>pd.read_json("logs.jsonl", lines=True)</code> para archivos con un JSON por línea, el formato típico de logs.</p>
+      <p>Por ejemplo, un equipo aprobó un cambio de prompt porque el acierto general subió de 82% a 86%. Una semana después, soporte avisó que las consultas de facturación estaban peor. Un <code>pivot_table</code> por categoría lo habría mostrado antes del deploy: facturación había bajado de 90% a 71%.</p>
+    ` },
   ],
   practica: [
     'Implementá producto punto, similitud coseno y softmax solo con NumPy y comprobá los resultados a mano con vectores pequeños.',
@@ -340,6 +388,7 @@ urgencia : less_than_equal
     'Medí la latencia de 200 llamadas a tu app: calculá promedio, p50, p95 y p99 y graficá el histograma. Después calculá con Bayes qué proporción de las alertas de un detector serían verdaderas si los casos reales son el 2%.',
     'Reproducí el bug de restar (N, 1) y (N,) dentro de una loss de error cuadrático medio, medí cuánto cambia el resultado y agregá asserts que lo detecten. Después escribí 5 operaciones con broadcasting y predecí la forma de cada una antes de ejecutarla.',
     'Definí un modelo de Pydantic para la salida de una tarea tuya (al menos un Literal y un campo con rango). Validá 20 respuestas reales de un LLM, anotá cuántas fallaron y por qué campo, y pasale el mensaje de error al modelo en un reintento para ver cuántas se corrigen.',
+    'Cargá en pandas los resultados de 2 versiones de tus evals (al menos 50 casos). Calculá el acierto y el costo por versión, armá un pivot_table por categoría y anotá en qué categoría mejoró y en cuál empeoró. Filtrá y leé 5 casos de la regresión.',
   ],
   recursos: [
     { t: 'Tutorial oficial de Python (español)', url: 'https://docs.python.org/es/3/tutorial/' },
@@ -355,6 +404,8 @@ urgencia : less_than_equal
     { t: 'Pydantic — Models (validación de datos)', url: 'https://docs.pydantic.dev/latest/concepts/models/' },
     { t: 'Pydantic — JSON Schema', url: 'https://docs.pydantic.dev/latest/concepts/json_schema/' },
     { t: 'Python — dataclasses', url: 'https://docs.python.org/3/library/dataclasses.html' },
+    { t: 'pandas — 10 minutes to pandas', url: 'https://pandas.pydata.org/docs/user_guide/10min.html' },
+    { t: 'pandas — Group by: split-apply-combine', url: 'https://pandas.pydata.org/docs/user_guide/groupby.html' },
   ],
   quiz: [
     { q: '¿Cuánto vale el producto punto de [1, 2, 3] y [4, 5, 6]?', opciones: ['32', '21', '[4, 10, 18]', '15'], correcta: 0, explicacion: '1·4 + 2·5 + 3·6 = 4 + 10 + 18 = 32. [4, 10, 18] es el producto elemento a elemento, que no se suma.' },
@@ -406,6 +457,11 @@ urgencia : less_than_equal
     { q: 'Tu modelo de Pydantic recibe "urgencia": "4" (texto) en un campo int. ¿Qué pasa?', opciones: ['Lo convierte al número 4', 'Lo rechaza siempre', 'Lo guarda como texto', 'Lo cambia por 0'], correcta: 0, explicacion: 'Por defecto convierte lo que se puede convertir sin perder información. Rechazarlo siempre tienta porque es texto, pero Pydantic solo rechaza lo que no puede interpretar.' },
     { q: 'Tenés que pedirle a la API una salida estructurada y después validarla. ¿Cómo evitás escribir el formato dos veces?', opciones: ['Escribís el esquema JSON a mano y la validación aparte', 'No validás', 'Definís la clase en Pydantic, generás el esquema con model_json_schema() y validás con la misma clase', 'Le pedís al modelo que se acuerde del formato'], correcta: 2, explicacion: 'Una sola clase sirve para pedir y para validar, y no se desincronizan. Escribir el esquema a mano tienta por control, pero tarde o temprano queda distinto de la validación.' },
     { q: 'Pydantic rechaza una respuesta del modelo con el error "categoria: literal_error". ¿Qué hacés?', opciones: ['Guardás la respuesta igual', 'Reintentás pasándole al modelo el mensaje de error para que corrija', 'Cambiás la categoría por la primera de la lista', 'Desactivás la validación'], correcta: 1, explicacion: 'El error dice exactamente qué corregir y el modelo suele arreglarlo. Poner la primera categoría tienta para no frenar, pero guardás un dato inventado como si fuera real.' },
+    { q: 'Tu versión nueva sube el acierto general de 82% a 86%. ¿Qué revisás antes de aprobarla?', opciones: ['Nada, mejoró', 'El acierto por categoría con un pivot_table, por si alguna empeoró', 'Solo el costo', 'La fecha del último commit'], correcta: 1, explicacion: 'Un promedio mejor puede esconder una regresión en una categoría importante. "Nada, mejoró" tienta por el número, pero el promedio mezcla todo.' },
+    { q: 'Querés el acierto promedio y el costo total de cada versión en una tabla. ¿Qué usás?', opciones: ['Un for que recorra las filas', 'pivot_table sin columnas', 'df.groupby("version").agg(...) con las dos medidas', 'Ordenar la tabla por versión'], correcta: 2, explicacion: 'groupby resume por grupo en una línea. El for tienta porque es lo que ya sabés, pero es más largo y más fácil de equivocar.' },
+    { q: 'Querés los casos fallados de la v2 y escribís df[df.version == "v2" and df.acierto == 0], pero da error. ¿Cómo se escribe?', opciones: ['df[df.version == "v2" or df.acierto == 0]', 'df[(df.version == "v2") & (df.acierto == 0)]', 'df.version == "v2" and df.acierto == 0', 'df.filter("v2", 0)'], correcta: 1, explicacion: 'En pandas las condiciones van entre paréntesis y se combinan con &. "or" tienta como alternativa, pero tampoco funciona con columnas y además cambia el significado.' },
+    { q: 'En tus resultados, la categoría "producto" tiene 0,0 de acierto en la v2, pero solo hay 1 caso. ¿Qué concluís?', opciones: ['Que la v2 no sirve para producto', 'Que hay que borrar la categoría', 'Que la v2 es peor en todo', 'Que con 1 caso no podés concluir nada: necesitás más casos de esa categoría'], correcta: 3, explicacion: 'Con un solo caso el resultado es casi azar. Concluir que no sirve tienta por el 0,0, pero es la misma trampa del error estándar con muestras chicas.' },
+    { q: 'Tus logs están en un archivo con un JSON por línea. ¿Cómo lo cargás en pandas?', opciones: ['pd.read_json("logs.jsonl", lines=True)', 'pd.read_csv("logs.jsonl")', 'Copiándolo a mano en un DataFrame', 'pd.read_excel("logs.jsonl")'], correcta: 0, explicacion: 'lines=True le dice que cada línea es un JSON. read_csv tienta porque es el más usado, pero no entiende JSON.' },
   ],
 },
 {
