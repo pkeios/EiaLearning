@@ -4102,6 +4102,7 @@ ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el
     'Escribir evaluadores en código por función y escenario, correrlos en cada cambio y reusarlos como controles en producción',
     'Hacer análisis de errores con codificación abierta y axial, anotando el primer fallo y leyendo hasta la saturación',
     'Evitar sobreajustar un prompt a las propias evals separando casos de desarrollo y de prueba',
+    'Abaratar las evals con muestras estratificadas, evaluación en capas, la API de lotes, caché y reutilización de resultados',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -4473,6 +4474,45 @@ esa misma en test: 77%</code></pre>
       </ul>
       <p>Por ejemplo, un equipo iteró su prompt 40 veces contra los mismos 60 casos hasta llegar a 97%. En producción, la tasa de reclamos no cambió. Al medirlo con 300 casos nuevos dio 84%, apenas 2 puntos por encima de la versión original. Desde entonces reservan un conjunto de prueba que nadie mira hasta el final.</p>
     ` },
+    { titulo: 'Evals que se pueden pagar: muestreo estratificado, lotes y caché', html: `
+      <p class="idea">Pensalo así: para saber si una olla de sopa está bien de sal, no te la tomás entera: probás una cucharada, revolviendo antes para que tenga de todo. Con las evals pasa igual: no hace falta evaluar los 10.000 casos con un juez caro en cada cambio, pero la muestra tiene que representar todo, incluido lo raro.</p>
+      <p><strong>1. Estratificar la muestra.</strong> Si sacás una muestra al azar y una categoría importante es rara, puede quedar casi vacía. Una simulación con 10.000 casos, de los cuales 500 son fraudes:</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(0)
+categorias = np.array(["consulta"] * 7000 + ["reclamo"] * 2500 + ["fraude"] * 500)   # 10.000 casos
+
+def muestra_al_azar(k):
+    return rng.choice(categorias, k, replace=False)
+
+def muestra_estratificada(minimo_por_categoria):
+    return np.concatenate([rng.choice(categorias[categorias == c], minimo_por_categoria, replace=False)
+                           for c in np.unique(categorias)])
+
+fraudes = [np.sum(muestra_al_azar(150) == "fraude") for _ in range(1000)]
+print(f"al azar (150 casos): fraudes en la muestra entre {min(fraudes)} y {max(fraudes)}, "
+      f"menos de 5 en el {np.mean(np.array(fraudes) &lt; 5):.0%} de las veces")
+m = muestra_estratificada(50)
+print("estratificada (150 casos):", {str(c): int(np.sum(m == c)) for c in np.unique(m)})</code></pre>
+      <pre><code>Salida:
+al azar (150 casos): fraudes en la muestra entre 0 y 17, menos de 5 en el 13% de las veces
+estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code></pre>
+      <p>Con la misma cantidad de casos, la muestra estratificada asegura 50 fraudes para medir esa categoría con algo de precisión. Al azar, una de cada ocho veces tenés menos de 5: imposible saber si el sistema empeoró en lo que más importa. Ojo: como los fraudes están sobrerrepresentados, para el número <em>general</em> tenés que ponderar cada categoría por su proporción real (70%, 25%, 5%).</p>
+      <p><strong>2. Gastar en capas.</strong></p>
+      <table>
+        <tr><th>Capa</th><th>Sobre qué casos</th><th>Cuándo</th></tr>
+        <tr><td>Chequeos en código</td><td>Todos</td><td>En cada cambio</td></tr>
+        <tr><td>Juez LLM</td><td>Muestra estratificada</td><td>En cada cambio importante</td></tr>
+        <tr><td>Revisión humana</td><td>Los casos donde el juez dudó o falló</td><td>Cada tanto</td></tr>
+      </table>
+      <p><strong>3. Correr las evals más barato.</strong></p>
+      <ul>
+        <li><strong>API de lotes:</strong> las evals casi nunca son urgentes. Según la documentación de Anthropic, los lotes cuestan un 50% menos, y la mayoría termina en menos de una hora (el límite es 24 horas).</li>
+        <li><strong>Caché del prompt:</strong> el prompt del juez (instrucciones, rúbrica, ejemplos) es igual en todos los casos: ponelo al principio para que se lea de caché.</li>
+        <li><strong>No reevaluar lo que no cambió:</strong> guardá los resultados por versión del prompt, del modelo y del caso; si nada de eso cambió, reusá el resultado.</li>
+      </ul>
+      <p>Por ejemplo, un equipo corría su juez sobre 8.000 casos en cada cambio: 40 dólares y 2 horas cada vez, así que lo corrían poco. Pasaron a chequeos en código sobre todo, juez sobre 400 casos estratificados por lotes y con caché: menos de 2 dólares por corrida. Empezaron a evaluar cada cambio y detectaron dos regresiones en categorías raras que antes se les escapaban.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -4488,6 +4528,7 @@ esa misma en test: 77%</code></pre>
     'Elegí una función de tu app, dividila en 3 escenarios y escribí al menos 2 chequeos en código por escenario. Corrélos contra 20 respuestas reales y anotá cuántos fallos atraparon y cuánto tardó la corrida.',
     'Leé 100 trazas de tu sistema y escribí una nota libre del primer fallo de cada una. Agrupalas en categorías, contá cuántas hay de cada una y anotá en qué traza dejaron de aparecer categorías nuevas.',
     'Separá tus casos de evaluación en desarrollo (60%) y prueba (40%). Iterá tu prompt solo mirando desarrollo, al menos 5 versiones, y al final medí la versión elegida en prueba. Anotá la diferencia entre los dos números.',
+    'Tomá tus casos de evaluación, contá cuántos hay por categoría y armá una muestra estratificada de 200 con al menos 30 de cada categoría importante. Corré el juez por lotes y con caché, y anotá el costo y el tiempo frente a correrlo sobre todos los casos.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -4509,6 +4550,7 @@ esa misma en test: 77%</code></pre>
     { t: 'Hamel Husain y Shreya Shankar — LLM Evals: Frequently Asked Questions', url: 'https://hamel.dev/blog/posts/evals-faq/' },
     { t: 'Hamel Husain y Shreya Shankar — LLM Evals FAQ (dev y test para jueces)', url: 'https://hamel.dev/blog/posts/evals-faq/' },
     { t: 'Google ML Crash Course — Dividing the original dataset', url: 'https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets' },
+    { t: 'Claude — Batch processing (50% menos)', url: 'https://platform.claude.com/docs/en/build-with-claude/batch-processing' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -4567,6 +4609,11 @@ esa misma en test: 77%</code></pre>
     { q: 'Mientras iterabas, abriste 5 casos del conjunto de prueba para ver por qué fallaban y ajustaste el prompt. ¿Qué hacés con esos casos?', opciones: ['Nada, siguen siendo de prueba', 'Los borrás', 'Los pasás a desarrollo, porque ya influyeron en tus decisiones', 'Los duplicás'], correcta: 2, explicacion: 'Un caso que usaste para ajustar ya no mide de forma independiente. Dejarlos en prueba tienta para no achicarla, pero inflarían el resultado final.' },
     { q: 'Tu juez LLM da 95% de acuerdo con humanos en desarrollo y 78% en prueba. ¿Qué concluís?', opciones: ['Que probablemente sobreajustaste el juez a los casos de desarrollo', 'Que la prueba está mal', 'Que el juez es excelente', 'Que hay que promediar los dos'], correcta: 0, explicacion: 'Una caída grande entre desarrollo y prueba es la señal típica de sobreajuste. Promediar tienta como término medio, pero esconde el problema en vez de resolverlo.' },
     { q: 'Querés comparar la versión de hoy con la de hace tres meses, pero el dataset de evals cambió en el medio. ¿Qué te falta?', opciones: ['Nada', 'Haber guardado qué versión del dataset usaste en cada medición, para comparar con los mismos casos', 'Un modelo más grande', 'Más temperatura'], correcta: 1, explicacion: 'Sin versionar el dataset, las diferencias pueden venir de los casos y no del prompt. "Nada" tienta porque los números se ven comparables, pero miden cosas distintas.' },
+    { q: 'Tu dataset tiene 5% de casos de fraude y evaluás una muestra al azar de 150. ¿Qué riesgo hay?', opciones: ['Ninguno, 150 es mucho', 'Que la muestra tenga tan pocos fraudes que no puedas saber si el sistema empeoró en esa categoría', 'Que la muestra tenga demasiados fraudes', 'Que el juez se canse'], correcta: 1, explicacion: 'Al azar, a veces quedan menos de 5 fraudes. "150 es mucho" tienta para el número general, pero para una categoría rara puede ser casi nada.' },
+    { q: 'Usaste una muestra estratificada con 50 casos por categoría. ¿Cómo calculás el acierto general?', opciones: ['Ponderando el acierto de cada categoría por su proporción real', 'Promediando los 150 casos tal cual', 'Usando solo la categoría más grande', 'No se puede calcular'], correcta: 0, explicacion: 'La muestra sobrerrepresenta lo raro a propósito. Promediar tal cual tienta por simple, pero le daría al fraude un peso de un tercio en vez del 5% real.' },
+    { q: 'Tus evals no son urgentes y las corrés con un juez LLM sobre miles de casos. ¿Qué ahorro directo tenés?', opciones: ['Usar un modelo más grande', 'Correrlas de a una', 'Bajar la temperatura', 'La API de lotes, que según Anthropic cuesta un 50% menos'], correcta: 3, explicacion: 'Las evals toleran esperar, que es justo lo que pide la API de lotes. Correrlas de a una tienta para ver resultados enseguida, pero cuesta el doble.' },
+    { q: 'El prompt de tu juez (rúbrica y ejemplos) es igual en todos los casos. ¿Qué hacés?', opciones: ['Lo ponés al final para que varíe', 'Lo reescribís para cada caso', 'Lo dejás al principio, igual siempre, para que se lea de caché', 'Lo sacás'], correcta: 2, explicacion: 'Un prefijo idéntico se cachea y se cobra mucho menos. Reescribirlo para cada caso tienta por personalizar, pero rompe la caché y cambia el criterio del juez.' },
+    { q: 'Querés evaluar cada cambio pero el juez sobre todos los casos cuesta 40 dólares. ¿Qué estrategia usás?', opciones: ['Evaluar una vez por mes', 'Chequeos en código sobre todo, juez sobre una muestra estratificada y revisión humana de los casos dudosos', 'No usar juez nunca', 'Juez sobre los primeros 100 casos del archivo'], correcta: 1, explicacion: 'Gastar en capas da cobertura y bajo costo. Los primeros 100 casos tientan por fáciles de tomar, pero suelen no representar las categorías raras.' },
   ],
 },
 {
