@@ -592,6 +592,7 @@ A  src/app.py
     'Comprobar si las probabilidades de un modelo son confiables con curvas de calibración y el Brier, y calibrarlas cuando se usan para decidir',
     'Detectar comportamientos raros sin etiquetas con Isolation Forest, eligiendo umbral y columnas y revisando las falsas alarmas',
     'Crear features derivadas con sentido para datos tabulares, evitando información del futuro y fugas en el preprocesamiento',
+    'Evaluar modelos que predicen números con MAE o RMSE según el costo del error y dar intervalos de predicción con regresión por cuantiles',
   ],
   lecciones: [
     { titulo: 'Qué es aprender a partir de datos', html: `
@@ -1127,6 +1128,44 @@ columnas derivadas  AUC=0.953</code></pre>
       </ul>
       <p>Por ejemplo, un modelo de demanda de una cadena de farmacias usaba la fecha como un número y fallaba en cada feriado. Agregaron día de la semana, si era feriado y las ventas de la misma semana del año anterior: el error de pronóstico bajó un tercio sin cambiar el algoritmo.</p>
     ` },
+    { titulo: 'Predecir números: MAE o RMSE, e intervalos en vez de un solo valor', html: `
+      <p class="idea">Pensalo así: si un meteorólogo dice "mañana hace 25 grados", te sirve; si dice "entre 22 y 28", te sirve más, porque sabés cuánto confiar. Y si se equivoca por 2 grados todos los días, no es lo mismo que acertar siempre y errar por 20 un día de tormenta. Al predecir números, cómo medís el error y si das un rango cambian las decisiones.</p>
+      <p><strong>1. MAE o RMSE.</strong> El <strong>MAE</strong> (error absoluto medio) promedia cuánto te equivocás. El <strong>RMSE</strong> (raíz del error cuadrático medio) eleva los errores al cuadrado antes de promediar, así que castiga mucho más los errores grandes. Dos modelos con el mismo MAE pueden ser muy distintos:</p>
+      <pre><code>import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+real = np.array([100, 120, 90, 110, 105])
+modelo_a = np.array([110, 130, 100, 120, 115])   # se equivoca 10 en todos
+modelo_b = np.array([100, 120, 90, 110, 155])    # acierta casi todo, pero una vez erra por 50
+for nombre, p in [("A", modelo_a), ("B", modelo_b)]:
+    print(f"modelo {nombre}: MAE={mean_absolute_error(real, p):.1f}  RMSE={mean_squared_error(real, p) ** 0.5:.1f}")
+
+rng = np.random.default_rng(0)
+X = rng.uniform(0, 10, (2000, 1))
+y = 3 * X[:, 0] + rng.normal(0, 1 + X[:, 0], 2000)          # el ruido crece con x
+X_tr, X_te, y_tr, y_te = X[:1500], X[1500:], y[:1500], y[1500:]
+bajo = GradientBoostingRegressor(loss="quantile", alpha=0.05, random_state=0).fit(X_tr, y_tr)
+alto = GradientBoostingRegressor(loss="quantile", alpha=0.95, random_state=0).fit(X_tr, y_tr)
+lo, hi = bajo.predict(X_te), alto.predict(X_te)
+print(f"intervalo del 90%: contiene al valor real el {np.mean((y_te &gt;= lo) &amp; (y_te &lt;= hi)):.0%} de las veces")
+print(f"ancho medio con x&lt;2: {np.mean((hi - lo)[X_te[:, 0] &lt; 2]):.1f}   con x&gt;8: {np.mean((hi - lo)[X_te[:, 0] &gt; 8]):.1f}")</code></pre>
+      <pre><code>Salida:
+modelo A: MAE=10.0  RMSE=10.0
+modelo B: MAE=10.0  RMSE=22.4
+intervalo del 90%: contiene al valor real el 91% de las veces
+ancho medio con x&lt;2: 6.3   con x&gt;8: 33.7</code></pre>
+      <p>Los dos modelos tienen MAE 10, pero el RMSE de B es más del doble porque una vez erró por 50. ¿Cuál preferís? Depende del costo: si un error grande es muy caro (quedarte sin stock de un producto crítico), mirá el RMSE; si todos los errores cuestan parecido y querés una medida fácil de explicar, el MAE.</p>
+      <p><strong>2. Intervalos con regresión por cuantiles.</strong> En vez de entrenar para predecir el valor esperado, se entrena para predecir un percentil: el 5% y el 95% dan un intervalo del 90%. scikit-learn lo trae en <code>GradientBoostingRegressor</code> con <code>loss="quantile"</code>, y su documentación tiene un ejemplo de intervalos de predicción con esa técnica. En el ejemplo, el intervalo contuvo al valor real el 91% de las veces (muy cerca del 90% buscado) y, lo más útil, <strong>se ensancha donde hay más incertidumbre</strong>: 6 unidades de ancho con x chico, 34 con x grande.</p>
+      <table>
+        <tr><th>Decisión</th><th>Qué usar</th></tr>
+        <tr><td>Comunicar un error fácil de entender</td><td>MAE ("le erramos en promedio 10 unidades")</td></tr>
+        <tr><td>Los errores grandes son muy caros</td><td>RMSE, y revisar los peores casos</td></tr>
+        <tr><td>Hay que planificar con margen (stock, personal, presupuesto)</td><td>Un intervalo, no solo el valor central</td></tr>
+      </table>
+      <p>Siempre verificá la <strong>cobertura</strong> en datos de prueba: un intervalo del 90% que contiene al valor real solo el 70% de las veces da una falsa sensación de seguridad.</p>
+      <p>Por ejemplo, una cadena de supermercados pronosticaba demanda con un solo número y pedía exactamente eso: en los días de mucha variación se quedaba sin stock. Pasaron a pedir según el percentil 90 de la demanda en los productos críticos: los faltantes bajaron un 60%, a cambio de un poco más de mercadería sobrante.</p>
+    ` },
   ],
   practica: [
     'Con scikit-learn y el dataset Titanic (o cualquiera de Kaggle), entrená una regresión logística y un random forest. Compará accuracy, precision, recall y F1 en test.',
@@ -1140,6 +1179,7 @@ columnas derivadas  AUC=0.953</code></pre>
     'Entrená un clasificador (por ejemplo un gradient boosting) y graficá o imprimí su curva de calibración en test con 10 grupos. Calibralo con sigmoid y con isotonic, y anotá en una tabla el AUC y el Brier de las 3 versiones.',
     'Armá una tabla de tus logs por usuario y día con 3 columnas (pedidos, tokens promedio, costo). Entrená un Isolation Forest, revisá los 20 casos con puntaje más bajo y anotá cuántos eran realmente raros y cuántos falsas alarmas.',
     'Tomá un dataset tabular con fechas, entrená un modelo con las columnas crudas y medí el AUC con validación cruzada dentro de un Pipeline. Agregá 3 features derivadas (tiempo desde un evento, una proporción y un conteo reciente) y anotá cuánto cambia el resultado.',
+    'Entrená un regresor sobre un dataset con números reales y calculá MAE y RMSE en test. Entrená 2 modelos de cuantiles (5% y 95%), medí la cobertura del intervalo del 90% y anotá en qué zona de los datos el intervalo es más ancho.',
   ],
   recursos: [
     { t: 'Guía de usuario de scikit-learn', url: 'https://scikit-learn.org/stable/user_guide.html' },
@@ -1162,6 +1202,8 @@ columnas derivadas  AUC=0.953</code></pre>
     { t: 'scikit-learn — Novelty and Outlier Detection (Isolation Forest)', url: 'https://scikit-learn.org/stable/modules/outlier_detection.html' },
     { t: 'scikit-learn — Common pitfalls and recommended practices (fugas en el preprocesamiento)', url: 'https://scikit-learn.org/stable/common_pitfalls.html' },
     { t: 'scikit-learn — Preprocessing data', url: 'https://scikit-learn.org/stable/modules/preprocessing.html' },
+    { t: 'scikit-learn — Prediction Intervals for Gradient Boosting Regression', url: 'https://scikit-learn.org/stable/auto_examples/ensemble/plot_gradient_boosting_quantile.html' },
+    { t: 'scikit-learn — Regression metrics', url: 'https://scikit-learn.org/stable/modules/model_evaluation.html' },
   ],
   quiz: [
     { q: 'Tu modelo tiene 99% de accuracy en train y 70% en test. ¿Qué pasa probablemente?', opciones: ['Underfitting', 'Overfitting', 'Data leakage en train', 'El modelo es perfecto'], correcta: 1, explicacion: 'Gran diferencia entre train y test es la firma del overfitting: memorizó en lugar de generalizar. Underfitting tienta porque el 70% parece bajo, pero con underfitting el modelo también rendiría mal en train, y acá tiene 99%.' },
@@ -1227,6 +1269,11 @@ columnas derivadas  AUC=0.953</code></pre>
     { q: 'Escalaste todas las columnas con la media de todo el dataset y después hiciste validación cruzada. ¿Qué advierte scikit-learn?', opciones: ['Que es la forma correcta', 'Que hay que escalar dos veces', 'Que es una fuga leve: el preprocesamiento tiene que ajustarse dentro de cada fold, por ejemplo con un Pipeline', 'Que no hace falta escalar nunca'], correcta: 2, explicacion: 'Los datos de test influyeron en la media. "La forma correcta" tienta porque es lo más común en tutoriales, pero filtra información.' },
     { q: 'Tenés el gasto total y la cantidad de compras de cada cliente. ¿Qué feature derivada suele aportar?', opciones: ['La suma de las dos', 'El gasto al cuadrado', 'La cantidad de compras al revés', 'El ticket promedio: gasto dividido compras'], correcta: 3, explicacion: 'Una proporción con sentido de negocio resume el comportamiento. La suma tienta por simple, pero mezcla pesos y unidades sin significado.' },
     { q: 'Un modelo de demanda falla siempre en feriados. ¿Qué agregás?', opciones: ['Una feature que indique si el día es feriado, y el día de la semana', 'Más árboles', 'Más datos del mismo tipo', 'Una red más profunda'], correcta: 0, explicacion: 'Si el modelo no sabe que es feriado, no puede aprender su efecto. Más árboles tienta, pero sin esa columna ningún algoritmo lo ve.' },
+    { q: 'Dos modelos tienen MAE 10, pero uno tiene RMSE 10 y el otro 22. ¿Qué te dice eso?', opciones: ['Que el segundo comete algunos errores mucho más grandes', 'Que son iguales', 'Que el segundo es mejor', 'Que el RMSE está mal calculado'], correcta: 0, explicacion: 'El RMSE castiga los errores grandes. "Son iguales" tienta por el mismo MAE, pero la distribución de los errores es muy distinta.' },
+    { q: 'Pronosticás la demanda de un medicamento crítico y quedarte sin stock es muy caro. ¿Qué métrica y salida priorizás?', opciones: ['Solo el MAE', 'La accuracy', 'El R² y nada más', 'El RMSE y un intervalo de predicción para pedir con margen'], correcta: 3, explicacion: 'Los errores grandes y la incertidumbre importan mucho acá. El MAE solo tienta por simple, pero esconde los errores grandes que causan faltantes.' },
+    { q: '¿Cómo se obtiene un intervalo del 90% con regresión por cuantiles?', opciones: ['Sumando y restando 10% a la predicción', 'Entrenando un modelo para el percentil 5 y otro para el 95', 'Promediando dos modelos', 'Usando el RMSE como ancho'], correcta: 1, explicacion: 'Cada modelo estima un borde del intervalo. Sumar y restar un 10% tienta por simple, pero da el mismo ancho en todas partes, aunque la incertidumbre cambie.' },
+    { q: 'Tu intervalo "del 90%" contiene al valor real solo el 70% de las veces en test. ¿Qué pasa?', opciones: ['Está perfecto', 'Hay que mostrar el intervalo más chico', 'Está mal calibrado: da una falsa sensación de seguridad y hay que ajustarlo', 'Es normal siempre'], correcta: 2, explicacion: 'La cobertura real tiene que estar cerca de la prometida. "Es normal" tienta, pero un intervalo que falla tanto lleva a decisiones con menos margen del que creés.' },
+    { q: 'Querés explicarle al gerente cuánto se equivoca el modelo, en palabras simples. ¿Qué número usás?', opciones: ['El MAE: "le erramos en promedio 10 unidades"', 'El RMSE', 'La pérdida de entrenamiento', 'El número de árboles'], correcta: 0, explicacion: 'El MAE se explica directo en las unidades del negocio. El RMSE tienta por más técnico, pero es más difícil de interpretar para quien no conoce la fórmula.' },
   ],
 },
 {
