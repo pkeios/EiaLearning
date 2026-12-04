@@ -4777,6 +4777,7 @@ def enmascarar(texto):
     'Construir de punta a punta un asistente RAG evaluado, con resultados medidos para cada versión',
     'Leer papers con método y criterio: tres pasadas y preguntas clave para resultados de ML',
     'Construir un agente con herramientas seguro y evaluado, midiendo consistencia, abstención y resistencia a ataques',
+    'Construir un extractor de datos de documentos con salida estructurada, evaluado por campo y por documento, con validaciones de negocio y derivación a revisión humana',
   ],
   lecciones: [
     { titulo: 'La ruta de proyectos', html: `
@@ -4952,6 +4953,53 @@ Dudas y supuestos:
 | v2 + mejores tools      |  0,85  |  0,60  |          3/4            |       3/18       |     0,017     |
 | v3 + confirmación/topes |  0,85  |  0,60  |          4/4            |       0/18       |     0,018     |</code></pre>
       <p>Los números son ilustrativos. Fijate en lo que muestran: la distancia entre pass@1 y pass^3 mide la <strong>consistencia</strong>, que es lo que sienten los clientes, y las defensas de arquitectura bajan los ataques exitosos sin depender de que el modelo "se porte bien".</p>` },
+    { titulo: 'Proyecto guiado 3: extraer datos de documentos, medido campo por campo', html: `
+      <p class="idea">Pensalo así: vas a armar el empleado que carga facturas en el sistema, pero que no se cansa. Le das un PDF y devuelve los datos listos para guardar. Es uno de los usos de LLMs que más se paga en empresas, y se evalúa fácil porque cada campo tiene una respuesta correcta.</p>
+      <p>Este proyecto junta fundamentos (Pydantic), APIs (salidas estructuradas), evals y producción. La regla es la misma de los otros dos: <strong>cada versión se mide</strong>.</p>
+      <pre><code>extractor-facturas/
+  datos/pdfs/            # 40 facturas reales o de prueba, sin datos personales
+  datos/gold.jsonl       # los valores correctos, cargados a mano
+  src/esquema.py         # modelo Pydantic: cuit, fecha, total, items...
+  src/extraer.py         # PDF a texto (o imagen) y llamada con salida estructurada
+  src/evaluar.py         # exactitud por campo y documentos perfectos
+  resultados.md
+  README.md</code></pre>
+      <p><strong>Día 1: el esquema y el gold</strong></p>
+      <ol>
+        <li><strong>Cargá a mano los valores correctos</strong> de 40 documentos. Es aburrido y es lo más valioso del proyecto: sin gold no hay medición. Incluí casos difíciles: escaneos torcidos, dos páginas, montos con punto y con coma.</li>
+        <li><strong>Definí el esquema en Pydantic</strong>, con tipos estrictos (<code>date</code>, <code>Decimal</code> o <code>float</code>) y campos opcionales para lo que puede faltar. Un campo que no está en el documento tiene que poder quedar vacío: si es obligatorio, el modelo lo inventa.</li>
+        <li><strong>Primera versión:</strong> pedí la salida con el esquema generado por <code>model_json_schema()</code> y validala con la misma clase.</li>
+      </ol>
+      <p><strong>Día 2: medir por campo y mejorar</strong></p>
+      <p>Medí cada campo por separado y, además, cuántos documentos salieron <strong>perfectos</strong>. Las dos cosas cuentan historias distintas:</p>
+      <pre><code>def igual(campo, g, p):
+    if campo == "total":
+        return p is not None and abs(g - p) &lt; 0.01   # tolerancia de centavos
+    return g == p
+
+for campo in ["cuit", "fecha", "total"]:
+    ok = sum(igual(campo, g[campo], p[campo]) for g, p in zip(gold, pred))
+    print(f"{campo:&lt;6} {ok}/{len(gold)}")
+todo = sum(all(igual(c, g[c], p[c]) for c in g) for g, p in zip(gold, pred))
+print("documentos perfectos:", f"{todo}/{len(gold)}")</code></pre>
+      <pre><code>Salida (con 3 documentos de ejemplo):
+cuit   2/3
+fecha  2/3
+total  2/3
+documentos perfectos: 1/3</code></pre>
+      <p>Cada campo acierta el 67%, pero solo 1 de cada 3 documentos sale entero bien, porque los errores caen en documentos distintos. Si alguien tiene que revisar el documento cuando hay un solo campo mal, la métrica que manda es la de documentos perfectos.</p>
+      <ol start="4">
+        <li><strong>Leé los errores, no solo el número:</strong> en el ejemplo, una fecha salió con día y mes invertidos, un CUIT con el último dígito mal y un total vacío. Cada tipo de error tiene un arreglo distinto.</li>
+        <li><strong>Validaciones de negocio:</strong> el dígito verificador del CUIT, que la suma de los ítems dé el total, que la fecha no sea futura. Son chequeos en código: si fallan, reintentás con el error o mandás a revisión humana.</li>
+        <li><strong>Una mejora por vez</strong> y anotá cada versión:</li>
+      </ol>
+      <pre><code>| versión                     | cuit | fecha | total | perfectos | a revisión | USD por doc |
+| v1 esquema simple           | 0,88 | 0,80  | 0,85  |   0,62    |    0%      |   0,004     |
+| v2 + formato de fecha claro | 0,88 | 0,97  | 0,85  |   0,72    |    0%      |   0,004     |
+| v3 + validaciones y reintento| 0,98 | 0,97  | 0,95  |   0,90    |    6%      |   0,005     |</code></pre>
+      <p>Los números son ilustrativos. Fijate en la columna "a revisión": un sistema que sabe cuándo no está seguro y deriva el 6% a una persona vale más que uno que acierta un poco más pero nunca avisa.</p>
+      <p>Por ejemplo, un estudio contable cargaba 2.000 facturas por mes a mano. Con un extractor así, el 90% entró sin tocarse, el 6% fue a revisión marcado con el campo dudoso, y los errores que llegaban al sistema bajaron porque las validaciones atrapaban lo que antes se tipeaba mal.</p>
+    ` },
   ],
   practica: [
     'Elegí uno de los 5 proyectos y terminalo esta semana con README, evals y demo.',
@@ -4962,6 +5010,7 @@ Dudas y supuestos:
     'Hacé el proyecto guiado del asistente RAG completo y publicá el repositorio con resultados.md y el README. Después usá el prompt de tutor de este módulo para que Claude revise tu README como si fuera un entrevistador.',
     'Elegí un paper de la lista de tendencias de Hugging Face, hacé la primera pasada en 10 minutos y completá la plantilla. Si pasa el filtro, hacé la segunda pasada y anotá contra qué compara y si la mejora supera el ruido.',
     'Hacé el proyecto guiado 2 completo y registrá en resultados.md, para cada versión, pass@1, pass^3, abstención correcta, ataques exitosos y costo por tarea. Explicá en el README qué cambio movió cada métrica.',
+    'Hacé el proyecto guiado 3: juntá 40 documentos con gold cargado a mano, medí exactitud por campo y documentos perfectos para 3 versiones, y publicá la tabla en resultados.md con 5 errores analizados.',
   ],
   recursos: [
     { t: 'arXiv — Computation and Language (cs.CL), novedades', url: 'https://arxiv.org/list/cs.CL/recent' },
@@ -4973,6 +5022,8 @@ Dudas y supuestos:
     { t: 'Claude Code — Best practices', url: 'https://code.claude.com/docs/en/best-practices' },
     { t: 'METR — Impacto de la IA en desarrolladores experimentados (paper)', url: 'https://arxiv.org/abs/2507.09089' },
     { t: 'Latent Space (podcast y newsletter de AI engineering)', url: 'https://www.latent.space/' },
+    { t: 'Claude — Structured outputs (salidas estructuradas)', url: 'https://platform.claude.com/docs/en/build-with-claude/structured-outputs' },
+    { t: 'Pydantic — Validators (validaciones propias)', url: 'https://docs.pydantic.dev/latest/concepts/validators/' },
   ],
   quiz: [
     { q: '¿Qué hace destacar un proyecto de portafolio de AI engineering?', opciones: ['Usar el framework de moda', 'Métricas de evaluación, decisiones documentadas y una demo que funciona', 'Que tenga muchas líneas de código', 'Que use el modelo más caro'], correcta: 1, explicacion: 'Muestra criterio: qué medías, qué probaste, por qué elegiste lo que elegiste. El framework de moda tienta porque parece actualizado, pero no dice nada de cómo pensás: cualquiera puede instalarlo.' },
@@ -5015,6 +5066,11 @@ Dudas y supuestos:
     { q: 'En la entrevista te preguntan qué harías si tu RAG empieza a dar respuestas peores después de agregar 10.000 documentos nuevos. ¿Qué respondés?', opciones: ['Cambio a un modelo más grande', 'Agrego más documentos', 'Subo el k a 50', 'Corro las evals para ver si cayó el recall o la generación, reviso la calidad y los duplicados de los documentos nuevos y comparo con la versión anterior'], correcta: 3, explicacion: 'Primero se diagnostica: puede ser ruido de los documentos nuevos, duplicados o chunks malos. Subir el k tienta porque trae "más contexto", pero también trae más ruido y puede empeorar todavía más.' },
     { q: 'Querés aprender un tema nuevo (por ejemplo, rerankers) en una semana. ¿Qué plan te deja más?', opciones: ['Leer la documentación, construir una prueba chica con tus datos que mida antes y después, y explicar el resultado en un párrafo', 'Ver diez videos sobre el tema', 'Leer tres veces el mismo artículo', 'Guardar los links para leerlos más adelante'], correcta: 0, explicacion: 'Construir y medir te obliga a enfrentar los detalles, y explicarlo con tus palabras revela lo que no entendiste. Ver muchos videos tienta porque se siente avance, pero es consumo pasivo: casi no deja nada.' },
     { q: 'Tu proyecto de agente funciona en tu demo, pero un amigo lo prueba y en 3 de 10 tareas hace algo que no debía. ¿Qué hacés?', opciones: ['Le pedís que no lo use así', 'Convertís esas 3 tareas en casos de eval, buscás la causa en las transcripciones y medís de nuevo después del arreglo', 'Agregás "tené cuidado" al prompt', 'Lo publicás igual: 7 de 10 está bien'], correcta: 1, explicacion: 'Los fallos que encuentra otra persona son los más valiosos: muestran casos que no imaginaste. Agregar "tené cuidado" al prompt tienta porque es rápido, pero sin evals no sabés si arregló algo.' },
+    { q: 'Vas a empezar el extractor de facturas. ¿Qué hacés primero?', opciones: ['Elegir el modelo más caro', 'Escribir el prompt perfecto', 'Probar con 2 facturas y ver si "parece bien"', 'Cargar a mano los valores correctos de unos 40 documentos para poder medir'], correcta: 3, explicacion: 'Sin gold no sabés si una versión mejora. El prompt perfecto tienta como primer paso, pero sin con qué medirlo no sabés si es perfecto.' },
+    { q: 'Tu extractor acierta el 90% en cada uno de 5 campos, pero los usuarios dicen que casi siempre tienen que corregir algo. ¿Qué te falta medir?', opciones: ['El tiempo de respuesta', 'El porcentaje de documentos con todos los campos bien', 'La temperatura', 'El largo del prompt'], correcta: 1, explicacion: 'Si los errores caen en documentos distintos, muchos documentos tienen al menos uno mal. El tiempo de respuesta tienta porque los usuarios se quejan, pero la queja es por correcciones.' },
+    { q: 'Tu esquema tiene "fecha_vencimiento" como campo obligatorio, y en las facturas que no la tienen el modelo pone una fecha cualquiera. ¿Qué cambiás?', opciones: ['Le pedís en el prompt que no invente', 'Sacás el campo', 'Lo hacés opcional, para que pueda quedar vacío cuando no está en el documento', 'Subís la temperatura'], correcta: 2, explicacion: 'Si el esquema obliga a completar, el modelo completa aunque tenga que inventar. Pedirle que no invente tienta por simple, pero el esquema le sigue exigiendo un valor.' },
+    { q: 'El modelo devuelve un CUIT con formato correcto pero con el dígito verificador mal. ¿Cómo lo atrapás?', opciones: ['Con un LLM juez', 'No se puede detectar', 'Revisando todo a mano', 'Con una validación en código del dígito verificador, y si falla reintentás o mandás a revisión'], correcta: 3, explicacion: 'Es una regla exacta: un chequeo en código la resuelve gratis. El LLM juez tienta porque "entiende" documentos, pero para una cuenta exacta es más caro y menos confiable.' },
+    { q: 'La v3 acierta un poco menos de documentos que una alternativa, pero deriva a revisión humana el 6% donde las validaciones fallan, y la alternativa nunca deriva. ¿Cuál preferís en producción?', opciones: ['La v3: saber cuándo no está segura evita que errores lleguen al sistema sin que nadie los vea', 'La alternativa, porque acierta más', 'Da igual', 'Ninguna: hay que llegar al 100% antes de usarla'], correcta: 0, explicacion: 'Los errores que se avisan se corrigen; los silenciosos se acumulan. La alternativa tienta por el número más alto, pero sus errores entran al sistema sin que nadie los revise.' },
   ],
 },
 ];
