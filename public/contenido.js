@@ -2314,6 +2314,7 @@ sin marcas  El reintegro se pide desde la app.</code></pre>
     'Hacer muchas llamadas en paralelo con un tope de concurrencia, manejar el error 429 según su causa y contar tokens antes de mandar',
     'Contar tokens antes de llamar y registrar el uso real después, para controlar contexto, límites y costo',
     'Usar herramientas del servidor como la búsqueda web, con citas, límites de uso, filtros de dominio y control de costo',
+    'Usar la Files API para subir documentos una vez y referenciarlos, entendiendo sus costos, límites y manejo de datos',
   ],
   lecciones: [
     { titulo: 'Anatomía de una llamada', html: `
@@ -2647,6 +2648,46 @@ con caché: 0.0109 USD
       <p><strong>Hacé la cuenta antes de activarla:</strong> 10.000 preguntas por día con 2 búsquedas promedio son 20.000 búsquedas, o sea 200 dólares por día solo de búsquedas, más los tokens. Un <code>max_uses</code> bajo y un prompt que diga cuándo buscar (solo si la pregunta necesita información reciente) bajan ese número.</p>
       <p>Por ejemplo, un asistente contable activó la búsqueda web sin filtro y empezó a citar foros con información vieja sobre impuestos. Limitaron los dominios a los sitios oficiales y pusieron <code>max_uses</code> en 2: las respuestas pasaron a citar solo normas vigentes y el costo de búsqueda bajó a la mitad.</p>
     ` },
+    { titulo: 'Subir una vez, usar muchas: la Files API', html: `
+      <p class="idea">Pensalo así: si cada vez que le hacés una pregunta a un colega le volvés a mandar el mismo manual de 300 páginas por correo, perdés tiempo y llenás la bandeja. Es más simple dejarle el manual en un estante compartido y decirle "mirá el manual del estante". La Files API es ese estante.</p>
+      <p>Ya viste cómo mandar PDFs e imágenes en un pedido: el archivo va dentro del mensaje, en base64. Si el usuario hace 50 preguntas sobre el mismo contrato, lo mandás 50 veces. Con la <strong>Files API</strong> lo subís una vez, recibís un <code>file_id</code> y en cada pedido lo referenciás:</p>
+      <pre><code>archivo = client.files.upload(file=open("contrato.pdf", "rb"))
+
+r = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1000,
+    messages=[{"role": "user", "content": [
+        {"type": "document", "source": {"type": "file", "file_id": archivo.id}},
+        {"type": "text", "text": "¿Cuál es el plazo de preaviso para rescindir?"},
+    ]}],
+)</code></pre>
+      <p><strong>Cuánto se ahorra en lo que viaja por la red</strong> (base64 agranda el archivo un tercio):</p>
+      <pre><code>import base64, os
+
+pdf = os.urandom(20 * 1024 * 1024)            # un PDF de 20 MB (bytes de ejemplo)
+en_base64 = len(base64.b64encode(pdf))
+preguntas = 50
+print(f"PDF: {len(pdf) / 1e6:.1f} MB  en base64: {en_base64 / 1e6:.1f} MB")
+print(f"{preguntas} preguntas mandando el PDF cada vez: {preguntas * en_base64 / 1e9:.2f} GB subidos")
+print(f"{preguntas} preguntas con Files API: {len(pdf) / 1e9:.2f} GB subidos una vez")</code></pre>
+      <pre><code>Salida:
+PDF: 21.0 MB  en base64: 28.0 MB
+50 preguntas mandando el PDF cada vez: 1.40 GB subidos
+50 preguntas con Files API: 0.02 GB subidos una vez</code></pre>
+      <p><strong>Lo que dice la documentación de Anthropic, y conviene saber antes de usarla:</strong></p>
+      <table>
+        <tr><th>Tema</th><th>Qué pasa</th></tr>
+        <tr><td>Costo</td><td>Subir, listar, consultar y borrar archivos es gratis. El contenido que usás en un pedido se cobra como tokens de entrada, <strong>cada vez</strong>.</td></tr>
+        <tr><td>Límites</td><td>500 MB por archivo y 1 TB por organización.</td></tr>
+        <tr><td>Duración</td><td>Quedan guardados hasta que los borrás o hasta su fecha de vencimiento, si tienen.</td></tr>
+        <tr><td>Alcance</td><td>Cada archivo pertenece al workspace donde se subió.</td></tr>
+        <tr><td>Descarga</td><td>Los archivos que subiste no se pueden volver a descargar: guardá tu copia.</td></tr>
+        <tr><td>Retención de datos</td><td>No es elegible para retención cero de datos: si tu contrato lo exige, revisalo antes.</td></tr>
+      </table>
+      <p><strong>Ojo con el costo:</strong> la Files API ahorra subidas, no tokens. Si vas a preguntar muchas veces sobre el mismo documento, combinala con <strong>prompt caching</strong> para que los tokens del documento se lean de caché.</p>
+      <p><strong>Datos de usuarios:</strong> si los archivos son de tus clientes, guardá el <code>file_id</code> junto con a quién pertenece, y borralos cuando ya no hagan falta o cuando el cliente lo pida. Un archivo olvidado es un dato personal guardado sin motivo.</p>
+      <p>Por ejemplo, una app de análisis de contratos mandaba el PDF completo en cada pregunta del chat. Pasó a subirlo una vez con la Files API y a cachear el bloque del documento: las respuestas empezaron a llegar más rápido y el costo por conversación bajó a menos de la mitad. Además agregaron un borrado automático 30 días después del último uso.</p>
+    ` },
   ],
   practica: [
     'Construí un chatbot de terminal con historial, streaming y un comando /reset. Mostrá tokens y costo estimado de cada turno.',
@@ -2662,6 +2703,7 @@ con caché: 0.0109 USD
     'Clasificá 200 textos con la API de tres formas: uno por uno, todos juntos sin tope y con un semáforo de 10. Anotá en cada caso el tiempo total y cuántos errores 429 recibiste.',
     'Agregá a tu app un registro del bloque usage de cada respuesta y una función de costo con precios en configuración. Después de 100 pedidos, anotá el costo promedio, el pedido más caro y qué porcentaje de tokens de entrada se leyó de caché.',
     'Activá la búsqueda web en un asistente con max_uses en 2 y una lista de 3 dominios permitidos. Hacé 20 preguntas que necesiten información reciente, anotá cuántas búsquedas usó en total, cuántas respuestas citaron una fuente y el costo según el bloque usage.',
+    'Subí un PDF tuyo con la Files API y hacé 10 preguntas referenciándolo por file_id, con y sin prompt caching en el bloque del documento. Anotá en una tabla los tokens de entrada, los leídos de caché y el tiempo de respuesta de cada pregunta.',
   ],
   recursos: [
     { t: 'Documentación de la API de Claude', url: 'https://docs.claude.com/' },
@@ -2680,6 +2722,7 @@ con caché: 0.0109 USD
     { t: 'Claude — Pricing (precios y multiplicadores de caché)', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
     { t: 'Claude — Web search tool', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool' },
     { t: 'Claude — Server tools (y pause_turn)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools' },
+    { t: 'Claude — Files API', url: 'https://platform.claude.com/docs/en/build-with-claude/files' },
   ],
   quiz: [
     { q: 'Las APIs de chat son stateless. ¿Qué implica?', opciones: ['Que no guardan logs', 'Que hay que enviar el historial de la conversación en cada llamada', 'Que no se pueden usar en producción', 'Que la respuesta siempre es igual'], correcta: 1, explicacion: 'El modelo solo ve lo que mandás en esa petición. La "memoria" la gestiona tu aplicación. "Que no guardan logs" tienta porque suena parecido, pero stateless habla de la conversación, no de los registros: el proveedor puede guardar logs igual.' },
@@ -2735,6 +2778,11 @@ con caché: 0.0109 USD
     { q: 'Querés usar allowed_domains con 3 sitios y además blocked_domains con otros 2. ¿Qué pasa?', opciones: ['Funciona perfecto', 'Se usa solo el primero', 'Se suman los 5', 'No se puede: hay que usar uno de los dos, no ambos'], correcta: 3, explicacion: 'La documentación pide elegir uno. Que se combinen tienta porque suena lógico, pero si ya permitís solo 3 sitios, bloquear otros no agrega nada.' },
     { q: 'Tenés 10.000 preguntas por día y el modelo hace 2 búsquedas en promedio. A 10 dólares cada 1.000 búsquedas, ¿cuánto gastás por día solo en búsquedas?', opciones: ['200 dólares', '20 dólares', '2 dólares', '2.000 dólares'], correcta: 0, explicacion: '20.000 búsquedas por 10 dólares cada 1.000 dan 200 dólares. 2.000 tienta si te equivocás al dividir por 1.000, pero 20.000 / 1.000 × 10 = 200.' },
     { q: 'La respuesta de la API vuelve con stop_reason igual a pause_turn. ¿Qué hacés?', opciones: ['Lo tratás como un error y reintentás desde cero', 'Reenviás el pedido con el contenido del asistente agregado a los mensajes para que continúe', 'Le mostrás al usuario la respuesta incompleta', 'Subís max_uses a 100'], correcta: 1, explicacion: 'pause_turn indica que el trabajo del servidor quedó en pausa y se continúa reenviando. Reintentar desde cero tienta, pero perdés lo que ya hizo y pagás de nuevo.' },
+    { q: 'Tu usuario hace 50 preguntas sobre el mismo contrato y tu app manda el PDF en base64 en cada pedido. ¿Qué mejorás?', opciones: ['Comprimir más el PDF', 'Mandar solo la primera página', 'Pasar el PDF a texto a mano', 'Subirlo una vez con la Files API y referenciarlo por file_id en cada pedido'], correcta: 3, explicacion: 'Con file_id lo subís una sola vez. Mandar solo la primera página tienta por liviano, pero la respuesta puede estar en cualquier parte del contrato.' },
+    { q: 'Con la Files API, ¿qué se cobra?', opciones: ['El contenido del archivo como tokens de entrada cada vez que lo usás en un pedido; subir y borrar es gratis', 'Nada', 'Solo la subida', 'Un monto fijo por archivo y por mes'], correcta: 0, explicacion: 'Las operaciones de archivos son gratis, pero el contenido usado sí se cobra. "Nada" tienta porque la subida es gratis, pero cada pedido que lo referencia paga sus tokens.' },
+    { q: 'Usás la Files API y igual el costo por conversación sigue alto. ¿Qué agregás?', opciones: ['Un modelo más grande', 'Prompt caching sobre el bloque del documento, para que sus tokens se lean de caché', 'Subir el archivo de nuevo', 'Más max_tokens'], correcta: 1, explicacion: 'La Files API ahorra subidas, no tokens; el caché ahorra tokens. Subirlo de nuevo tienta, pero no cambia lo que se cobra por usarlo.' },
+    { q: 'Perdiste tu copia local de un archivo que subiste a la Files API. ¿Podés bajarlo de ahí?', opciones: ['Sí, siempre', 'Sí, pagando', 'No: los archivos que subiste no se pueden descargar, por eso tenés que guardar tu copia', 'Solo si es PDF'], correcta: 2, explicacion: 'La documentación lo aclara: lo subido no se descarga. "Sí, siempre" tienta porque parece un almacenamiento en la nube, pero no está pensado como respaldo.' },
+    { q: 'Tus clientes suben documentos personales que guardás con la Files API. ¿Qué tenés que hacer además?', opciones: ['Nada, se borran solos', 'Guardar a quién pertenece cada file_id y borrar los archivos cuando ya no hagan falta o el cliente lo pida', 'Subirlos dos veces por seguridad', 'Compartir los file_id entre clientes'], correcta: 1, explicacion: 'Los archivos quedan hasta que los borrás o vencen. "Se borran solos" tienta, pero sin una fecha de vencimiento quedan guardados indefinidamente.' },
   ],
 },
 {
