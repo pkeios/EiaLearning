@@ -5047,6 +5047,7 @@ def enmascarar(texto):
     'Leer papers con método y criterio: tres pasadas y preguntas clave para resultados de ML',
     'Construir un agente con herramientas seguro y evaluado, midiendo consistencia, abstención y resistencia a ataques',
     'Construir un extractor de datos de documentos con salida estructurada, evaluado por campo y por documento, con validaciones de negocio y derivación a revisión humana',
+    'Comparar contra una línea de base sin LLM y hacer la cuenta de negocio antes de decidir construir con IA',
   ],
   lecciones: [
     { titulo: 'La ruta de proyectos', html: `
@@ -5269,6 +5270,37 @@ documentos perfectos: 1/3</code></pre>
       <p>Los números son ilustrativos. Fijate en la columna "a revisión": un sistema que sabe cuándo no está seguro y deriva el 6% a una persona vale más que uno que acierta un poco más pero nunca avisa.</p>
       <p>Por ejemplo, un estudio contable cargaba 2.000 facturas por mes a mano. Con un extractor así, el 90% entró sin tocarse, el 6% fue a revisión marcado con el campo dudoso, y los errores que llegaban al sistema bajaron porque las validaciones atrapaban lo que antes se tipeaba mal.</p>
     ` },
+    { titulo: 'Antes de construir: ¿hace falta un LLM? Línea de base y cuenta de negocio', html: `
+      <p class="idea">Pensalo así: antes de comprar una máquina para hacer café, probás con una cafetera de 20 pesos. Si la cafetera ya resuelve el 70%, la máquina tiene que justificar el 30% restante, no el 100%. En IA, esa cafetera es la <strong>línea de base</strong>: la solución más simple que funciona.</p>
+      <p>Dos referencias dicen lo mismo con años de distancia. Las <em>Rules of Machine Learning</em> de Google arrancan con la regla 1: "no tengas miedo de lanzar un producto sin machine learning", y agregan que una regla simple suele darte la mitad de la mejora. Anthropic, en su guía sobre agentes, recomienda buscar la solución más simple posible y sumar complejidad solo cuando hace falta, lo que a veces significa no construir un agente.</p>
+      <p><strong>1. Armá una línea de base antes del LLM.</strong></p>
+      <table>
+        <tr><th>Tarea</th><th>Línea de base simple</th></tr>
+        <tr><td>Clasificar tickets</td><td>Reglas por palabras clave, o un clasificador clásico con unos cientos de ejemplos</td></tr>
+        <tr><td>Buscar en documentos</td><td>BM25 sobre los documentos</td></tr>
+        <tr><td>Extraer un número de pedido</td><td>Una expresión regular</td></tr>
+        <tr><td>Responder preguntas frecuentes</td><td>Las 20 respuestas más pedidas, elegidas por búsqueda</td></tr>
+      </table>
+      <p>Medila con las mismas evals que vas a usar para el LLM. Ese número es contra lo que compite todo lo demás.</p>
+      <p><strong>2. Hacé la cuenta de negocio.</strong> No alcanza con que el LLM acierte más: tiene que valer lo que cuesta.</p>
+      <pre><code>tickets_mes = 8000
+minutos_ahorrados = 3          # por ticket que el sistema resuelve bien
+costo_hora = 12.0              # USD de una persona de soporte
+costo_llm_ticket = 0.01        # USD
+acierto = {"reglas": 0.55, "LLM": 0.85}
+
+for nombre, a in acierto.items():
+    ahorro = tickets_mes * a * minutos_ahorrados / 60 * costo_hora
+    gasto = tickets_mes * costo_llm_ticket if nombre == "LLM" else 0
+    print(f"{nombre:&lt;7} ahorro {ahorro:&gt;6,.0f} USD  gasto {gasto:&gt;4,.0f} USD  neto {ahorro - gasto:&gt;6,.0f} USD/mes")</code></pre>
+      <pre><code>Salida:
+reglas  ahorro  2,640 USD  gasto    0 USD  neto  2,640 USD/mes
+LLM     ahorro  4,080 USD  gasto   80 USD  neto  4,000 USD/mes</code></pre>
+      <p>Con estos números (inventados para el ejemplo), las reglas ya dan dos tercios del valor gratis. El LLM suma unos 1.360 USD por mes: vale la pena, pero esa es la cifra que tiene que justificar también el tiempo de desarrollo y mantenimiento, no los 4.000. Sin la línea de base, habrías comparado contra cero.</p>
+      <p><strong>3. Cuándo un LLM sí se justifica:</strong> el lenguaje varía mucho (la gente pide lo mismo de mil formas), hace falta entender contexto o redactar, o las reglas se volvieron inmanejables. <strong>Cuándo no:</strong> el formato es fijo, el error tiene que ser cero y es verificable con reglas, o la latencia tiene que ser de milisegundos.</p>
+      <p><strong>4. Combinar suele ganar:</strong> las reglas resuelven los casos fáciles, rápido y gratis, y el LLM solo los que las reglas no pueden. Así bajás costo y latencia, y la línea de base queda como plan B si la API falla.</p>
+      <p>Por ejemplo, un equipo pasó tres meses armando un agente para clasificar facturas por proveedor. Al final probaron una tabla de CUIT a proveedor: resolvía el 93% de los casos. El agente quedó solo para el 7% restante, y el costo bajó a una décima parte.</p>
+    ` },
   ],
   practica: [
     'Elegí uno de los 5 proyectos y terminalo esta semana con README, evals y demo.',
@@ -5280,6 +5312,7 @@ documentos perfectos: 1/3</code></pre>
     'Elegí un paper de la lista de tendencias de Hugging Face, hacé la primera pasada en 10 minutos y completá la plantilla. Si pasa el filtro, hacé la segunda pasada y anotá contra qué compara y si la mejora supera el ruido.',
     'Hacé el proyecto guiado 2 completo y registrá en resultados.md, para cada versión, pass@1, pass^3, abstención correcta, ataques exitosos y costo por tarea. Explicá en el README qué cambio movió cada métrica.',
     'Hacé el proyecto guiado 3: juntá 40 documentos con gold cargado a mano, medí exactitud por campo y documentos perfectos para 3 versiones, y publicá la tabla en resultados.md con 5 errores analizados.',
+    'Elegí una tarea de tu proyecto, armá una línea de base sin LLM en menos de 1 hora y medí su acierto con tus evals. Hacé la cuenta de negocio con tus números y anotá en el README cuánto agrega el LLM por encima de la línea de base.',
   ],
   recursos: [
     { t: 'arXiv — Computation and Language (cs.CL), novedades', url: 'https://arxiv.org/list/cs.CL/recent' },
@@ -5293,6 +5326,8 @@ documentos perfectos: 1/3</code></pre>
     { t: 'Latent Space (podcast y newsletter de AI engineering)', url: 'https://www.latent.space/' },
     { t: 'Claude — Structured outputs (salidas estructuradas)', url: 'https://platform.claude.com/docs/en/build-with-claude/structured-outputs' },
     { t: 'Pydantic — Validators (validaciones propias)', url: 'https://docs.pydantic.dev/latest/concepts/validators/' },
+    { t: 'Google — Rules of Machine Learning (regla 1: lanzar sin ML)', url: 'https://developers.google.com/machine-learning/guides/rules-of-ml' },
+    { t: 'Anthropic — Building effective agents (cuándo no usar agentes)', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
   ],
   quiz: [
     { q: '¿Qué hace destacar un proyecto de portafolio de AI engineering?', opciones: ['Usar el framework de moda', 'Métricas de evaluación, decisiones documentadas y una demo que funciona', 'Que tenga muchas líneas de código', 'Que use el modelo más caro'], correcta: 1, explicacion: 'Muestra criterio: qué medías, qué probaste, por qué elegiste lo que elegiste. El framework de moda tienta porque parece actualizado, pero no dice nada de cómo pensás: cualquiera puede instalarlo.' },
@@ -5340,6 +5375,11 @@ documentos perfectos: 1/3</code></pre>
     { q: 'Tu esquema tiene "fecha_vencimiento" como campo obligatorio, y en las facturas que no la tienen el modelo pone una fecha cualquiera. ¿Qué cambiás?', opciones: ['Le pedís en el prompt que no invente', 'Sacás el campo', 'Lo hacés opcional, para que pueda quedar vacío cuando no está en el documento', 'Subís la temperatura'], correcta: 2, explicacion: 'Si el esquema obliga a completar, el modelo completa aunque tenga que inventar. Pedirle que no invente tienta por simple, pero el esquema le sigue exigiendo un valor.' },
     { q: 'El modelo devuelve un CUIT con formato correcto pero con el dígito verificador mal. ¿Cómo lo atrapás?', opciones: ['Con un LLM juez', 'No se puede detectar', 'Revisando todo a mano', 'Con una validación en código del dígito verificador, y si falla reintentás o mandás a revisión'], correcta: 3, explicacion: 'Es una regla exacta: un chequeo en código la resuelve gratis. El LLM juez tienta porque "entiende" documentos, pero para una cuenta exacta es más caro y menos confiable.' },
     { q: 'La v3 acierta un poco menos de documentos que una alternativa, pero deriva a revisión humana el 6% donde las validaciones fallan, y la alternativa nunca deriva. ¿Cuál preferís en producción?', opciones: ['La v3: saber cuándo no está segura evita que errores lleguen al sistema sin que nadie los vea', 'La alternativa, porque acierta más', 'Da igual', 'Ninguna: hay que llegar al 100% antes de usarla'], correcta: 0, explicacion: 'Los errores que se avisan se corrigen; los silenciosos se acumulan. La alternativa tienta por el número más alto, pero sus errores entran al sistema sin que nadie los revise.' },
+    { q: 'Te piden clasificar tickets con un LLM. ¿Qué hacés antes de escribir el primer prompt?', opciones: ['Elegir el modelo más grande', 'Armar una línea de base simple, como reglas o un clasificador clásico, y medirla con las mismas evals', 'Hacer fine-tuning', 'Armar un agente con herramientas'], correcta: 1, explicacion: 'La línea de base dice cuánto agrega de verdad el LLM. El modelo más grande tienta para asegurar calidad, pero sin comparación no sabés si hacía falta.' },
+    { q: 'Las reglas resuelven bien el 55% de los tickets y el LLM el 85%. ¿Contra qué tiene que justificar su costo el LLM?', opciones: ['Contra el 85% completo', 'Contra cero', 'Contra el costo de la API solamente', 'Contra el 30% extra que agrega por encima de las reglas'], correcta: 3, explicacion: 'Lo que vale el LLM es la diferencia con la alternativa simple. Comparar contra cero tienta porque los números se ven más lindos, pero exagera el beneficio.' },
+    { q: 'Tenés que extraer números de pedido con formato fijo (dos letras, guion, cuatro dígitos) y el error tiene que ser cero. ¿Qué usás?', opciones: ['Un LLM con un buen prompt', 'Una expresión regular, que es exacta, gratis e instantánea', 'Un agente', 'Fine-tuning de un modelo chico'], correcta: 1, explicacion: 'Con formato fijo, una regla no se equivoca. El LLM tienta por flexible, pero acá la flexibilidad no suma y agrega costo y riesgo de error.' },
+    { q: 'Tu sistema resuelve con reglas el 93% de los casos y el resto con un LLM. ¿Qué ventaja tiene esta combinación?', opciones: ['Ninguna: conviene todo con el LLM', 'Que el LLM aprende de las reglas', 'Que es más fácil de programar', 'Menos costo y latencia, y las reglas quedan como plan B si la API falla'], correcta: 3, explicacion: 'Lo fácil va por el camino barato y lo difícil por el LLM. Todo con el LLM tienta por uniforme, pero pagás y esperás de más en casos que una regla resuelve.' },
+    { q: 'Según la guía de Anthropic sobre agentes, ¿cuándo conviene sumar complejidad a un sistema con LLMs?', opciones: ['Solo cuando hace falta: primero la solución más simple posible', 'Siempre, desde el principio', 'Cuando sale un modelo nuevo', 'Nunca'], correcta: 0, explicacion: 'Primero lo simple y medir. "Siempre desde el principio" tienta para no rehacer después, pero sumás costo, latencia y fallas que quizás no necesitabas.' },
   ],
 },
 ];

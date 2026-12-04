@@ -244,4 +244,5 @@ window.GLOSARIO = [
   { t: 'Manejo inseguro de la salida', d: 'Riesgo de usar lo que escribe un LLM sin validarlo ni escaparlo (en HTML, SQL, rutas o comandos), lo que permite ataques como XSS o inyección SQL.', m: 'seguridad' },
   { t: 'Paper', d: 'Un artículo de investigación científica.', m: 'proyecto' },
   { t: 'Gold (datos de referencia)', d: 'Conjunto de ejemplos con la respuesta correcta cargada a mano, contra el que se mide un sistema.', m: 'proyecto' },
+  { t: 'Línea de base', d: 'La solución más simple que resuelve una tarea (reglas, una búsqueda, un modelo clásico), medida con las mismas evals, contra la que se compara cualquier solución más compleja.', m: 'proyecto' },
 ];
