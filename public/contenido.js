@@ -2600,6 +2600,7 @@ con caché: 0.0109 USD
     'Armar una ingesta confiable (OCR, disposición de página, tablas, metadatos) y mantener el índice sincronizado con huellas',
     'Mejorar la recuperación transformando la consulta: reescritura con contexto, varias consultas, HyDE y descomposición',
     'Fusionar resultados de búsqueda léxica y vectorial con Reciprocal Rank Fusion, entendiendo qué premia BM25',
+    'Reducir la memoria de un índice vectorial con cuantización int8 y binaria, re-puntuación y embeddings Matryoshka, midiendo cuánto recall se pierde',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -2881,6 +2882,50 @@ print(rrf([bm25, vectorial]))</code></pre>
       <p>Después de la fusión, si usás reranker, le pasás los primeros 20 o 50 de la lista fusionada.</p>
       <p>Por ejemplo, un buscador de soporte sumaba directo el puntaje de BM25 con la similitud coseno. Como BM25 daba números de 10 a 30 y el coseno menos de 1, en la práctica la búsqueda vectorial no influía. Al pasar a RRF, el recall@5 subió de 0,71 a 0,83.</p>
     ` },
+    { titulo: 'Índices enormes y baratos: cuantizar embeddings y Matryoshka', html: `
+      <p class="idea">Pensalo así: para encontrar un libro en una biblioteca gigante, primero mirás el fichero con fichas cortitas y separás 40 candidatos; recién después abrís esos 40 para elegir el mejor. Con embeddings se hace lo mismo: una versión muy comprimida para buscar rápido y la completa solo para decidir entre pocos.</p>
+      <p><strong>El problema de escala.</strong> Un embedding de 1.024 números en float32 ocupa 4 KB. Parece poco hasta que lo multiplicás:</p>
+      <pre><code>import numpy as np
+
+docs, dim = 10_000_000, 1024
+for nombre, bytes_por_dim in [("float32", 4), ("int8", 1), ("binario", 1 / 8)]:
+    print(f"{nombre:&lt;8} {docs * dim * bytes_por_dim / 1e9:6.2f} GB")
+
+rng = np.random.default_rng(0)
+base = rng.normal(size=(20_000, 256)).astype(np.float32)
+base /= np.linalg.norm(base, axis=1, keepdims=True)
+consultas = base[:200] + 0.12 * rng.normal(size=(200, 256)).astype(np.float32)
+
+verdad = np.argmax(consultas @ base.T, axis=1)          # el mejor según float32
+bits_base, bits_q = base &gt; 0, consultas &gt; 0
+hamming = (bits_q[:, None, :] != bits_base[None, :, :]).sum(axis=2)
+top1_bin = np.argmin(hamming, axis=1)
+cand = np.argsort(hamming, axis=1)[:, :40]              # 40 candidatos binarios...
+resc = cand[np.arange(200), np.argmax(np.einsum("qd,qkd->qk", consultas, base[cand]), axis=1)]
+print(f"acierto solo binario:   {np.mean(top1_bin == verdad):.0%}")
+print(f"binario + re-puntuar:   {np.mean(resc == verdad):.0%}")</code></pre>
+      <pre><code>Salida:
+float32   40.96 GB
+int8      10.24 GB
+binario    1.28 GB
+acierto solo binario:   82%
+binario + re-puntuar:   99%</code></pre>
+      <p>Diez millones de documentos en float32 son 41 GB de memoria solo de vectores. Tres técnicas lo bajan:</p>
+      <ul>
+        <li><strong>int8:</strong> cada número pasa de 4 bytes a 1. Cuatro veces menos memoria.</li>
+        <li><strong>Binario:</strong> cada número se reduce a un bit (positivo o no). 32 veces menos, y comparar bits es rapidísimo (se cuentan las diferencias, la distancia de Hamming).</li>
+        <li><strong>Re-puntuar:</strong> buscás con los vectores binarios, te quedás con varios candidatos (acá 40) y los volvés a ordenar con los vectores completos. En la simulación, el binario solo acierta el 82% de las veces; con re-puntuación, el 99%.</li>
+      </ul>
+      <p>Los números de la simulación son con datos al azar; los reales los publicó Hugging Face con modelos de embeddings de verdad:</p>
+      <table>
+        <tr><th></th><th>float32</th><th>int8</th><th>binario</th></tr>
+        <tr><td>Memoria</td><td>1x</td><td>4x menos</td><td>32x menos</td></tr>
+        <tr><td>Velocidad de búsqueda</td><td>1x</td><td>hasta 4x</td><td>hasta 45x</td></tr>
+        <tr><td>Rendimiento conservado</td><td>100%</td><td>~99,3%</td><td>~96%</td></tr>
+      </table>
+      <p><strong>Matryoshka: embeddings que se pueden cortar.</strong> Como las muñecas rusas, un modelo entrenado con Matryoshka Representation Learning (Kusupati y otros, 2022) pone la información más importante en las primeras dimensiones. Podés quedarte con las primeras 256 de 1.024 y perder poco; el paper reporta embeddings hasta 14 veces más chicos con la misma exactitud en su tarea. Ojo: <strong>solo sirve si el modelo fue entrenado así</strong>; cortar un embedding común arruina la búsqueda. Fijate en la ficha del modelo.</p>
+      <p>Por ejemplo, una empresa con 50 millones de fragmentos pagaba un servidor con 256 GB de memoria solo para el índice. Pasaron a búsqueda binaria con re-puntuación en int8: el índice principal entró en 8 GB, la latencia bajó, y su recall@10 en las evals cayó apenas de 0,91 a 0,90.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -2894,6 +2939,7 @@ print(rrf([bm25, vectorial]))</code></pre>
     'Tomá 20 documentos de tu RAG al azar, compará la conversión a texto con el original y anotá cuántos tienen texto vacío, columnas mezcladas o tablas rotas. Después modificá uno, borrá otro y corré tu sincronización: verificá que el índice no tenga chunks de la versión vieja ni del borrado.',
     'Tomá 30 preguntas de seguimiento de conversaciones reales (del tipo "¿y la otra?") y medí el recall@5 buscando con la pregunta tal cual y buscando con la pregunta reescrita con el contexto. Anotá los dos números y el tiempo extra que suma la reescritura.',
     'Con 30 preguntas con su documento correcto, medí recall@5 de BM25 solo, de la búsqueda vectorial sola, de la suma directa de puntajes y de RRF con k = 60. Probá también k = 10 y k = 100 y anotá cuánto cambia.',
+    'Con 50.000 documentos y 100 preguntas de prueba, medí recall@10 y memoria del índice en float32, int8 y binario con re-puntuación (probá 20 y 100 candidatos). Si tu modelo es Matryoshka, sumá una fila con la mitad de dimensiones.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -2913,6 +2959,8 @@ print(rrf([bm25, vectorial]))</code></pre>
     { t: 'Ma y otros — Query Rewriting for Retrieval-Augmented Large Language Models', url: 'https://arxiv.org/abs/2305.14283' },
     { t: 'Cormack, Clarke y Buettcher — Reciprocal Rank Fusion (SIGIR 2009, PDF)', url: 'https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf' },
     { t: 'Elasticsearch — Reciprocal rank fusion', url: 'https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion' },
+    { t: 'Hugging Face — Binary and Scalar Embedding Quantization', url: 'https://huggingface.co/blog/embedding-quantization' },
+    { t: 'Kusupati y otros — Matryoshka Representation Learning', url: 'https://arxiv.org/abs/2205.13147' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -2963,6 +3011,11 @@ print(rrf([bm25, vectorial]))</code></pre>
     { q: 'Un documento sale 3.º en BM25 y 4.º en la búsqueda vectorial; otro sale 2.º en BM25 y no aparece en la vectorial. Con RRF y k = 60, ¿cuál queda más arriba?', opciones: ['El segundo, porque tiene una posición mejor', 'Empatan', 'Depende del puntaje de BM25', 'El primero, porque suma en las dos listas'], correcta: 3, explicacion: '1/63 + 1/64 es casi el doble que 1/62. El segundo tienta por su mejor puesto, pero aparecer en las dos listas pesa más.' },
     { q: 'Querés que la búsqueda por palabras pese más que la vectorial porque tus usuarios buscan muchos códigos de producto. ¿Qué hacés con RRF?', opciones: ['Multiplicás el término de BM25 por un peso mayor y validás con tus preguntas de prueba', 'Sacás la búsqueda vectorial', 'Subís k a 1.000', 'Duplicás la lista de BM25 sin medir'], correcta: 0, explicacion: 'Un peso por lista es la forma simple, y se valida con recall@k. Sacar la vectorial tienta por simple, pero perdés las preguntas con sinónimos.' },
     { q: 'Tenés un reranker y búsqueda híbrida con RRF. ¿En qué orden van?', opciones: ['Reranker sobre toda la base y después RRF', 'Solo uno de los dos', 'BM25 y vectorial, fusión con RRF y el reranker sobre los primeros 20 a 50 fusionados', 'RRF sobre la salida del LLM'], correcta: 2, explicacion: 'El reranker es caro, así que va al final sobre pocos candidatos. Pasarlo por toda la base tienta por exhaustivo, pero es lentísimo.' },
+    { q: 'Tenés 10 millones de embeddings de 1.024 dimensiones en float32. ¿Cuánta memoria ocupan aproximadamente?', opciones: ['4 GB', 'Unos 41 GB', '400 MB', '1 TB'], correcta: 1, explicacion: '10 millones × 1.024 × 4 bytes son unos 41 GB. 4 GB tienta si olvidás los 4 bytes de cada número.' },
+    { q: 'Pasaste tu índice a binario y el recall bajó bastante. ¿Qué agregás?', opciones: ['Más dimensiones', 'Volver a float32 y comprar más memoria', 'Un modelo más grande', 'Re-puntuar: buscar candidatos con binario y reordenarlos con los vectores completos'], correcta: 3, explicacion: 'La re-puntuación recupera casi todo el recall con poco costo. Volver a float32 tienta por seguro, pero perdés el ahorro de 32 veces.' },
+    { q: '¿Cuánta memoria ahorra la cuantización binaria frente a float32?', opciones: ['4 veces', '32 veces, porque cada número de 32 bits pasa a 1 bit', '2 veces', 'Nada'], correcta: 1, explicacion: 'De 32 bits a 1 bit son 32 veces menos. 4 veces tienta, pero eso es int8: de 4 bytes a 1 byte.' },
+    { q: 'Querés usar solo las primeras 256 dimensiones de tus embeddings de 1.024 para ahorrar memoria. ¿Qué verificás antes?', opciones: ['Nada, siempre funciona', 'Que el número sea par', 'Que tengas GPU', 'Que el modelo haya sido entrenado con Matryoshka; si no, cortar arruina la búsqueda'], correcta: 3, explicacion: 'Solo los modelos Matryoshka ponen lo importante al principio. "Siempre funciona" tienta porque suena a simple recorte, pero en un modelo común la información está repartida en todas las dimensiones.' },
+    { q: 'Tu índice cuantizado ahorra 32 veces de memoria. ¿Cómo decidís si lo usás en producción?', opciones: ['Midiendo recall@k con tus preguntas de prueba antes y después, y comparando con el ahorro', 'Por el ahorro solo', 'Con la tabla de Hugging Face, sin medir', 'Preguntándole al modelo'], correcta: 0, explicacion: 'Lo que se pierde depende de tus datos y tu modelo. La tabla de Hugging Face tienta como garantía, pero es con sus modelos y datasets, no con los tuyos.' },
   ],
 },
 {
