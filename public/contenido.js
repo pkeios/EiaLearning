@@ -2260,6 +2260,7 @@ descartadas por repetitivas: ['C']</code></pre>
     'Escribir prompts para modelos con razonamiento: objetivo y criterio de verificación en vez de pasos dictados, y el esfuerzo como control de profundidad',
     'Controlar idioma, variante regional y registro en las respuestas, y medirlos con chequeos en código',
     'Escribir prompts de resumen orientados a un lector y una decisión, y medir fidelidad y cobertura en vez de solo parecido de palabras',
+    'Escribir prompts de clasificación con categorías definidas, casos límite y "otro", y evaluarlos con una matriz de confusión',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
@@ -2595,6 +2596,44 @@ resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</
       </table>
       <p>Por ejemplo, un estudio jurídico pedía "resumí este contrato" y los abogados igual leían el documento completo, porque no confiaban. Pasaron a un resumen estructurado con 8 campos, cita de cláusula y "no figura" cuando faltaba algo. La cobertura medida subió de 60% a 95% y los abogados empezaron a leer solo las cláusulas citadas.</p>
     ` },
+    { titulo: 'Clasificar con un LLM: categorías bien definidas, "otro" y la matriz de confusión', html: `
+      <p class="idea">Pensalo así: si en una oficina de correo hay casilleros que dicen "Envíos" y "Devoluciones", un paquete que vuelve porque llegó roto puede terminar en cualquiera de los dos. El problema no es el empleado: es que nadie definió dónde va ese caso. Con un LLM que clasifica pasa lo mismo.</p>
+      <p>La guía de Anthropic para enrutar tickets lo dice directo: la capacidad del modelo de clasificar bien es <strong>directamente proporcional a qué tan bien definidas estén tus categorías</strong>. Y recomienda pensar de antemano en los casos límite, preguntando cómo los resuelven hoy las personas.</p>
+      <p><strong>Un prompt de clasificación que funciona tiene:</strong></p>
+      <ol>
+        <li><strong>Una definición de cada categoría</strong>, no solo el nombre. "Devolución: el cliente quiere devolver o cambiar un producto que ya recibió, por cualquier motivo, incluso si llegó dañado."</li>
+        <li><strong>Reglas para los casos límite</strong> que ya conocés: "Si el producto llegó roto y quiere devolverlo, es Devolución, no Envío."</li>
+        <li><strong>Una categoría "otro"</strong>, para que el modelo no fuerce un caso raro en una categoría equivocada.</li>
+        <li><strong>Ejemplos de los casos difíciles</strong>, no de los obvios.</li>
+        <li><strong>Una explicación corta de cada decisión</strong> (la guía lo sugiere para que el equipo confíe y ajuste), seguida de la categoría en un formato fijo que se pueda leer en código.</li>
+      </ol>
+      <p><strong>Cómo evaluarlo: la matriz de confusión.</strong> El acierto general dice cuánto falla; la matriz dice <em>qué confunde con qué</em>:</p>
+      <pre><code>from collections import Counter
+
+real = (["facturación"] * 20 + ["envío"] * 20 + ["devolución"] * 20 + ["otro"] * 10)
+pred = (["facturación"] * 19 + ["devolución"] * 1 +
+        ["envío"] * 18 + ["otro"] * 2 +
+        ["devolución"] * 12 + ["envío"] * 8 +
+        ["otro"] * 6 + ["envío"] * 4)
+
+clases = ["facturación", "envío", "devolución", "otro"]
+pares = Counter(zip(real, pred))
+print(f"{'real / predicho':&lt;16}" + "".join(f"{c[:11]:&gt;12}" for c in clases))
+for r in clases:
+    print(f"{r:&lt;16}" + "".join(f"{pares[(r, p)]:&gt;12}" for p in clases))
+acierto = sum(pares[(c, c)] for c in clases) / len(real)
+print(f"acierto general: {acierto:.0%}")</code></pre>
+      <pre><code>Salida:
+real / predicho  facturación       envío  devolución        otro
+facturación               19           0           1           0
+envío                      0          18           0           2
+devolución                 0           8          12           0
+otro                       0           4           0           6
+acierto general: 79%</code></pre>
+      <p>Las filas son la categoría real y las columnas lo que predijo el modelo. El 79% no dice dónde está el problema; la matriz sí: <strong>8 devoluciones terminaron en "envío"</strong>. Al leer esos casos aparece el patrón: "llegó roto, lo quiero devolver". Eso se arregla con una regla de caso límite y un ejemplo, no con un modelo más grande. Después de cambiar el prompt, volvés a mirar esa celda.</p>
+      <p>Con muchas categorías (decenas), la guía menciona otra opción: <strong>clasificar en niveles</strong>, primero el área general y después la categoría dentro de esa área.</p>
+      <p>Por ejemplo, un equipo de soporte clasificaba tickets con un prompt que solo listaba los nombres de 12 categorías. La matriz mostró que tres pares se confundían todo el tiempo. Escribieron una definición por categoría, 6 reglas de casos límite y 8 ejemplos difíciles: el acierto pasó de 74% a 91% sin cambiar de modelo.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -2610,6 +2649,7 @@ resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</
     'Tomá un prompt tuyo con pasos numerados y escribí una versión con objetivo, reglas y un criterio de verificación final. Compará las dos con 20 casos de tus evals en 2 niveles de esfuerzo y anotá acierto, tokens y latencia.',
     'Escribí en tu system prompt la variante, el tratamiento y el formato de números que espera tu público. Corré 50 casos de tus evals antes y después, medí con un chequeo en código el porcentaje de respuestas con registro equivocado o mezclado, y anotá los dos números.',
     'Elegí 10 documentos de tu trabajo y escribí con alguien que los use la lista de 5 puntos que un resumen no puede omitir. Compará un prompt de "resumí esto" con uno estructurado para ese lector, y medí cobertura y fidelidad de los 2 en una tabla.',
+    'Armá 60 ejemplos etiquetados de una clasificación tuya, corré el modelo con un prompt que solo nombre las categorías y armá la matriz de confusión. Escribí definiciones, una categoría otro y 3 reglas para el par más confundido, y anotá cómo cambia esa celda.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -2630,6 +2670,7 @@ resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</
     { t: 'Claude — Effort (niveles de esfuerzo)', url: 'https://platform.claude.com/docs/en/build-with-claude/effort' },
     { t: 'Claude — Multilingual support (rendimiento por idioma y buenas prácticas)', url: 'https://platform.claude.com/docs/en/build-with-claude/multilingual-support' },
     { t: 'Claude — Legal summarization (guía de casos de uso)', url: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/legal-summarization' },
+    { t: 'Claude — Ticket routing (guía de casos de uso)', url: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -2692,6 +2733,11 @@ resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</
     { q: 'Tenés que resumir un documento que no entra en el contexto. ¿Qué patrón describe la guía de Anthropic?', opciones: ['Resumir solo la primera parte', 'Cortar el documento por la mitad y quedarte con una', 'Meta-resumen: resumir cada pedazo extrayendo los mismos detalles y después combinar los resúmenes', 'Pedirle al modelo que lea más rápido'], correcta: 2, explicacion: 'Partir, resumir con el mismo criterio y combinar. Resumir solo la primera parte tienta por simple, pero perdés todo lo que viene después.' },
     { q: 'Querés que un resumen no invente datos que falten en el documento. ¿Qué instrucción agregás?', opciones: ['"Sé preciso"', '"No te equivoques"', '"Usá pocas palabras"', '"Si un dato no está en el documento, escribí: no figura"'], correcta: 3, explicacion: 'Una salida explícita para lo que falta evita que el modelo rellene. "Sé preciso" tienta, pero no le dice qué hacer cuando el dato no existe.' },
     { q: '¿Por qué ROUGE o BLEU no alcanzan para evaluar un resumen de un contrato?', opciones: ['Porque son lentos', 'Porque solo sirven en inglés', 'Porque premian repetir palabras de un resumen de referencia, no acertar los hechos ni cubrir los datos clave', 'Porque necesitan GPU'], correcta: 2, explicacion: 'Un resumen puede compartir muchas palabras con la referencia y tener un número mal. Que solo sirvan en inglés tienta, pero el problema es lo que miden, no el idioma.' },
+    { q: 'Tu clasificador de tickets acierta 79% y querés mejorarlo. ¿Qué mirás primero?', opciones: ['La matriz de confusión, para ver qué categorías se confunden entre sí', 'El largo del prompt', 'Otro modelo', 'La temperatura'], correcta: 0, explicacion: 'La matriz muestra dónde está el error. Otro modelo tienta, pero si el problema es que dos categorías no están bien definidas, cualquier modelo las va a confundir.' },
+    { q: 'Según la guía de Anthropic, ¿de qué depende directamente que el modelo clasifique bien?', opciones: ['Del tamaño del modelo', 'De qué tan bien definidas estén las categorías', 'De la cantidad de categorías', 'Del idioma'], correcta: 1, explicacion: 'Categorías claras son la base. El tamaño del modelo tienta, pero un modelo grande igual duda entre dos categorías ambiguas.' },
+    { q: 'El modelo mete en alguna categoría los tickets que no encajan en ninguna. ¿Qué agregás?', opciones: ['Más categorías al azar', 'Más temperatura', 'Nada', 'Una categoría "otro" para los casos que no encajan'], correcta: 3, explicacion: 'Sin "otro", el modelo fuerza el caso en la categoría más parecida. Más categorías tienta para cubrir todo, pero siempre va a aparecer algo que no encaja.' },
+    { q: 'La matriz muestra que 8 de 20 devoluciones se clasifican como "envío", sobre todo cuando el producto llegó roto. ¿Qué cambiás?', opciones: ['Una regla de caso límite y un ejemplo: si llegó roto y quiere devolverlo, es devolución', 'Borrar la categoría envío', 'Cambiar de modelo', 'Juntar envío y devolución en una sola'], correcta: 0, explicacion: 'El error tiene un patrón claro que se arregla con una regla. Juntar las categorías tienta por simple, pero perdés una distinción que el negocio necesita.' },
+    { q: 'Tenés 60 categorías y el modelo confunde muchas. ¿Qué estrategia menciona la guía?', opciones: ['Usar solo 5 categorías', 'Clasificar en niveles: primero el área general y después la categoría dentro de esa área', 'Pedir que elija al azar', 'Mostrar las 60 sin definiciones'], correcta: 1, explicacion: 'La clasificación jerárquica reduce las opciones en cada paso. Usar solo 5 tienta por fácil, pero el negocio necesita el detalle.' },
   ],
 },
 {
