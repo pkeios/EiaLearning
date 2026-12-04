@@ -166,6 +166,7 @@ window.GLOSARIO = [
   { t: 'Recall', d: 'De todos los casos que había que encontrar, cuántos encontró el modelo. Recall bajo quiere decir que se le escapan muchos.', m: 'ml-clasico' },
   { t: 'Importancia por permutación', d: 'Mide cuánto depende un modelo de una columna: se mezclan sus valores en datos de test y se ve cuánto empeora la métrica.', m: 'ml-clasico' },
   { t: 'SHAP', d: 'Método que explica una predicción repartiendo la diferencia con el valor promedio entre las columnas; las contribuciones suman exactamente esa diferencia.', m: 'ml-clasico' },
+  { t: 'Brier score', d: 'Error cuadrático medio entre las probabilidades predichas y lo que pasó (0 o 1). Más bajo es mejor; refleja a la vez si el modelo ordena bien y si está calibrado.', m: 'ml-clasico' },
   { t: 'Red neuronal', d: 'Modelo hecho de capas que transforman números una tras otra. Ajustando sus pesos aprende tareas como reconocer fotos o escribir texto.', m: 'deep-learning' },
   { t: 'Capa', d: 'Cada paso de una red neuronal: recibe una lista de números y devuelve otra, transformada.', m: 'deep-learning' },
   { t: 'Learning rate', d: 'El tamaño de cada corrección durante el entrenamiento. Muy grande, el modelo se pasa de largo; muy chico, tarda una eternidad.', m: 'deep-learning' },

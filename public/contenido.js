@@ -424,6 +424,7 @@ urgencia : less_than_equal
     'Validar sin engañarse con datos temporales y agrupados (TimeSeriesSplit y GroupKFold)',
     'Construir y evaluar sistemas de recomendación por contenido y colaborativos',
     'Explicar qué columnas usa un modelo tabular con importancia por permutación y SHAP, y usarlas para detectar fugas y sesgos',
+    'Comprobar si las probabilidades de un modelo son confiables con curvas de calibración y el Brier, y calibrarlas cuando se usan para decidir',
   ],
   lecciones: [
     { titulo: 'Qué es aprender a partir de datos', html: `
@@ -839,6 +840,45 @@ for i in r.importances_mean.argsort()[::-1]:
       </ul>
       <p>Por ejemplo, un modelo de mora daba un AUC de 0,98, sospechosamente alto. La importancia por permutación mostró que casi todo dependía de "cantidad de llamados de cobranza", un dato que existe <em>después</em> de que el cliente cae en mora. Al sacarla, el AUC bajó a 0,79: el número real.</p>
     ` },
+    { titulo: 'Probabilidades en las que se puede confiar: calibración', html: `
+      <p class="idea">Pensalo así: si un pronóstico dice "70% de lluvia" muchas veces, debería llover en unos 7 de cada 10 de esos días. Si llueve en 3, el pronóstico ordena bien los días (los de 70% son más lluviosos que los de 20%), pero su número no sirve para decidir si llevar paraguas. Eso es un modelo <strong>mal calibrado</strong>.</p>
+      <p>La documentación de scikit-learn lo define así: un clasificador bien calibrado es aquel en el que, entre los casos a los que les da una probabilidad cercana a 0,8, aproximadamente el 80% son realmente positivos.</p>
+      <p><strong>¿Por qué importa?</strong> Si solo ordenás (mostrar primero los clientes con más riesgo), alcanza con un buen AUC. Pero si usás el número para decidir, necesitás que sea cierto: "si el riesgo de fraude supera 30%, revisamos", "el costo esperado es probabilidad × monto", o mostrarle al usuario "85% de confianza".</p>
+      <p><strong>Un ejemplo con números reales.</strong> Naive Bayes ordena bastante bien pero suele dar probabilidades exageradas. Comparamos el modelo crudo con uno calibrado:</p>
+      <pre><code>from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
+from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.metrics import brier_score_loss, roc_auc_score
+
+X, y = make_classification(n_samples=20000, n_features=20, n_informative=4, n_redundant=10, random_state=0)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.5, random_state=0)
+
+crudo = GaussianNB().fit(X_tr, y_tr)
+calib = CalibratedClassifierCV(GaussianNB(), method="sigmoid", cv=5).fit(X_tr, y_tr)
+
+for nombre, m in [("sin calibrar", crudo), ("calibrado", calib)]:
+    p = m.predict_proba(X_te)[:, 1]
+    real, pred = calibration_curve(y_te, p, n_bins=5)
+    print(f"{nombre:&lt;13} AUC={roc_auc_score(y_te, p):.3f}  Brier={brier_score_loss(y_te, p):.3f}")
+    print("   predicho:", [round(float(x), 2) for x in pred])
+    print("   real:    ", [round(float(x), 2) for x in real])</code></pre>
+      <pre><code>Salida:
+sin calibrar  AUC=0.816  Brier=0.185
+   predicho: [0.06, 0.29, 0.49, 0.7, 0.98]
+   real:     [0.25, 0.49, 0.55, 0.58, 0.93]
+calibrado     AUC=0.817  Brier=0.164
+   predicho: [0.26, 0.49, 0.7, 0.89]
+   real:     [0.27, 0.51, 0.58, 0.92]</code></pre>
+      <p>Cómo leerlo: <code>calibration_curve</code> agrupa los casos por probabilidad predicha y compara con la proporción real de positivos. Sin calibrar, cuando el modelo dice 6%, en realidad son positivos el 25%. Calibrado, cuando dice 26% son el 27%. El <strong>AUC casi no cambia</strong> (el orden es el mismo), pero el <strong>Brier</strong> (el error cuadrático de las probabilidades) baja. Fijate que el grupo de 0,70 sigue dando 0,58: la calibración mejora, no hace magia, y siempre hay que mirarla en datos que el modelo no vio.</p>
+      <table>
+        <tr><th>Método</th><th>Cuándo</th></tr>
+        <tr><td><code>sigmoid</code></td><td>Pocos datos; mantiene el orden, así que no cambia el AUC</td></tr>
+        <tr><td><code>isotonic</code></td><td>Muchos datos; más flexible, pero según scikit-learn tiende a sobreajustar con datasets chicos</td></tr>
+      </table>
+      <p>La regresión logística suele salir bien calibrada por sí sola; árboles, boosting, SVM y Naive Bayes conviene revisarlos siempre.</p>
+      <p>Por ejemplo, un modelo de fraude decía "40%" en muchas transacciones, y el equipo las revisaba todas pensando que 4 de cada 10 eran fraude. La curva de calibración mostró que en ese grupo el fraude real era del 9%. Al calibrar, el umbral de revisión se recalculó y la carga de trabajo bajó a la mitad sin perder casos.</p>
+    ` },
   ],
   practica: [
     'Con scikit-learn y el dataset Titanic (o cualquiera de Kaggle), entrená una regresión logística y un random forest. Compará accuracy, precision, recall y F1 en test.',
@@ -849,6 +889,7 @@ for i in r.importances_mean.argsort()[::-1]:
     'Tomá un dataset con fechas o con varias filas por cliente. Compará la nota de una validación cruzada al azar contra TimeSeriesSplit o GroupKFold, y explicá la diferencia. ¿Cuál se parece más a lo que pasaría en producción?',
     'Con un dataset de calificaciones como MovieLens, armá un recomendador por contenido con embeddings de las descripciones y uno colaborativo simple. Separá las últimas interacciones de cada usuario como test y compará precision@10 y la diversidad de lo que recomienda cada uno.',
     'Entrená un gradient boosting en un dataset tabular, calculá la importancia por permutación en test con 10 repeticiones y comparala con la importancia por impureza del modelo. Anotá las 3 columnas principales de cada método y explicá en dos líneas por qué difieren.',
+    'Entrená un clasificador (por ejemplo un gradient boosting) y graficá o imprimí su curva de calibración en test con 10 grupos. Calibralo con sigmoid y con isotonic, y anotá en una tabla el AUC y el Brier de las 3 versiones.',
   ],
   recursos: [
     { t: 'Guía de usuario de scikit-learn', url: 'https://scikit-learn.org/stable/user_guide.html' },
@@ -867,6 +908,7 @@ for i in r.importances_mean.argsort()[::-1]:
     { t: 'Kaggle Learn (cursos cortos y prácticos)', url: 'https://www.kaggle.com/learn' },
     { t: 'scikit-learn — Permutation feature importance', url: 'https://scikit-learn.org/stable/modules/permutation_importance.html' },
     { t: 'Lundberg y Lee — A Unified Approach to Interpreting Model Predictions (SHAP)', url: 'https://arxiv.org/abs/1705.07874' },
+    { t: 'scikit-learn — Probability calibration', url: 'https://scikit-learn.org/stable/modules/calibration.html' },
   ],
   quiz: [
     { q: 'Tu modelo tiene 99% de accuracy en train y 70% en test. ¿Qué pasa probablemente?', opciones: ['Underfitting', 'Overfitting', 'Data leakage en train', 'El modelo es perfecto'], correcta: 1, explicacion: 'Gran diferencia entre train y test es la firma del overfitting: memorizó en lugar de generalizar. Underfitting tienta porque el 70% parece bajo, pero con underfitting el modelo también rendiría mal en train, y acá tiene 99%.' },
@@ -917,6 +959,11 @@ for i in r.importances_mean.argsort()[::-1]:
     { q: 'Tenés las columnas "edad" y "año de nacimiento", y la permutación dice que ninguna de las dos importa. ¿Qué revisás?', opciones: ['Nada: las sacás las dos', 'Si están correlacionadas: al mezclar una, el modelo usa la otra, y las dos parecen poco importantes', 'El learning rate', 'La cantidad de repeticiones'], correcta: 1, explicacion: 'Con columnas que dicen lo mismo, la permutación subestima a las dos. Sacarlas tienta porque "no importan", pero juntas pueden ser clave.' },
     { q: 'Un cliente pregunta por qué el modelo le asignó alto riesgo a él en particular. ¿Qué herramienta usás?', opciones: ['La importancia por permutación global', 'El AUC del modelo', 'SHAP, que reparte la predicción de ese caso entre las columnas', 'La matriz de confusión'], correcta: 2, explicacion: 'SHAP explica cada predicción por separado. La importancia por permutación tienta, pero es global: no dice qué pesó en este cliente.' },
     { q: 'SHAP muestra que "días sin comprar" es lo que más sube el riesgo de baja. El gerente propone mandar cupones para bajar esos días y así evitar bajas. ¿Qué le advertís?', opciones: ['Que funciona seguro', 'Que SHAP prueba la causa', 'Que hay que sacar esa columna', 'Que importancia no es causa: hay que probarlo con un experimento antes de asumir que reduce las bajas'], correcta: 3, explicacion: 'SHAP explica qué usa el modelo, no qué causa la baja. "Funciona seguro" tienta porque la relación es fuerte, pero puede ser que los que se van dejen de comprar, y no al revés.' },
+    { q: 'Tu modelo de riesgo dice "80%" en 500 clientes, y en la realidad el 45% de ellos cayó en mora. ¿Qué problema tiene?', opciones: ['Está mal calibrado: sus probabilidades no coinciden con lo que pasa en la realidad', 'Tiene AUC bajo seguro', 'Está perfecto', 'Le faltan datos de test'], correcta: 0, explicacion: 'Calibrado sería que cerca del 80% cayera en mora. AUC bajo tienta, pero un modelo puede ordenar muy bien y dar números equivocados.' },
+    { q: 'Calibraste tu modelo con el método sigmoid y el AUC no cambió. ¿Es un problema?', opciones: ['Sí, la calibración falló', 'No: la calibración sigmoid mantiene el orden de los casos, y el AUC mide justamente el orden', 'Sí, hay que volver al modelo anterior', 'Sí, hay que usar más árboles'], correcta: 1, explicacion: 'Sigmoid ajusta los números sin cambiar el orden, así que el AUC queda igual. Pensar que falló tienta, pero lo que mejora es el Brier y la curva de calibración.' },
+    { q: 'Solo usás tu modelo para ordenar una lista de clientes por riesgo y llamar primero a los de arriba. ¿Necesitás calibrarlo?', opciones: ['Sí, siempre', 'No hace falta para ordenar: alcanza con que el orden sea bueno (un buen AUC)', 'Sí, con isotonic', 'Solo si el modelo es una regresión logística'], correcta: 1, explicacion: 'Para ordenar importa el orden, no el número. "Sí, siempre" tienta por prolijo, pero si nunca usás el valor de la probabilidad, calibrar no cambia tus decisiones.' },
+    { q: 'Tenés 300 ejemplos para calibrar un modelo. ¿Qué método elegís?', opciones: ['Isotonic, porque es más flexible', 'Ninguno', 'Cualquiera, da igual', 'Sigmoid, porque isotonic tiende a sobreajustar con pocos datos'], correcta: 3, explicacion: 'Con datasets chicos, scikit-learn advierte que isotonic sobreajusta. Isotonic tienta por flexible, pero esa flexibilidad es justo el problema con pocos datos.' },
+    { q: 'Querés decidir revisar las transacciones con "más de 30% de riesgo de fraude". ¿Qué verificás antes?', opciones: ['Solo el AUC', 'La matriz de confusión con umbral 0,5', 'La curva de calibración en datos de test, para saber si "30%" significa realmente 30%', 'La cantidad de árboles'], correcta: 2, explicacion: 'Un umbral en probabilidad solo tiene sentido si la probabilidad es confiable. El AUC tienta porque es la métrica conocida, pero no dice nada de si los números son ciertos.' },
   ],
 },
 {
