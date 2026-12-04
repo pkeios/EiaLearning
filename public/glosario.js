@@ -213,6 +213,8 @@ window.GLOSARIO = [
   { t: 'Divulgación progresiva', d: 'Cargar información en niveles: primero un resumen corto, el detalle solo si hace falta. Así funcionan las skills: nombre y descripción al arrancar, el resto al activarse.', m: 'agentes' },
   { t: 'A2A (Agent2Agent)', d: 'Protocolo abierto para que un agente le encargue tareas a otro agente, normalmente de otra organización, sin ver cómo funciona por dentro.', m: 'agentes' },
   { t: 'Agent Card', d: 'Archivo JSON que publica un agente A2A en /.well-known/agent-card.json con su nombre, sus habilidades, cómo se le habla y qué autenticación pide.', m: 'agentes' },
+  { t: 'ReAct', d: 'Patrón de agentes que intercala razonamiento y acciones: piensa, usa una herramienta, mira el resultado y vuelve a pensar.', m: 'agentes' },
+  { t: 'Reflexión (agentes)', d: 'Técnica en la que el agente, después de un intento fallido, escribe qué salió mal y usa esa nota en el intento siguiente, sin reentrenar el modelo.', m: 'agentes' },
   { t: 'CI', d: 'Integración continua: pruebas automáticas que corren solas cada vez que alguien sube un cambio al código. Si fallan, frenan el cambio.', m: 'evals' },
   { t: 'Saturación de un benchmark', d: 'Cuando los mejores modelos sacan notas casi perfectas o casi iguales en una prueba, que ya no sirve para distinguirlos.', m: 'evals' },
   { t: 'LMArena (Chatbot Arena)', d: 'Ranking de modelos armado con votos de personas que comparan dos respuestas anónimas y eligen la mejor. Mide preferencia general, no una tarea concreta.', m: 'evals' },
