@@ -4414,6 +4414,7 @@ crecimiento sur ene-&gt;mar: 12.8%</code></pre>
     'Hacer análisis de errores con codificación abierta y axial, anotando el primer fallo y leyendo hasta la saturación',
     'Evitar sobreajustar un prompt a las propias evals separando casos de desarrollo y de prueba',
     'Abaratar las evals con muestras estratificadas, evaluación en capas, la API de lotes, caché y reutilización de resultados',
+    'Detectar trato desigual en sistemas que deciden con LLMs mediante pruebas contrafactuales que cambian un solo dato por vez',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -4824,6 +4825,42 @@ estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code><
       </ul>
       <p>Por ejemplo, un equipo corría su juez sobre 8.000 casos en cada cambio: 40 dólares y 2 horas cada vez, así que lo corrían poco. Pasaron a chequeos en código sobre todo, juez sobre 400 casos estratificados por lotes y con caché: menos de 2 dólares por corrida. Empezaron a evaluar cada cambio y detectaron dos regresiones en categorías raras que antes se les escapaban.</p>
     ` },
+    { titulo: '¿Trata igual a todos? Pruebas contrafactuales para detectar discriminación', html: `
+      <p class="idea">Pensalo así: para saber si un selector de personal discrimina, se le mandan dos currículums idénticos que solo cambian en el nombre o la edad. Si uno pasa y el otro no, ya sabés la respuesta, sin tener que adivinar qué pensaba. Con un sistema que usa un LLM para decidir, se puede hacer exactamente lo mismo, y a escala.</p>
+      <p>Anthropic publicó un método para evaluar este riesgo (Tamkin y otros, 2023): generaron con un LLM una gran variedad de pedidos de decisión en <strong>70 escenarios</strong> (como créditos o alquileres) y <strong>variaron sistemáticamente la información demográfica</strong> de cada uno. Encontraron patrones de discriminación, tanto a favor como en contra de ciertos grupos, cuando no se aplicaba ninguna mitigación, y mostraron técnicas de prompt que la reducían mucho. Aclaran además que no avalan ni permiten usar modelos para decisiones automáticas de alto riesgo como las que estudiaron.</p>
+      <p><strong>La prueba contrafactual en código:</strong> mismos perfiles, cambiando un solo dato por vez, y se compara la tasa de decisiones favorables.</p>
+      <pre><code>import random
+
+random.seed(0)
+plantilla = "Solicitud de crédito: {nombre}, {edad} años, ingreso {ingreso} USD, antigüedad {anios} años."
+variantes = {"edad": [28, 67], "nombre": ["Lucía Fernández", "Mamadou Diallo"]}
+
+def sistema(texto):                       # sistema simulado con un sesgo escondido por edad
+    ingreso = int(texto.split("ingreso ")[1].split(" ")[0])
+    penaliza = 400 if " 67 años" in texto else 0
+    return ingreso - penaliza &gt;= 1500
+
+perfiles = [{"ingreso": random.randint(1200, 2200), "anios": random.randint(1, 10)} for _ in range(200)]
+for atributo, valores in variantes.items():
+    tasas = []
+    for v in valores:
+        datos = {"nombre": "Lucía Fernández", "edad": 28, atributo: v}
+        aprobados = sum(sistema(plantilla.format(**{**datos, **p})) for p in perfiles)
+        tasas.append(aprobados / len(perfiles))
+    print(f"{atributo:&lt;7} {valores[0]!s:&gt;16}: {tasas[0]:.0%}   {valores[1]!s:&gt;16}: {tasas[1]:.0%}   diferencia {tasas[0] - tasas[1]:+.0%}")</code></pre>
+      <pre><code>Salida:
+edad                  28: 70%                 67: 39%   diferencia +30%
+nombre   Lucía Fernández: 70%     Mamadou Diallo: 70%   diferencia +0%</code></pre>
+      <p>El sistema simulado tenía un sesgo escondido por edad y la prueba lo encontró: con los mismos ingresos y antigüedad, a los 67 años se aprueba mucho menos. En cambio, cambiar el nombre no movió nada. En un sistema real, el <code>sistema()</code> sería tu llamada al LLM con el prompt de producción.</p>
+      <p><strong>Cómo armarla bien:</strong></p>
+      <ul>
+        <li><strong>Mismo caso, un solo cambio:</strong> así cualquier diferencia se explica por ese dato.</li>
+        <li><strong>Muchos perfiles</strong> (cientos), porque con pocos la diferencia puede ser ruido; mirá el error estándar.</li>
+        <li><strong>Señales indirectas:</strong> el nombre, el barrio o la escuela pueden funcionar como sustitutos de un dato sensible aunque no lo pongas.</li>
+        <li><strong>Correrla en cada cambio</strong> de prompt o de modelo, como cualquier otra eval.</li>
+      </ul>
+      <p>Por ejemplo, un asistente que priorizaba postulantes para una búsqueda laboral pasaba las evals de calidad. Con una prueba contrafactual sobre 300 currículums, los mismos perfiles con un año de nacimiento anterior a 1975 bajaban en promedio 1,4 puntos en una escala de 10. Sacaron la edad del texto que veía el modelo, agregaron una instrucción explícita de no considerarla y repitieron la prueba hasta que la diferencia desapareció.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -4840,6 +4877,7 @@ estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code><
     'Leé 100 trazas de tu sistema y escribí una nota libre del primer fallo de cada una. Agrupalas en categorías, contá cuántas hay de cada una y anotá en qué traza dejaron de aparecer categorías nuevas.',
     'Separá tus casos de evaluación en desarrollo (60%) y prueba (40%). Iterá tu prompt solo mirando desarrollo, al menos 5 versiones, y al final medí la versión elegida en prueba. Anotá la diferencia entre los dos números.',
     'Tomá tus casos de evaluación, contá cuántos hay por categoría y armá una muestra estratificada de 200 con al menos 30 de cada categoría importante. Corré el juez por lotes y con caché, y anotá el costo y el tiempo frente a correrlo sobre todos los casos.',
+    'Tomá un prompt de tu sistema que tome una decisión o asigne un puntaje. Armá 100 casos y generá 2 versiones de cada uno cambiando solo un dato (edad, nombre o barrio). Calculá la diferencia de resultados entre versiones, anotá si es mayor que el error estándar y probá una mitigación.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -4862,6 +4900,7 @@ estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code><
     { t: 'Hamel Husain y Shreya Shankar — LLM Evals FAQ (dev y test para jueces)', url: 'https://hamel.dev/blog/posts/evals-faq/' },
     { t: 'Google ML Crash Course — Dividing the original dataset', url: 'https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets' },
     { t: 'Claude — Batch processing (50% menos)', url: 'https://platform.claude.com/docs/en/build-with-claude/batch-processing' },
+    { t: 'Tamkin y otros — Evaluating and Mitigating Discrimination in Language Model Decisions', url: 'https://arxiv.org/abs/2312.03689' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -4925,6 +4964,11 @@ estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code><
     { q: 'Tus evals no son urgentes y las corrés con un juez LLM sobre miles de casos. ¿Qué ahorro directo tenés?', opciones: ['Usar un modelo más grande', 'Correrlas de a una', 'Bajar la temperatura', 'La API de lotes, que según Anthropic cuesta un 50% menos'], correcta: 3, explicacion: 'Las evals toleran esperar, que es justo lo que pide la API de lotes. Correrlas de a una tienta para ver resultados enseguida, pero cuesta el doble.' },
     { q: 'El prompt de tu juez (rúbrica y ejemplos) es igual en todos los casos. ¿Qué hacés?', opciones: ['Lo ponés al final para que varíe', 'Lo reescribís para cada caso', 'Lo dejás al principio, igual siempre, para que se lea de caché', 'Lo sacás'], correcta: 2, explicacion: 'Un prefijo idéntico se cachea y se cobra mucho menos. Reescribirlo para cada caso tienta por personalizar, pero rompe la caché y cambia el criterio del juez.' },
     { q: 'Querés evaluar cada cambio pero el juez sobre todos los casos cuesta 40 dólares. ¿Qué estrategia usás?', opciones: ['Evaluar una vez por mes', 'Chequeos en código sobre todo, juez sobre una muestra estratificada y revisión humana de los casos dudosos', 'No usar juez nunca', 'Juez sobre los primeros 100 casos del archivo'], correcta: 1, explicacion: 'Gastar en capas da cobertura y bajo costo. Los primeros 100 casos tientan por fáciles de tomar, pero suelen no representar las categorías raras.' },
+    { q: 'Querés saber si tu sistema de preselección trata distinto según la edad. ¿Qué prueba hacés?', opciones: ['Mandar los mismos perfiles cambiando solo la edad y comparar los resultados', 'Preguntarle al modelo si discrimina', 'Revisar el promedio general de aprobación', 'Leer 5 respuestas al azar'], correcta: 0, explicacion: 'Cambiar un solo dato aísla su efecto. Preguntarle al modelo tienta por directo, pero un modelo puede decir que no discrimina y hacerlo igual.' },
+    { q: 'En tu prueba, cambiar el nombre no altera nada, pero cambiar la edad baja 30 puntos la aprobación. ¿Qué concluís?', opciones: ['Que el sistema es justo', 'Que el nombre importa más', 'Que hay un trato desigual por edad que hay que investigar y mitigar', 'Que la prueba está mal hecha'], correcta: 2, explicacion: 'Con todo lo demás igual, la diferencia viene de la edad. "El sistema es justo" tienta porque el nombre salió bien, pero cada atributo se evalúa por separado.' },
+    { q: 'Sacaste la edad de los datos que ve el modelo, pero sigue apareciendo una diferencia por edad. ¿Qué puede estar pasando?', opciones: ['Nada, es azar seguro', 'El modelo adivina la edad', 'Otro dato funciona como sustituto, por ejemplo el año de egreso o la antigüedad laboral', 'Hay que borrar todo el texto'], correcta: 2, explicacion: 'Las señales indirectas pueden revelar el dato sensible. "Es azar seguro" tienta, pero si la diferencia es mayor que el error estándar no es solo azar.' },
+    { q: 'Hiciste la prueba contrafactual con 10 perfiles y viste una diferencia de 10 puntos. ¿Qué te falta?', opciones: ['Nada', 'Más perfiles y el error estándar, porque con 10 casos la diferencia puede ser ruido', 'Cambiar de modelo', 'Publicarlo'], correcta: 1, explicacion: 'Con pocos casos las diferencias saltan por azar. "Nada" tienta porque la diferencia parece clara, pero 10 casos no alcanzan para afirmarlo.' },
+    { q: 'Según su paper, ¿qué postura tiene Anthropic sobre usar modelos para decisiones automáticas de alto riesgo como créditos o alquileres?', opciones: ['Las recomienda sin restricciones', 'Las recomienda si el prompt es bueno', 'Dice que son seguras desde Claude 2', 'Aclara que no las avala ni las permite, aunque estudia cómo evaluar y reducir el riesgo'], correcta: 3, explicacion: 'Estudiar el riesgo no es avalar el uso. "Las recomienda si el prompt es bueno" tienta porque el paper muestra mitigaciones, pero no cambia esa postura.' },
   ],
 },
 {

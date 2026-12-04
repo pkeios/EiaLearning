@@ -267,6 +267,7 @@ window.GLOSARIO = [
   { t: 'Saturación teórica', d: 'Punto del análisis de errores en el que leer trazas nuevas ya no revela tipos de fallo nuevos. Indica que podés dejar de leer.', m: 'evals' },
   { t: 'Conjunto de prueba reservado', d: 'Casos de evaluación que no se miran mientras se itera un prompt o un modelo, y se usan solo para medir la versión final sin sesgo.', m: 'evals' },
   { t: 'Muestreo estratificado', d: 'Tomar una muestra asegurando una cantidad mínima de casos de cada categoría, para medir bien también las raras. Para el resultado general, cada categoría se pondera por su proporción real.', m: 'evals' },
+  { t: 'Prueba contrafactual', d: 'Evaluación que envía casos idénticos cambiando un solo dato (edad, nombre, barrio) para ver si el sistema decide distinto según ese dato.', m: 'evals' },
   { t: 'Producción', d: 'Cuando una app ya la usan personas reales, a diferencia de las pruebas.', m: 'produccion' },
   { t: 'Deploy', d: 'Publicar una versión nueva de una app para que la usen los usuarios.', m: 'produccion' },
   { t: 'Logs', d: 'El registro escrito de lo que va pasando en una app, para poder revisarlo después.', m: 'produccion' },
