@@ -277,6 +277,7 @@ window.GLOSARIO = [
   { t: 'Feedback implícito', d: 'Información sobre la calidad de las respuestas que surge de lo que hace el usuario (copiar, editar, regenerar, abandonar), sin pedirle una calificación.', m: 'produccion' },
   { t: 'Caché semántico', d: 'Caché que devuelve una respuesta guardada cuando la pregunta nueva es parecida (por embeddings) a una anterior. Ahorra llamadas, pero puede confundir preguntas parecidas con respuestas distintas.', m: 'produccion' },
   { t: 'Cola de trabajos', d: 'Lista de tareas pendientes que procesan uno o más trabajadores en segundo plano, para que una tarea larga no bloquee la petición del usuario.', m: 'produccion' },
+  { t: 'Retiro de un modelo', d: 'Momento en que un proveedor deja de ofrecer un modelo: los pedidos que lo usan fallan. Antes pasa por estados como legacy y deprecado, con aviso previo.', m: 'produccion' },
   { t: 'Sandbox', d: 'Un entorno aislado, como una computadora dentro de otra, donde un programa puede ejecutarse sin tocar nada importante.', m: 'seguridad' },
   { t: 'Envenenamiento de datos', d: 'Ataque que mete datos falsos o maliciosos en lo que el modelo aprende o en lo que busca (por ejemplo el índice de un RAG) para cambiar sus respuestas.', m: 'seguridad' },
   { t: 'Puerta trasera (backdoor)', d: 'Comportamiento oculto que un modelo aprendió y que solo aparece cuando recibe una frase gatillo elegida por el atacante.', m: 'seguridad' },

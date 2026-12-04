@@ -5410,6 +5410,7 @@ pago   me debitaron dos veces la cuota
     'Recolectar feedback explícito e implícito, validar qué significa cada señal y convertir los fallos en casos de evaluación',
     'Decidir cuándo cachear respuestas de un LLM y con qué clave (exacta, semántica o por identificador), midiendo la tasa de aciertos y sus riesgos',
     'Procesar tareas largas con LLMs en segundo plano con colas, estados consultables, reintentos limitados e idempotencia',
+    'Gestionar el ciclo de vida de los modelos que usa una app: detectar dónde se usa cada uno y migrar con evals antes del retiro',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -5848,6 +5849,46 @@ listo  intentos=2  resumen de contrato_4.pdf</code></pre>
       <p>Si la tarea no es urgente y son muchas, recordá la API de lotes: es asíncrona por diseño y cuesta la mitad.</p>
       <p>Por ejemplo, una app de análisis de contratos hacía todo en la misma petición web. Con documentos largos, el 15% de las peticiones se cortaba por timeout y los usuarios reintentaban, duplicando el costo. Pasaron a 202 + cola + estado visible: los cortes desaparecieron y el costo bajó porque cada documento se procesaba una sola vez.</p>
     ` },
+    { titulo: 'Cuando el modelo se retira: ciclo de vida y migraciones planificadas', html: `
+      <p class="idea">Pensalo así: un repuesto que deja de fabricarse no te avisa el día que se rompe la máquina; te avisa el fabricante meses antes, y si no leíste la carta, te enterás cuando todo se para. Los modelos de las APIs tienen fecha de vencimiento, y una app que depende de uno viejo se cae el día del retiro.</p>
+      <p><strong>El ciclo de vida.</strong> La página de deprecaciones de Anthropic define estos estados:</p>
+      <table>
+        <tr><th>Estado</th><th>Qué significa</th></tr>
+        <tr><td>Activo</td><td>Totalmente soportado y recomendado</td></tr>
+        <tr><td>Legacy</td><td>No recibe más actualizaciones y podría deprecarse en el futuro</td></tr>
+        <tr><td>Deprecado</td><td>Todavía funciona, pero ya no se recomienda</td></tr>
+        <tr><td>Retirado</td><td>Ya no está disponible: <strong>los pedidos fallan</strong></td></tr>
+      </table>
+      <p>Para modelos publicados, Anthropic da <strong>al menos 60 días de aviso</strong> antes del retiro. Parece mucho, pero una migración bien hecha lleva tiempo: correr las evals con el modelo nuevo, ajustar prompts, revisar costos y desplegar con cuidado.</p>
+      <p><strong>El problema real: no saber dónde se usa cada modelo.</strong> El servicio principal está actualizado, pero hay un trabajo nocturno, un script de alguien que se fue o un notebook en producción que siguen apuntando al modelo viejo. Un chequeo simple sobre el código:</p>
+      <pre><code>import re
+from datetime import date
+
+codigo = {   # archivos de tu repo (acá, de ejemplo)
+    "src/clasificador.py": 'MODELO = "modelo-viejo-1"',
+    "src/resumen.py": 'client.messages.create(model="modelo-nuevo-3", ...)',
+    "jobs/nocturno.py": 'model = "modelo-viejo-1"  # nadie se acuerda de este',
+}
+retiros = {"modelo-viejo-1": date(2027, 1, 15)}   # sacado de la página de deprecaciones del proveedor
+hoy = date(2026, 12, 4)
+
+for archivo, texto in codigo.items():
+    for modelo in re.findall(r'"(modelo-[\\w-]+)"', texto):
+        if modelo in retiros:
+            print(f"{archivo}: {modelo} se retira en {(retiros[modelo] - hoy).days} días")</code></pre>
+      <pre><code>Salida:
+src/clasificador.py: modelo-viejo-1 se retira en 42 días
+jobs/nocturno.py: modelo-viejo-1 se retira en 42 días</code></pre>
+      <p>Además del código, mirá el uso real: la documentación menciona que podés auditar el uso de la API para encontrar modelos deprecados. Lo que aparece en el uso pero no en tu repo es justo lo peligroso.</p>
+      <p><strong>Cómo prepararte antes de que pase:</strong></p>
+      <ul>
+        <li><strong>El nombre del modelo en un solo lugar</strong> (configuración), nunca repetido en el código.</li>
+        <li><strong>Evals listas para correr</strong> con cualquier modelo: la migración pasa a ser "cambiar una línea y comparar números".</li>
+        <li><strong>Revisar la página de deprecaciones</strong> en una fecha fija (por ejemplo, el primer lunes de cada mes) y agendar las migraciones con margen.</li>
+        <li><strong>Leer las notas del modelo nuevo:</strong> un modelo nuevo puede rechazar un parámetro que el viejo aceptaba, y una nueva versión de la API puede eliminarlo para todos.</li>
+      </ul>
+      <p>Por ejemplo, una empresa migró su asistente principal a tiempo, pero el día del retiro dejó de funcionar el reporte semanal que generaba un trabajo programado: tenía el nombre del modelo escrito en el código. Desde entonces el nombre vive en una sola variable de configuración y un chequeo en la CI busca nombres de modelos en el código.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -5865,6 +5906,7 @@ listo  intentos=2  resumen de contrato_4.pdf</code></pre>
     'Registrá en tu app 3 señales implícitas (por ejemplo copiar, editar y regenerar) junto con la versión del prompt. Validá cada señal leyendo 20 casos y anotá si significa lo que pensabas. Pasá 10 casos con señal negativa a tus evals.',
     'Tomá 1.000 preguntas de tus logs, normalizalas (minúsculas, sin signos ni espacios de más) y calculá qué porcentaje del tráfico se llevan las 50 más frecuentes. Armá 10 pares de preguntas parecidas con respuestas distintas y anotá con qué umbral de similitud un caché semántico las confundiría.',
     'Armá una versión de tu tarea más lenta con el patrón de la lección: un endpoint que responde 202 con un id, otro de estado y un trabajador con 3 reintentos. Mandá 20 pedidos con 30% de fallas simuladas y anotá cuántos terminaron, cuántos fallaron y cuántos intentos hubo en total.',
+    'Buscá en tu código y tu configuración todos los nombres de modelos que usás y anotalos en una tabla con su estado en la página de deprecaciones del proveedor. Mové los que estén repetidos a 1 sola variable de configuración y escribí un chequeo que falle si aparece un nombre de modelo fuera de ella.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -5884,6 +5926,7 @@ listo  intentos=2  resumen de contrato_4.pdf</code></pre>
     { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (feedback de usuarios)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
     { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (caching)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
     { t: 'Microsoft Azure Architecture Center — Asynchronous Request-Reply pattern', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply' },
+    { t: 'Claude — Model deprecations (ciclo de vida y fechas de retiro)', url: 'https://platform.claude.com/docs/en/about-claude/model-deprecations' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -5947,6 +5990,11 @@ listo  intentos=2  resumen de contrato_4.pdf</code></pre>
     { q: 'Un trabajo de tu cola falla siempre por un documento corrupto. ¿Qué evita que consuma recursos para siempre?', opciones: ['Un tope de reintentos y marcarlo como fallido para revisión', 'Reintentarlo cada segundo', 'Borrar la cola', 'Subir la temperatura'], correcta: 0, explicacion: 'Con tope, el trabajo deja de reintentarse y queda para revisar. Reintentarlo cada segundo tienta por insistente, pero un documento corrupto no se arregla solo.' },
     { q: 'Un usuario impaciente manda el mismo pedido tres veces. ¿Qué evita procesarlo y cobrarlo tres veces?', opciones: ['Nada', 'Un servidor más rápido', 'Idempotencia: una clave por pedido para reconocer los repetidos', 'Más trabajadores'], correcta: 2, explicacion: 'La clave de idempotencia identifica que es el mismo pedido. Más trabajadores tienta para atender rápido, pero procesarían los tres duplicados.' },
     { q: 'Guardás la cola de trabajos en la memoria del servidor y el servidor se reinicia. ¿Qué pasa?', opciones: ['Nada', 'Se pierden los trabajos pendientes; en producción la cola tiene que estar en un servicio de colas o una base de datos', 'Se procesan dos veces', 'Se terminan más rápido'], correcta: 1, explicacion: 'La memoria se borra al reiniciar. "Nada" tienta porque en pruebas locales funciona, pero en producción los reinicios pasan seguido.' },
+    { q: 'Tu app usa un modelo que pasa a estado "retirado". ¿Qué pasa con los pedidos que siguen apuntando a ese modelo?', opciones: ['Siguen funcionando más lento', 'Se redirigen solos al modelo nuevo', 'Fallan', 'Cuestan la mitad'], correcta: 2, explicacion: 'La documentación lo dice: los pedidos a modelos retirados fallan. Que se redirijan solos tienta porque sería cómodo, pero nadie cambia tu modelo por vos.' },
+    { q: '¿Con cuánta anticipación mínima avisa Anthropic el retiro de un modelo publicado?', opciones: ['Una semana', 'Sin aviso', 'Un año', 'Al menos 60 días'], correcta: 3, explicacion: 'Da al menos 60 días. Un año tienta como margen cómodo, pero no está garantizado: hay que revisar la página seguido.' },
+    { q: 'Migraste el servicio principal, pero el día del retiro dejó de funcionar un reporte nocturno. ¿Qué faltó?', opciones: ['Saber todos los lugares donde se usaba el modelo, por ejemplo con el nombre en un solo lugar y una búsqueda en el código', 'Un modelo más grande', 'Más servidores', 'Nada, era imposible preverlo'], correcta: 0, explicacion: 'Un nombre repetido en varios lugares hace que alguno se olvide. "Era imposible" tienta para no culparse, pero una búsqueda simple lo encontraba.' },
+    { q: 'Querés que migrar a un modelo nuevo sea rápido y seguro. ¿Qué tenés listo de antemano?', opciones: ['Un prompt nuevo escrito desde cero', 'Evals que corran con cualquier modelo, para comparar números al cambiar una línea', 'Una lista de modelos favoritos', 'Un presupuesto más alto'], correcta: 1, explicacion: 'Con evals, la migración es medir y decidir. Un prompt nuevo desde cero tienta por prolijo, pero sin evals no sabés si es mejor o peor.' },
+    { q: 'Cambiaste al modelo nuevo y algunos pedidos dan error 400 por un parámetro que antes funcionaba. ¿Qué pasó probablemente?', opciones: ['La clave venció', 'Hay demasiado tráfico', 'El modelo nuevo rechaza un parámetro que el viejo aceptaba', 'El servidor está caído'], correcta: 2, explicacion: 'La documentación advierte que un modelo nuevo puede rechazar parámetros deprecados. La clave vencida tienta, pero daría 401, no 400.' },
   ],
 },
 {
