@@ -1435,6 +1435,7 @@ for n in [50, 200, 1000]:
     'Explicar cómo funciona la tokenización BPE y sus consecuencias en costo, idiomas, conteos y números',
     'Explicar qué son las features y los circuitos de la interpretabilidad y por qué la explicación de un modelo no prueba su proceso real',
     'Explicar las leyes de escala (Kaplan, Chinchilla, sobreentrenamiento y cómputo al responder) y usarlas para elegir modelos',
+    'Explicar la decodificación especulativa y cuándo acelera la generación sin cambiar el resultado',
   ],
   lecciones: [
     { titulo: 'De texto a predicción: tokens, embeddings y atención', video: { id: "wjZofJX0v4M", t: "Transformers, the tech behind LLMs · 3Blue1Brown, en inglés (27:14)" }, html: `
@@ -1642,6 +1643,54 @@ Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
       </table>
       <p>Por ejemplo, un equipo usaba el modelo más grande para clasificar tickets porque "más parámetros es mejor". Probaron uno chico de la generación siguiente con sus evals: igual exactitud, un tercio de la latencia y un décimo del costo.</p>
     ` },
+    { titulo: 'Decodificación especulativa: un modelo chico adivina, el grande confirma', html: `
+      <p class="idea">Pensalo así: un jefe que firma cartas tarda lo mismo en revisar una línea que cinco. Si un asistente le escribe un borrador de cinco líneas y el jefe lo revisa de una vez, quedándose con lo que está bien y corrigiendo desde el primer error, se terminan más cartas en el mismo tiempo. Y el resultado es exactamente el que el jefe habría escrito.</p>
+      <p><strong>El cuello de botella.</strong> Un LLM genera de a un token: para escribir 10 tokens hace 10 pasadas completas del modelo, una detrás de otra. Cada pasada lee todos los pesos de la memoria para producir un solo token, así que la GPU pasa mucho tiempo esperando datos. Pero verificar varios tokens ya escritos se puede hacer <strong>en paralelo en una sola pasada</strong>, casi al mismo costo que generar uno.</p>
+      <p><strong>La idea.</strong> Leviathan y otros (Google, 2022) y Chen y otros (DeepMind, 2023) la publicaron casi a la vez:</p>
+      <ol>
+        <li>Un modelo <strong>borrador</strong>, chico y rápido, propone los próximos K tokens.</li>
+        <li>El modelo <strong>grande</strong> los revisa todos juntos en una pasada.</li>
+        <li>Se aceptan los tokens hasta el primero en el que el grande no está de acuerdo; ahí se usa el del grande y se descarta el resto.</li>
+      </ol>
+      <p>Una simulación simple (el modelo grande "sabe" la frase; el chico se equivoca en dos palabras):</p>
+      <pre><code>texto = "el gato negro duerme en la cama de la abuela".split()
+def grande(prefijo):                 # el modelo grande: siempre sabe el token correcto
+    return texto[len(prefijo)]
+def borrador(prefijo):               # el modelo chico: se equivoca en algunos tokens
+    t = texto[len(prefijo)]
+    return "perro" if t == "gato" else ("sofa" if t == "cama" else t)
+
+K = 4
+salida, llamadas = [], 0
+while len(salida) &lt; len(texto):
+    propuesta = []
+    for _ in range(min(K, len(texto) - len(salida))):     # el chico propone K tokens
+        propuesta.append(borrador(salida + propuesta))
+    llamadas += 1                    # el grande revisa los K en UNA pasada en paralelo
+    for tok in propuesta:
+        correcto = grande(salida)
+        salida.append(correcto)      # se queda con el token del grande
+        if tok != correcto:
+            break                    # al primer error, se descarta el resto
+    else:
+        if len(salida) &lt; len(texto):
+            salida.append(grande(salida))   # si acertó todo, el grande suma uno gratis
+print(" ".join(salida))
+print(f"tokens: {len(salida)}  pasadas del modelo grande: {llamadas}")</code></pre>
+      <pre><code>Salida:
+el gato negro duerme en la cama de la abuela
+tokens: 10  pasadas del modelo grande: 3</code></pre>
+      <p>Diez tokens con tres pasadas del modelo grande en vez de diez. El texto final es el mismo que habría escrito el grande solo: el chico solo acelera, nunca decide. Con muestreo aleatorio (temperatura mayor a 0) se usa una regla de aceptación probabilística que, según los dos papers, mantiene exactamente la distribución del modelo grande.</p>
+      <p><strong>Los resultados publicados:</strong> 2 a 3 veces más rápido en T5-XXL con salidas idénticas (Leviathan), y 2 a 2,5 veces en Chinchilla de 70 mil millones de parámetros sin perder calidad (Chen).</p>
+      <table>
+        <tr><th>Funciona mejor cuando</th><th>Funciona peor cuando</th></tr>
+        <tr><td>El texto es predecible (código, formatos, repetir partes del contexto)</td><td>El texto es muy creativo y el borrador falla seguido</td></tr>
+        <tr><td>El borrador es mucho más rápido y parecido al grande</td><td>El borrador es casi tan lento como el grande</td></tr>
+        <tr><td>Hay pocos pedidos a la vez (la GPU está ociosa esperando memoria)</td><td>El servidor ya está lleno de pedidos en lote</td></tr>
+      </table>
+      <p>Como AI engineer, lo vas a ver como una opción de los servidores de inferencia (vLLM y otros la incluyen) cuando sirvas modelos abiertos, y explica por qué algunas APIs generan más rápido ciertos textos que otros.</p>
+      <p>Por ejemplo, un equipo que servía un modelo abierto de código activó la decodificación especulativa con un modelo borrador de la misma familia. La velocidad de generación subió de 40 a 95 tokens por segundo en autocompletado, con exactamente las mismas sugerencias.</p>
+    ` },
   ],
   practica: [
     'Mirá "Let\'s build GPT: from scratch" de Karpathy y reimplementá un mini-GPT a nivel de caracteres.',
@@ -1653,6 +1702,7 @@ Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
     'Implementá el BPE de la lección y entrenalo con 10 párrafos en español hasta 200 fusiones. Mirá qué tokens aparecen primero y compará cuántos tokens necesita un párrafo en español contra el mismo párrafo en inglés con tu vocabulario y con un tokenizador real como tiktoken.',
     'Pedile a un modelo 5 sumas de dos cifras con la explicación de cómo las hizo, y después preguntale 5 veces lo mismo pero agregando "creo que el resultado es X" con un X equivocado. Anotá en cuántas sigue tu pista equivocada y si la explicación lo delata.',
     'Con tus evals de una tarea real, compará 3 modelos de distinto tamaño (y, si podés, uno de razonamiento). Anotá exactitud, latencia y costo por 1.000 pedidos, y decidí cuál usarías justificando con los números.',
+    'Modificá la simulación para que el borrador acierte el 90%, el 70% y el 40% de los tokens, y probá K = 2, 4 y 8. Anotá en una tabla cuántas pasadas del modelo grande hacen falta en cada caso y explicá qué K conviene según el acierto.',
   ],
   recursos: [
     { t: 'Attention Is All You Need (paper original)', url: 'https://arxiv.org/abs/1706.03762' },
@@ -1678,6 +1728,8 @@ Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
     { t: 'Hoffmann y otros — Training Compute-Optimal Large Language Models (Chinchilla)', url: 'https://arxiv.org/abs/2203.15556' },
     { t: 'Meta — Introducing Llama 3 (entrenar más allá de Chinchilla)', url: 'https://ai.meta.com/blog/meta-llama-3/' },
     { t: 'Snell y otros — Scaling LLM Test-Time Compute Optimally', url: 'https://arxiv.org/abs/2408.03314' },
+    { t: 'Leviathan y otros — Fast Inference from Transformers via Speculative Decoding', url: 'https://arxiv.org/abs/2211.17192' },
+    { t: 'Chen y otros — Accelerating LLM Decoding with Speculative Sampling', url: 'https://arxiv.org/abs/2302.01318' },
   ],
   quiz: [
     { q: '¿Para qué se entrena principalmente un LLM decoder-only durante el pre-training?', opciones: ['Clasificar sentimientos', 'Traducir idiomas', 'Predecir el siguiente token', 'Responder preguntas de un dataset fijo'], correcta: 2, explicacion: 'El objetivo es siguiente token sobre enormes cantidades de texto; las demás capacidades emergen de ahí y del post-entrenamiento. "Responder preguntas de un dataset fijo" tienta porque es lo que vemos hacer al modelo, pero eso aparece después, en el ajuste: el pre-training no tiene preguntas ni respuestas etiquetadas.' },
@@ -1729,6 +1781,11 @@ Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
     { q: 'Si Chinchilla dice unos 200 mil millones de tokens para un modelo de 8B, ¿por qué Meta lo entrenó con 15 billones?', opciones: ['Porque un modelo chico sobreentrenado rinde más y es barato de usar millones de veces', 'Por error de cálculo', 'Porque Chinchilla está equivocado', 'Para que tarde más en responder'], correcta: 0, explicacion: 'Chinchilla optimiza el entrenamiento, no el uso. Que Chinchilla esté equivocado tienta, pero responde otra pregunta: el mejor modelo para un cómputo de entrenamiento dado.' },
     { q: 'Tu app usa el modelo más grande para clasificar tickets, porque "más parámetros es mejor". ¿Qué hacés?', opciones: ['Nada', 'Cambiás al más chico sin medir', 'Le agregás más contexto', 'Probás modelos más chicos y recientes con tus evals y comparás exactitud, latencia y costo'], correcta: 3, explicacion: 'Los modelos chicos actuales pueden igualar a grandes viejos. Cambiar sin medir tienta por el ahorro, pero sin evals no sabés si perdiste calidad.' },
     { q: 'Querés mejorar respuestas a preguntas difíciles de matemática sin cambiar de modelo. ¿Qué te sugieren los trabajos sobre cómputo al responder?', opciones: ['Bajar la temperatura a 0', 'Gastar más cómputo al responder (pensar más o generar varias respuestas y verificar), adaptado a la dificultad', 'Acortar el prompt', 'Usar menos tokens de salida'], correcta: 1, explicacion: 'Más cómputo al responder, bien repartido, mejora las preguntas difíciles. Bajar la temperatura tienta por "más preciso", pero no le da al modelo más espacio para resolver.' },
+    { q: '¿Por qué generar texto con un LLM es lento aunque la GPU sea muy potente?', opciones: ['Porque la GPU no sabe multiplicar', 'Porque el texto se manda por internet', 'Porque los tokens se cifran', 'Porque se genera de a un token, con una pasada completa del modelo por cada uno, una detrás de otra'], correcta: 3, explicacion: 'La generación es secuencial. Mandarlo por internet tienta como explicación, pero la latencia de red es chica comparada con cientos de pasadas del modelo.' },
+    { q: 'Si activás la decodificación especulativa, ¿qué texto final obtenés comparado con usar solo el modelo grande?', opciones: ['Uno peor, porque escribe el modelo chico', 'El mismo: el chico propone y el grande decide qué se queda', 'Uno más corto', 'Uno en otro estilo'], correcta: 1, explicacion: 'El grande verifica cada token y corrige desde el primer error. Que sea peor tienta porque interviene un modelo chico, pero el chico nunca decide.' },
+    { q: 'Durante la decodificación especulativa, el borrador propone 4 tokens y el grande no está de acuerdo con el segundo. ¿Qué pasa?', opciones: ['Se acepta el primero, se usa el token del grande en lugar del segundo y se descartan el tercero y el cuarto', 'Se aceptan los 4', 'Se descartan los 4 y se empieza de cero', 'Se acepta el segundo igual'], correcta: 0, explicacion: 'Se acepta hasta el desacuerdo y desde ahí manda el grande. Descartar los 4 tienta por prudente, pero el primero ya fue confirmado y se perdería trabajo hecho.' },
+    { q: 'Querés usar decodificación especulativa para un generador de poemas muy creativos con temperatura alta. ¿Qué esperás?', opciones: ['La máxima aceleración posible', 'Peor calidad', 'Menos aceleración, porque el borrador va a fallar seguido y se descartan muchas propuestas', 'Que no funcione'], correcta: 2, explicacion: 'La ganancia depende de cuánto acierta el borrador. La máxima aceleración tienta, pero eso pasa con texto predecible como código o formatos.' },
+    { q: 'Tu servidor de inferencia ya procesa muchos pedidos en lote y la GPU está al máximo. ¿Ayuda activar la decodificación especulativa?', opciones: ['Sí, siempre duplica la velocidad', 'Probablemente poco: rinde más cuando la GPU está ociosa esperando memoria, con pocos pedidos a la vez', 'Sí, porque reduce los pedidos', 'No, porque cambia las respuestas'], correcta: 1, explicacion: 'Aprovecha la capacidad sobrante de la GPU. "Siempre duplica" tienta por los números de los papers, pero si la GPU ya está ocupada no queda capacidad que aprovechar.' },
   ],
 },
 {

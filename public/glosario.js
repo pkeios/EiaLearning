@@ -191,6 +191,7 @@ window.GLOSARIO = [
   { t: 'Feature (interpretabilidad)', d: 'Combinación de neuronas que se activa junta y corresponde a un concepto entendible, como un lugar o una idea. Se encuentran con dictionary learning.', m: 'llms' },
   { t: 'Leyes de escala', d: 'Relaciones predecibles entre el rendimiento de un modelo y su tamaño, sus datos de entrenamiento y el cómputo usado.', m: 'llms' },
   { t: 'Chinchilla (regla)', d: 'Resultado de DeepMind (2022): para un cómputo fijo, parámetros y tokens deben crecer juntos; en la práctica, unos 20 tokens por parámetro.', m: 'llms' },
+  { t: 'Decodificación especulativa', d: 'Técnica para generar más rápido: un modelo chico propone varios tokens y el grande los verifica en una sola pasada, quedándose con los correctos. El resultado es el mismo que el del modelo grande solo.', m: 'llms' },
   { t: 'SFT', d: 'Fine-tuning supervisado: seguir entrenando un modelo con ejemplos de "instrucción y respuesta ideal".', m: 'fine-tuning' },
   { t: 'Model card (ficha del modelo)', d: 'Documento que acompaña a un modelo y describe su uso previsto, entrenamiento, datos, evaluación, limitaciones y licencia.', m: 'fine-tuning' },
   { t: 'Negativos dentro del lote', d: 'Técnica de entrenamiento de embeddings en la que, para cada pregunta, los documentos de las otras preguntas del mismo lote se usan como ejemplos incorrectos, sin etiquetarlos.', m: 'fine-tuning' },
