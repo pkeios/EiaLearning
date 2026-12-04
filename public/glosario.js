@@ -152,6 +152,8 @@ window.GLOSARIO = [
   { t: 'Loss', d: 'Número que mide cuánto se equivoca un modelo. Entrenar es hacer que baje. En castellano, "pérdida".', m: 'fundamentos' },
   { t: 'Logits', d: 'Los puntajes que el modelo le da a cada opción antes de convertirlos en probabilidades. Pueden ser cualquier número, incluso negativo.', m: 'fundamentos' },
   { t: 'Latencia', d: 'Cuánto tarda en llegar una respuesta. Se mide en milisegundos (ms): 1.000 ms son 1 segundo.', m: 'fundamentos' },
+  { t: 'Anotación de tipo', d: 'Indicación en el código de qué tipo de dato se espera (por ejemplo cantidad: int). Python no la controla al ejecutar; sirve para leer y para herramientas como mypy.', m: 'fundamentos' },
+  { t: 'Dataclass', d: 'Forma de Python de crear clases que solo agrupan datos, sin escribir el constructor. No valida los tipos.', m: 'fundamentos' },
   { t: 'Modelo', d: 'Un programa que aprendió a hacer una tarea a partir de ejemplos, como predecir un precio o escribir texto, en lugar de seguir reglas escritas a mano.', m: 'ml-clasico' },
   { t: 'Parámetro', d: 'Cada número interno que un modelo ajusta mientras aprende. Un modelo "7B" tiene 7.000 millones. En una función de código, en cambio, un parámetro es un dato que recibe.', m: 'ml-clasico' },
   { t: 'Dataset', d: 'Un conjunto de datos de ejemplo, como una planilla con miles de filas, para entrenar o probar un modelo.', m: 'ml-clasico' },

@@ -14,6 +14,7 @@ window.TEMARIO = [
     'Usar Python asíncrono para llamar APIs en paralelo, con límites de concurrencia y manejo de errores',
     'Aplicar probabilidad y estadística para decidir: Bayes, valor esperado, percentiles y tamaño de muestra',
     'Razonar sobre formas de tensores y broadcasting para evitar bugs silenciosos',
+    'Usar anotaciones de tipo, dataclasses y Pydantic para validar datos externos y generar esquemas JSON',
   ],
   lecciones: [
     { titulo: 'Python para IA: lo imprescindible', html: `
@@ -268,6 +269,67 @@ repetís: 4,6 → 4,28 → 4,02 → ... → 3, el valle</code></pre>
 print(np.array([1, 2, 3]) @ np.array([4, 5, 6]))                 # 32
 print(np.array([[1, 0, 2], [0, 1, 1]]) @ np.array([3, 4, 5]))    # [13  9]</code></pre>
       <p>Con esto ya podés leer "Matemáticas mínimas" y la lección de formas: usan estas mismas cuentas.</p>` },
+    { titulo: 'Tipos y validación: anotaciones, dataclasses y Pydantic', html: `
+      <p class="idea">Pensalo así: una etiqueta en un frasco que dice "azúcar" no impide que alguien le ponga sal. Las anotaciones de tipo de Python son eso, una etiqueta. Para que el frasco <em>rechace</em> la sal, necesitás validar. Con LLMs esto importa muchísimo, porque los datos que devuelve el modelo nunca son confiables del todo.</p>
+      <p><strong>1. Anotaciones de tipo.</strong> Python permite escribir qué tipo esperás (<code>cantidad: int</code>, <code>-&gt; float</code>). Ayudan a leer el código y a que el editor o herramientas como mypy avisen errores, pero <strong>Python no las controla al ejecutar</strong>:</p>
+      <pre><code>from dataclasses import dataclass
+
+@dataclass
+class Venta:
+    producto: str
+    cantidad: int
+    precio: float
+
+    def total(self) -&gt; float:
+        return self.cantidad * self.precio
+
+v = Venta("yerba", "3", 2500.0)
+print(v)
+print(v.total())</code></pre>
+      <pre><code>Salida:
+Venta(producto='yerba', cantidad='3', precio=2500.0)
+TypeError: can't multiply sequence by non-int of type 'float'</code></pre>
+      <p>El <code>@dataclass</code> arma la clase sin escribir el constructor, pero aceptó <code>"3"</code> (texto) donde decía <code>int</code>, y el error aparece recién al multiplicar, lejos de donde entró el dato malo.</p>
+      <p><strong>2. Pydantic: validar en la entrada.</strong> Un modelo de Pydantic usa las mismas anotaciones, pero <strong>las controla</strong>: convierte lo que se puede convertir y rechaza lo que no, con errores claros. Es justo lo que necesitás con la salida de un LLM:</p>
+      <pre><code>from typing import Literal
+from pydantic import BaseModel, Field, ValidationError
+
+class Reclamo(BaseModel):
+    categoria: Literal["envio", "facturacion", "producto"]
+    urgencia: int = Field(ge=1, le=5)
+    resumen: str
+
+r = Reclamo.model_validate({"categoria": "envio", "urgencia": "4", "resumen": "No llegó el pedido"})
+print(r.urgencia + 1)
+
+try:
+    Reclamo.model_validate({"categoria": "otro", "urgencia": 9, "resumen": "Me cobraron dos veces"})
+except ValidationError as e:
+    print(e.error_count(), "errores")
+    for err in e.errors():
+        print(err["loc"][0], ":", err["type"])
+
+print(Reclamo.model_json_schema()["required"])</code></pre>
+      <pre><code>Salida:
+5
+2 errores
+categoria : literal_error
+urgencia : less_than_equal
+['categoria', 'urgencia', 'resumen']</code></pre>
+      <p>Tres cosas para notar:</p>
+      <ul>
+        <li>Convirtió <code>"4"</code> en el número 4 (por eso <code>4 + 1</code> da 5).</li>
+        <li>Rechazó la categoría inventada y la urgencia fuera de rango, diciendo <em>qué</em> campo falló y <em>por qué</em>. Ese mensaje se lo podés devolver al modelo para que corrija.</li>
+        <li><code>model_json_schema()</code> genera el <strong>esquema JSON</strong> de la clase: el mismo que le pasás a la API para pedir salidas estructuradas o para describir una herramienta. Escribís la clase una vez y sirve para pedir y para validar.</li>
+      </ul>
+      <table>
+        <tr><th>Herramienta</th><th>Para qué</th></tr>
+        <tr><td>Anotaciones de tipo</td><td>Documentar y que el editor o mypy avisen errores antes de correr</td></tr>
+        <tr><td>dataclass</td><td>Agrupar datos internos tuyos, que ya sabés que son correctos</td></tr>
+        <tr><td>Pydantic</td><td>Datos que vienen de afuera: un LLM, una API, un formulario, un archivo</td></tr>
+      </table>
+      <p>Por ejemplo, un clasificador de reclamos guardaba directo lo que devolvía el modelo, y aparecían categorías como "envío" con tilde o "otros" que rompían los reportes. Con un modelo de Pydantic con <code>Literal</code>, esos casos se rechazan en la entrada y se reintentan con el mensaje de error.</p>
+    ` },
   ],
   practica: [
     'Implementá producto punto, similitud coseno y softmax solo con NumPy y comprobá los resultados a mano con vectores pequeños.',
@@ -277,6 +339,7 @@ print(np.array([[1, 0, 2], [0, 1, 1]]) @ np.array([3, 4, 5]))    # [13  9]</code
     'Clasificá 200 textos con un LLM: primero uno por uno y después con asyncio.gather y un Semaphore de 5, 10 y 20. Medí el tiempo total y la cantidad de errores 429 en cada caso, y elegí el límite.',
     'Medí la latencia de 200 llamadas a tu app: calculá promedio, p50, p95 y p99 y graficá el histograma. Después calculá con Bayes qué proporción de las alertas de un detector serían verdaderas si los casos reales son el 2%.',
     'Reproducí el bug de restar (N, 1) y (N,) dentro de una loss de error cuadrático medio, medí cuánto cambia el resultado y agregá asserts que lo detecten. Después escribí 5 operaciones con broadcasting y predecí la forma de cada una antes de ejecutarla.',
+    'Definí un modelo de Pydantic para la salida de una tarea tuya (al menos un Literal y un campo con rango). Validá 20 respuestas reales de un LLM, anotá cuántas fallaron y por qué campo, y pasale el mensaje de error al modelo en un reintento para ver cuántas se corrigen.',
   ],
   recursos: [
     { t: 'Tutorial oficial de Python (español)', url: 'https://docs.python.org/es/3/tutorial/' },
@@ -289,6 +352,9 @@ print(np.array([[1, 0, 2], [0, 1, 1]]) @ np.array([3, 4, 5]))    # [13  9]</code
     { t: 'Khan Academy — Estadística y probabilidad', url: 'https://www.khanacademy.org/math/statistics-probability' },
     { t: 'Python — Corrutinas y tareas (asyncio)', url: 'https://docs.python.org/es/3/library/asyncio-task.html' },
     { t: 'Dive into Deep Learning — Teoría de la información', url: 'https://d2l.ai/chapter_appendix-mathematics-for-deep-learning/information-theory.html' },
+    { t: 'Pydantic — Models (validación de datos)', url: 'https://docs.pydantic.dev/latest/concepts/models/' },
+    { t: 'Pydantic — JSON Schema', url: 'https://docs.pydantic.dev/latest/concepts/json_schema/' },
+    { t: 'Python — dataclasses', url: 'https://docs.python.org/3/library/dataclasses.html' },
   ],
   quiz: [
     { q: '¿Cuánto vale el producto punto de [1, 2, 3] y [4, 5, 6]?', opciones: ['32', '21', '[4, 10, 18]', '15'], correcta: 0, explicacion: '1·4 + 2·5 + 3·6 = 4 + 10 + 18 = 32. [4, 10, 18] es el producto elemento a elemento, que no se suma.' },
@@ -335,6 +401,11 @@ print(np.array([[1, 0, 2], [0, 1, 1]]) @ np.array([3, 4, 5]))    # [13  9]</code
     { q: 'La matriz W tiene 2 filas y 3 columnas, y x = [1, 1, 1]. ¿Qué obtenés con W @ x?', opciones: ['Un vector de 3', 'Una matriz de 2×3', 'Un error', 'Un vector de 2: un número por cada fila'], correcta: 3, explicacion: 'Cada fila hace un producto punto con x y da un número: 2 filas, 2 números. Un vector de 3 tienta porque x tiene 3 elementos, pero ese largo es el que tiene que coincidir con las columnas, no el del resultado.' },
     { q: 'Un usuario es [1, 0] en [acción, romance]. ¿Qué película le recomendás según el producto punto?', opciones: ['La de [0, 1]', 'La de [0,9, 0,1]: da 0,9, contra 0 de las otras', 'La de [0, 0]', 'Cualquiera: el producto punto da lo mismo'], correcta: 1, explicacion: '1×0,9 + 0×0,1 = 0,9; con [0, 1] y con [0, 0] da 0. Pensar que da lo mismo tienta si no hacés la cuenta, pero justamente el producto punto mide cuánto coinciden los gustos.' },
     { q: 'En x = 5 la pendiente de la loss es 4 (positiva). En descenso de gradiente, ¿hacia dónde movés x?', opciones: ['Hacia arriba, por ejemplo a 9', 'No la movés', 'Directo a 0', 'Hacia abajo: x nuevo = 5 − learning rate × 4'], correcta: 3, explicacion: 'Pendiente positiva quiere decir que hacia la derecha la loss sube, así que das un paso en contra. Ir hacia arriba tienta porque "el gradiente apunta para ahí", pero apunta hacia donde la loss crece, y vos querés que baje.' },
+    { q: 'Tu dataclass dice cantidad: int, pero creaste un objeto con cantidad = "3" y no saltó ningún error. ¿Por qué?', opciones: ['Porque Python no controla las anotaciones de tipo al ejecutar: son una guía, no una validación', 'Porque "3" es un número', 'Porque dataclass convierte todo a texto', 'Porque falta importar typing'], correcta: 0, explicacion: 'Las anotaciones documentan y ayudan al editor, pero no se controlan al correr. Que "3" sea un número tienta, pero es texto: por eso después falla la multiplicación.' },
+    { q: 'Querés rechazar en el JSON que te devuelve un LLM las categorías inventadas y urgencias fuera de 1 a 5. ¿Qué usás?', opciones: ['Una dataclass', 'Anotaciones de tipo solas', 'Un print para revisarlo a ojo', 'Un modelo de Pydantic con Literal y Field(ge=1, le=5)'], correcta: 3, explicacion: 'Pydantic valida en la entrada y explica qué falló. La dataclass tienta porque se escribe parecido, pero acepta cualquier valor sin controlarlo.' },
+    { q: 'Tu modelo de Pydantic recibe "urgencia": "4" (texto) en un campo int. ¿Qué pasa?', opciones: ['Lo convierte al número 4', 'Lo rechaza siempre', 'Lo guarda como texto', 'Lo cambia por 0'], correcta: 0, explicacion: 'Por defecto convierte lo que se puede convertir sin perder información. Rechazarlo siempre tienta porque es texto, pero Pydantic solo rechaza lo que no puede interpretar.' },
+    { q: 'Tenés que pedirle a la API una salida estructurada y después validarla. ¿Cómo evitás escribir el formato dos veces?', opciones: ['Escribís el esquema JSON a mano y la validación aparte', 'No validás', 'Definís la clase en Pydantic, generás el esquema con model_json_schema() y validás con la misma clase', 'Le pedís al modelo que se acuerde del formato'], correcta: 2, explicacion: 'Una sola clase sirve para pedir y para validar, y no se desincronizan. Escribir el esquema a mano tienta por control, pero tarde o temprano queda distinto de la validación.' },
+    { q: 'Pydantic rechaza una respuesta del modelo con el error "categoria: literal_error". ¿Qué hacés?', opciones: ['Guardás la respuesta igual', 'Reintentás pasándole al modelo el mensaje de error para que corrija', 'Cambiás la categoría por la primera de la lista', 'Desactivás la validación'], correcta: 1, explicacion: 'El error dice exactamente qué corregir y el modelo suele arreglarlo. Poner la primera categoría tienta para no frenar, pero guardás un dato inventado como si fuera real.' },
   ],
 },
 {
