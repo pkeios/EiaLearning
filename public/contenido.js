@@ -3756,6 +3756,7 @@ tono                   1  (14%)</code></pre>
     'Ajustar un modelo con preferencias usando DPO: armar pares elegida y rechazada, elegir beta y detectar los fallos típicos',
     'Evaluar un modelo ajustado contra el base con buen prompt en la tarea, el olvido catastrófico y la seguridad antes de publicarlo',
     'Elegir un modelo abierto revisando licencia, memoria necesaria y ficha del modelo, y confirmarlo con evals propias',
+    'Ajustar un modelo de embeddings con pares del dominio y negativos dentro del lote, midiendo recall@k antes y después',
   ],
   lecciones: [
     { titulo: '¿Cuándo hacer fine-tuning?', html: `
@@ -4008,6 +4009,41 @@ for p in [8, 70]:
       <p>Los benchmarks de la ficha son un filtro inicial, no una decisión: la decisión la toman tus propias evals.</p>
       <p>Por ejemplo, una startup construyó su producto sobre un modelo con licencia "solo investigación" porque "estaba en Hugging Face". Al cerrar una ronda de inversión, la revisión legal lo detectó y tuvieron que migrar a otro modelo en dos semanas, rehaciendo el fine-tuning.</p>
     ` },
+    { titulo: 'Ajustar un modelo de embeddings a tu dominio', html: `
+      <p class="idea">Pensalo así: un bibliotecario general sabe que "contrato" y "acuerdo" se parecen, pero no sabe que en tu empresa "alta" quiere decir "dar de alta un cliente" y no "persona alta". Ajustar los embeddings es enseñarle tu jerga con ejemplos de preguntas y la respuesta correcta.</p>
+      <p>Cuando el recall de tu RAG se estanca aunque probaste chunking, búsqueda híbrida y reranker, el problema puede estar en los embeddings: el modelo general no entiende bien tu dominio. Ajustarlo es mucho más barato que ajustar un LLM: los modelos de embeddings son chicos y alcanzan unos miles de ejemplos.</p>
+      <p><strong>1. Los datos: pares (pregunta, documento correcto).</strong> Salen de tus logs (búsquedas con clic), de tus preguntas de evaluación o se generan con un LLM a partir de tus documentos (pedirle "escribí 3 preguntas que este fragmento responde"). Separá un conjunto de prueba <em>antes</em> de entrenar.</p>
+      <p><strong>2. La pérdida: negativos dentro del lote.</strong> La más usada en sentence-transformers es <code>MultipleNegativesRankingLoss</code>. Según su documentación: para cada pregunta del lote, la similitud con su documento correcto tiene que ser mayor que con todos los otros documentos del mismo lote. No hace falta etiquetar negativos: los documentos de las otras preguntas lo son. Por dentro es una clasificación donde la "clase correcta" es el documento propio:</p>
+      <pre><code>import numpy as np
+
+# similitud coseno entre 3 preguntas (filas) y sus 3 documentos (columnas)
+sim = np.array([[0.82, 0.40, 0.75],   # pregunta 0: su documento es el 0
+                [0.30, 0.71, 0.28],   # pregunta 1: su documento es el 1
+                [0.65, 0.33, 0.60]])  # pregunta 2: su documento es el 2, pero el 0 se parece más
+logits = sim * 20                      # escala: agranda las diferencias
+p = np.exp(logits) / np.exp(logits).sum(axis=1, keepdims=True)
+for i in range(3):
+    print(f"pregunta {i}: prob. de su documento = {p[i, i]:.2f}  pérdida = {-np.log(p[i, i]):.2f}")</code></pre>
+      <pre><code>Salida:
+pregunta 0: prob. de su documento = 0.80  pérdida = 0.22
+pregunta 1: prob. de su documento = 1.00  pérdida = 0.00
+pregunta 2: prob. de su documento = 0.27  pérdida = 1.31</code></pre>
+      <p>La pregunta 2 tiene la pérdida más alta porque otro documento le gana: el entrenamiento va a acercar la pregunta a su documento y alejarla del otro. (La escala 20 es el valor por defecto de la librería.) Dos consecuencias prácticas:</p>
+      <ul>
+        <li><strong>Lotes más grandes, más negativos:</strong> cada pregunta compite contra más documentos y la señal mejora. Si la memoria no alcanza, existe una versión con caché para lotes grandes.</li>
+        <li><strong>Negativos difíciles:</strong> podés agregar a cada par un documento parecido pero incorrecto (la librería trae una función para minarlos). Enseñan mucho más que los negativos al azar. Cuidado: si el "negativo" en realidad también responde la pregunta, le enseñás algo falso.</li>
+      </ul>
+      <p><strong>3. Entrenar y medir.</strong></p>
+      <pre><code>from sentence_transformers import SentenceTransformer, SentenceTransformerTrainer, losses
+
+model = SentenceTransformer("modelo-base-de-embeddings")
+loss = losses.MultipleNegativesRankingLoss(model)
+trainer = SentenceTransformerTrainer(model=model, train_dataset=pares, loss=loss,
+                                     evaluator=evaluador_recall)
+trainer.train()</code></pre>
+      <p>Medí recall@k en tu conjunto de prueba con el modelo base y con el ajustado (la librería trae un evaluador de recuperación que lo calcula). Revisá también que no empeore en preguntas generales, y recordá que al cambiar de modelo hay que <strong>recalcular los embeddings de todo el índice</strong>.</p>
+      <p>Por ejemplo, un buscador interno de una aseguradora tenía recall@5 de 0,64 con un modelo general. Generaron 6.000 pares con un LLM sobre sus pólizas, revisaron 300 a mano, y después de ajustar el modelo el recall@5 subió a 0,81.</p>
+    ` },
   ],
   practica: [
     'Instalá Ollama, corré un modelo abierto de 7-8B y compará calidad y velocidad en 4 bits vs 8 bits con 10 prompts tuyos.',
@@ -4019,6 +4055,7 @@ for p in [8, 70]:
     'Armá 200 pares (prompt, elegida, rechazada) para una cualidad concreta, por ejemplo respuestas con pasos numerados frente a respuestas en párrafo. Medí la longitud media de elegidas y rechazadas, entrená con DPO (LoRA sobre un modelo chico con SFT) y compará antes y después con 30 prompts nuevos: cuántas respuestas tienen la cualidad y si cambió la longitud.',
     'Antes de usar un modelo ajustado, armá tres evals: 50 casos nuevos de tu tarea, 30 de tareas generales que tu app necesita y 30 pedidos que el modelo base rechaza bien. Corré el base con tu mejor prompt y el ajustado, y anotá en una tabla las tres tasas de cada uno.',
     'Elegí 3 modelos abiertos candidatos para una tarea tuya. Para cada uno anotá licencia y sus condiciones, memoria estimada en 16 y 4 bits, idiomas y contexto según la ficha, y su resultado en 20 casos de tus evals. Decidí cuál usarías y por qué.',
+    'Armá 1.000 pares (pregunta, fragmento) de tus documentos y separá 100 para prueba. Medí recall@5 con un modelo de embeddings base, ajustalo con MultipleNegativesRankingLoss y volvé a medir. Anotá también el resultado con 2 tamaños de lote distintos.',
   ],
   recursos: [
     { t: 'LoRA (paper)', url: 'https://arxiv.org/abs/2106.09685' },
@@ -4041,6 +4078,8 @@ for p in [8, 70]:
     { t: 'Qi y otros — Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!', url: 'https://arxiv.org/abs/2310.03693' },
     { t: 'Hugging Face — Model Cards', url: 'https://huggingface.co/docs/hub/model-cards' },
     { t: 'Meta — Llama 3 Community License', url: 'https://www.llama.com/llama3/license/' },
+    { t: 'Sentence Transformers — Training Overview', url: 'https://sbert.net/docs/sentence_transformer/training_overview.html' },
+    { t: 'Sentence Transformers — Losses (MultipleNegativesRankingLoss)', url: 'https://sbert.net/docs/package_reference/sentence_transformer/losses.html' },
   ],
   quiz: [
     { q: '¿Qué hace LoRA?', opciones: ['Entrena todos los pesos con menor learning rate', 'Entrena matrices de bajo rango añadidas, con los pesos originales congelados', 'Elimina capas del modelo', 'Cuantiza el modelo a 4 bits'], correcta: 1, explicacion: 'Aprende un "delta" de bajo rango por capa. Mucho menos memoria y almacenamiento que un fine-tuning completo. "Entrena todos los pesos con menor learning rate" tienta porque también suena a ajuste suave, pero es justo lo contrario: LoRA no toca los pesos originales.' },
@@ -4091,6 +4130,11 @@ for p in [8, 70]:
     { q: 'Tenés una GPU de 24 GB y querés un modelo de 8B en 16 bits (16 GB de pesos) con contextos largos y varios pedidos a la vez. ¿Qué te preocupa?', opciones: ['Nada: 16 es menos que 24', 'Que la KV cache crece con el contexto y los pedidos simultáneos y puede no entrar en los 8 GB que quedan', 'Que el modelo sea muy chico', 'Que la licencia lo prohíba'], correcta: 1, explicacion: 'Los pesos no son todo: la KV cache y el programa también ocupan. "16 es menos que 24" tienta, pero con contextos largos el margen se agota rápido.' },
     { q: 'Vas a hacer fine-tuning de Llama 3 y publicar el modelo resultante. ¿Qué condición de su licencia tenés que cumplir con el nombre?', opciones: ['Ninguna', 'Que no diga Llama en ningún lado', 'Que el nombre empiece con "Llama 3"', 'Que termine con tu nombre'], correcta: 2, explicacion: 'La licencia pide incluir "Llama 3" al principio del nombre del modelo derivado. "Ninguna" tienta porque las licencias abiertas suelen no pedir esto, pero esta es una licencia propia, con condiciones.' },
     { q: 'Querés armar un asistente que siga instrucciones y en la ficha ves una versión base y una "Instruct". ¿Cuál elegís para empezar?', opciones: ['La Instruct, que ya fue ajustada para seguir instrucciones en formato de chat', 'La base, porque es la original', 'Cualquiera, son iguales', 'La que tenga el archivo más grande'], correcta: 0, explicacion: 'La base completa texto; la Instruct responde pedidos. La base tienta por "original", pero para un asistente tendrías que ajustarla vos.' },
+    { q: 'Tu RAG tiene recall bajo aunque ya probaste chunking, búsqueda híbrida y reranker, y tu dominio usa mucha jerga propia. ¿Qué probás?', opciones: ['Un LLM más grande para responder', 'Bajar la temperatura', 'Ajustar el modelo de embeddings con pares (pregunta, documento) de tu dominio', 'Sacar el reranker'], correcta: 2, explicacion: 'Si el problema es que los embeddings no entienden tu jerga, ajustarlos ataca la causa. El LLM más grande tienta, pero no arregla que el documento correcto nunca llegue al contexto.' },
+    { q: 'Entrenás con MultipleNegativesRankingLoss solo con pares (pregunta, documento correcto). ¿De dónde salen los negativos?', opciones: ['Hay que etiquetarlos a mano', 'Del modelo base', 'No hay negativos', 'De los documentos de las otras preguntas del mismo lote'], correcta: 3, explicacion: 'Cada documento del lote es negativo para las demás preguntas. Etiquetarlos a mano tienta por control, pero no hace falta para que el entrenamiento funcione.' },
+    { q: 'Con esta pérdida, ¿por qué suele ayudar un tamaño de lote más grande?', opciones: ['Porque entrena más rápido siempre', 'Porque usa menos memoria', 'Porque cada pregunta compite contra más documentos negativos y la señal mejora', 'No ayuda'], correcta: 2, explicacion: 'Más documentos en el lote son más negativos por pregunta. Que entrene más rápido tienta, pero el beneficio es la calidad de la señal, y de hecho usa más memoria.' },
+    { q: 'Minaste negativos difíciles y notás que algunos "negativos" también responden bien la pregunta. ¿Qué problema hay?', opciones: ['Ninguno, cuanto más difíciles mejor', 'Que el entrenamiento tarda más', 'Que ocupan espacio', 'Que le enseñás al modelo a alejar documentos que en realidad son correctos'], correcta: 3, explicacion: 'Un falso negativo es una etiqueta equivocada. "Cuanto más difíciles mejor" tienta, pero si son correctos, empeorás justamente lo que querías mejorar.' },
+    { q: 'Ajustaste el modelo de embeddings y el recall subió en tus pruebas. ¿Qué tenés que hacer antes de usarlo en producción?', opciones: ['Recalcular los embeddings de todos los documentos del índice con el modelo nuevo', 'Nada, ya está', 'Solo cambiar el nombre del modelo en la configuración', 'Borrar el conjunto de prueba'], correcta: 0, explicacion: 'Las preguntas y los documentos tienen que estar en el mismo espacio. Cambiar solo el nombre tienta por simple, pero mezclarías vectores de dos modelos distintos y la búsqueda se rompe.' },
   ],
 },
 {
