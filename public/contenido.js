@@ -2359,6 +2359,7 @@ con caché: 0.0109 USD
     'Elegir y evaluar estrategias de chunking según el tipo de documentos y de preguntas',
     'Armar una ingesta confiable (OCR, disposición de página, tablas, metadatos) y mantener el índice sincronizado con huellas',
     'Mejorar la recuperación transformando la consulta: reescritura con contexto, varias consultas, HyDE y descomposición',
+    'Fusionar resultados de búsqueda léxica y vectorial con Reciprocal Rank Fusion, entendiendo qué premia BM25',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -2607,6 +2608,39 @@ respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
       <p><strong>El costo.</strong> Cada técnica suma una o varias llamadas al modelo antes de buscar: más latencia y más costo. Usá un modelo chico y rápido para reescribir, y medí con tu eval de recuperación (recall@k) si la mejora lo justifica. Muchas veces alcanza con la reescritura con contexto, la más barata.</p>
       <p>Por ejemplo, un asistente de una cadena de farmacias fallaba en las preguntas de seguimiento ("¿y abren el domingo?"). Medido con 100 conversaciones, el recall@5 de esas preguntas era 41%. Al reescribir cada pregunta con el contexto de la conversación antes de buscar, subió a 86%.</p>
     ` },
+    { titulo: 'Búsqueda híbrida por dentro: BM25 y cómo fusionar rankings con RRF', html: `
+      <p class="idea">Pensalo así: le preguntás a dos personas cuáles son los mejores restaurantes del barrio. Una puntúa de 1 a 10 y la otra de 1 a 100: no podés promediar sus notas. Pero sí podés mirar <em>en qué puesto</em> puso cada una a cada restaurante. La búsqueda híbrida tiene el mismo problema y se resuelve igual.</p>
+      <p>Ya viste que conviene combinar la búsqueda por palabras (BM25) con la búsqueda por embeddings. Esta lección muestra <strong>cómo</strong> se combinan.</p>
+      <p><strong>1. Qué premia BM25.</strong> Es la fórmula clásica de búsqueda por palabras. Tres ideas:</p>
+      <ul>
+        <li><strong>Palabras raras pesan más:</strong> que coincida "X200" dice mucho más que que coincida "de" (eso es el IDF).</li>
+        <li><strong>Repetir ayuda, pero cada vez menos:</strong> la décima aparición de una palabra suma mucho menos que la primera.</li>
+        <li><strong>Corrige por largo:</strong> un documento larguísimo no gana solo por tener más palabras.</li>
+      </ul>
+      <p><strong>2. Por qué no se suman los puntajes.</strong> BM25 da números sin tope (8,3; 21,7...) y la similitud coseno de los embeddings va entre -1 y 1. Sumarlos hace que uno de los dos domine sin que lo decidas. Normalizarlos ayuda poco, porque las distribuciones cambian según la consulta.</p>
+      <p><strong>3. Reciprocal Rank Fusion (RRF).</strong> Cormack, Clarke y Buettcher (2009) propusieron ignorar los puntajes y usar solo la <strong>posición</strong>: cada documento suma <code>1 / (k + posición)</code> en cada lista donde aparece. En sus experimentos, RRF le ganó a cada sistema por separado y a otros métodos de fusión. Usaron k = 60 y vieron que era casi óptimo, pero que el valor exacto no era crítico. Elasticsearch, por ejemplo, usa 60 por defecto.</p>
+      <pre><code>def rrf(rankings, k=60):
+    puntaje = {}
+    for ranking in rankings:
+        for pos, doc in enumerate(ranking, start=1):
+            puntaje[doc] = puntaje.get(doc, 0) + 1 / (k + pos)
+    return sorted(puntaje, key=puntaje.get, reverse=True)
+
+bm25 =     ["garantia-X200", "manual-X200", "envios", "devoluciones"]
+vectorial = ["devoluciones", "garantia-X200", "cambios", "envios"]
+print(rrf([bm25, vectorial]))</code></pre>
+      <pre><code>Salida:
+['garantia-X200', 'devoluciones', 'envios', 'manual-X200', 'cambios']</code></pre>
+      <p>Fijate: "garantia-X200" queda primero porque está arriba en <strong>las dos</strong> listas, y "envios", que ninguna puso primero, le gana a "manual-X200" porque aparece en ambas. Premiar lo que encuentran los dos métodos es justamente la idea.</p>
+      <table>
+        <tr><th>Ventaja de RRF</th><th>Cuidado</th></tr>
+        <tr><td>No necesita calibrar ni normalizar puntajes</td><td>Pierde la información de "cuánto" mejor es un resultado</td></tr>
+        <tr><td>Se suma cualquier cantidad de listas</td><td>Si una lista es mala, también suma ruido: medí cada una sola</td></tr>
+        <tr><td>Un solo parámetro, poco sensible</td><td>Si querés darle más peso a un método, multiplicá su término por un peso y validalo</td></tr>
+      </table>
+      <p>Después de la fusión, si usás reranker, le pasás los primeros 20 o 50 de la lista fusionada.</p>
+      <p>Por ejemplo, un buscador de soporte sumaba directo el puntaje de BM25 con la similitud coseno. Como BM25 daba números de 10 a 30 y el coseno menos de 1, en la práctica la búsqueda vectorial no influía. Al pasar a RRF, el recall@5 subió de 0,71 a 0,83.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -2619,6 +2653,7 @@ respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
     'Indexá la misma documentación con tres estrategias: tamaño fijo de 256 tokens, tamaño fijo de 1.024 y por secciones de Markdown con el título en cada chunk. Corré las mismas 30 preguntas y compará recall@5 y la calidad de las respuestas de cada una.',
     'Tomá 20 documentos de tu RAG al azar, compará la conversión a texto con el original y anotá cuántos tienen texto vacío, columnas mezcladas o tablas rotas. Después modificá uno, borrá otro y corré tu sincronización: verificá que el índice no tenga chunks de la versión vieja ni del borrado.',
     'Tomá 30 preguntas de seguimiento de conversaciones reales (del tipo "¿y la otra?") y medí el recall@5 buscando con la pregunta tal cual y buscando con la pregunta reescrita con el contexto. Anotá los dos números y el tiempo extra que suma la reescritura.',
+    'Con 30 preguntas con su documento correcto, medí recall@5 de BM25 solo, de la búsqueda vectorial sola, de la suma directa de puntajes y de RRF con k = 60. Probá también k = 10 y k = 100 y anotá cuánto cambia.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -2636,6 +2671,8 @@ respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
     { t: 'IBM Research — Docling Technical Report (conversión de documentos para RAG)', url: 'https://arxiv.org/abs/2408.09869' },
     { t: 'Gao y otros — Precise Zero-Shot Dense Retrieval without Relevance Labels (HyDE)', url: 'https://arxiv.org/abs/2212.10496' },
     { t: 'Ma y otros — Query Rewriting for Retrieval-Augmented Large Language Models', url: 'https://arxiv.org/abs/2305.14283' },
+    { t: 'Cormack, Clarke y Buettcher — Reciprocal Rank Fusion (SIGIR 2009, PDF)', url: 'https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf' },
+    { t: 'Elasticsearch — Reciprocal rank fusion', url: 'https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -2681,6 +2718,11 @@ respuesta = llm_con_contexto(pregunta, documentos)</code></pre>
     { q: 'Un usuario pregunta "¿quién es el gerente de la sucursal que más vendió en marzo?" y tu RAG no encuentra la respuesta en ningún documento. ¿Qué técnica probás?', opciones: ['Descomponer en sub-preguntas: qué sucursal vendió más en marzo, y después quién la gerencia', 'HyDE', 'Bajar la temperatura', 'Chunks más grandes'], correcta: 0, explicacion: 'Es una pregunta de varios saltos: cada dato está en un documento distinto. HyDE tienta porque mejora la búsqueda, pero sigue haciendo una sola búsqueda y no puede juntar dos datos.' },
     { q: 'Las preguntas de tus usuarios son vagas y usan palabras que no aparecen en los documentos. ¿Qué técnica encaja?', opciones: ['Reescribir con el contexto', 'Descomponer', 'Generar varias formulaciones de la consulta, buscar con cada una y unir los resultados', 'Sacar el reranker'], correcta: 2, explicacion: 'Varias formulaciones aumentan la chance de que alguna coincida con el vocabulario de los documentos. Descomponer tienta, pero sirve cuando faltan varios datos, no cuando la pregunta está mal dicha.' },
     { q: 'Agregaste varias consultas y HyDE, y la latencia subió de 1 a 3 segundos. ¿Qué hacés?', opciones: ['Lo dejás así, más técnicas siempre es mejor', 'Medís con tu eval de recuperación cuánto mejora cada técnica y te quedás solo con las que justifican el tiempo, usando un modelo chico para reescribir', 'Sacás todas las técnicas', 'Cambiás de base de datos vectorial'], correcta: 1, explicacion: 'Cada técnica cuesta llamadas y tiempo; hay que medir si vale la pena. "Más técnicas siempre es mejor" tienta, pero sin medir podés estar pagando latencia por una mejora mínima.' },
+    { q: 'Querés combinar BM25 (puntajes de 5 a 30) con similitud coseno (de 0 a 1) sumando los puntajes. ¿Qué problema tenés?', opciones: ['Que BM25 domina sin que lo decidas, porque las escalas son distintas', 'Ninguno', 'Que la búsqueda se vuelve más lenta', 'Que el coseno domina siempre'], correcta: 0, explicacion: 'Con escalas distintas, la de números más grandes manda. Que domina el coseno tienta porque "es más inteligente", pero sus valores son chicos y casi no pesan en la suma.' },
+    { q: '¿Qué usa Reciprocal Rank Fusion para combinar listas?', opciones: ['Los puntajes originales normalizados', 'El largo de cada documento', 'La posición de cada documento en cada lista, sumando 1/(k + posición)', 'Un modelo entrenado'], correcta: 2, explicacion: 'RRF ignora los puntajes y usa solo los puestos. Los puntajes normalizados tientan como opción "más precisa", pero justamente RRF evita tener que calibrarlos.' },
+    { q: 'Un documento sale 3.º en BM25 y 4.º en la búsqueda vectorial; otro sale 2.º en BM25 y no aparece en la vectorial. Con RRF y k = 60, ¿cuál queda más arriba?', opciones: ['El segundo, porque tiene una posición mejor', 'Empatan', 'Depende del puntaje de BM25', 'El primero, porque suma en las dos listas'], correcta: 3, explicacion: '1/63 + 1/64 es casi el doble que 1/62. El segundo tienta por su mejor puesto, pero aparecer en las dos listas pesa más.' },
+    { q: 'Querés que la búsqueda por palabras pese más que la vectorial porque tus usuarios buscan muchos códigos de producto. ¿Qué hacés con RRF?', opciones: ['Multiplicás el término de BM25 por un peso mayor y validás con tus preguntas de prueba', 'Sacás la búsqueda vectorial', 'Subís k a 1.000', 'Duplicás la lista de BM25 sin medir'], correcta: 0, explicacion: 'Un peso por lista es la forma simple, y se valida con recall@k. Sacar la vectorial tienta por simple, pero perdés las preguntas con sinónimos.' },
+    { q: 'Tenés un reranker y búsqueda híbrida con RRF. ¿En qué orden van?', opciones: ['Reranker sobre toda la base y después RRF', 'Solo uno de los dos', 'BM25 y vectorial, fusión con RRF y el reranker sobre los primeros 20 a 50 fusionados', 'RRF sobre la salida del LLM'], correcta: 2, explicacion: 'El reranker es caro, así que va al final sobre pocos candidatos. Pasarlo por toda la base tienta por exhaustivo, pero es lentísimo.' },
   ],
 },
 {

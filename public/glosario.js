@@ -215,6 +215,7 @@ window.GLOSARIO = [
   { t: 'OCR', d: 'Reconocimiento óptico de caracteres: convierte el texto de una imagen o un escaneo en texto que la computadora puede leer.', m: 'rag' },
   { t: 'HyDE', d: 'Técnica de búsqueda: el modelo escribe una respuesta hipotética a la pregunta y se busca con el embedding de esa respuesta, que se parece más a los documentos que la pregunta.', m: 'rag' },
   { t: 'Reescritura de consulta', d: 'Convertir la pregunta del usuario en una consulta de búsqueda completa y clara, por ejemplo usando el contexto de la conversación, antes de buscar.', m: 'rag' },
+  { t: 'Reciprocal Rank Fusion (RRF)', d: 'Método para combinar rankings de varios buscadores: cada documento suma 1/(k + posición) en cada lista. No necesita calibrar puntajes; k suele ser 60.', m: 'rag' },
   { t: 'Agente', d: 'Un LLM que, además de responder, usa herramientas y actúa en varios pasos para cumplir una tarea, como buscar un pedido y después reprogramar la entrega.', m: 'agentes' },
   { t: 'Herramienta', d: 'Una función de tu programa que el modelo puede pedir usar, como buscar un cliente o mandar un mail. La ejecuta tu código, no el modelo.', m: 'agentes' },
   { t: 'Agent Skill', d: 'Carpeta con un archivo SKILL.md (nombre, descripción e instrucciones) y archivos de apoyo que un agente carga solo cuando la tarea lo pide.', m: 'agentes' },
