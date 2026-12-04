@@ -160,6 +160,8 @@ window.GLOSARIO = [
   { t: 'Clustering', d: 'Agrupar automáticamente cosas parecidas, sin decirle al programa de antemano qué grupos hay.', m: 'ml-clasico' },
   { t: 'Métrica', d: 'Un número que mide qué tan bien funciona algo, como el porcentaje de aciertos o el tiempo de respuesta.', m: 'ml-clasico' },
   { t: 'Recall', d: 'De todos los casos que había que encontrar, cuántos encontró el modelo. Recall bajo quiere decir que se le escapan muchos.', m: 'ml-clasico' },
+  { t: 'Importancia por permutación', d: 'Mide cuánto depende un modelo de una columna: se mezclan sus valores en datos de test y se ve cuánto empeora la métrica.', m: 'ml-clasico' },
+  { t: 'SHAP', d: 'Método que explica una predicción repartiendo la diferencia con el valor promedio entre las columnas; las contribuciones suman exactamente esa diferencia.', m: 'ml-clasico' },
   { t: 'Red neuronal', d: 'Modelo hecho de capas que transforman números una tras otra. Ajustando sus pesos aprende tareas como reconocer fotos o escribir texto.', m: 'deep-learning' },
   { t: 'Capa', d: 'Cada paso de una red neuronal: recibe una lista de números y devuelve otra, transformada.', m: 'deep-learning' },
   { t: 'Learning rate', d: 'El tamaño de cada corrección durante el entrenamiento. Muy grande, el modelo se pasa de largo; muy chico, tarda una eternidad.', m: 'deep-learning' },

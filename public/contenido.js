@@ -352,6 +352,7 @@ print(np.array([[1, 0, 2], [0, 1, 1]]) @ np.array([3, 4, 5]))    # [13  9]</code
     'Explorar grandes volúmenes de texto con embeddings, reducción de dimensionalidad y clustering',
     'Validar sin engañarse con datos temporales y agrupados (TimeSeriesSplit y GroupKFold)',
     'Construir y evaluar sistemas de recomendación por contenido y colaborativos',
+    'Explicar qué columnas usa un modelo tabular con importancia por permutación y SHAP, y usarlas para detectar fugas y sesgos',
   ],
   lecciones: [
     { titulo: 'Qué es aprender a partir de datos', html: `
@@ -741,6 +742,32 @@ for i in [0, 1, 3]:
         </li>
         <li><strong>Evaluación online</strong> (con usuarios reales): es la prueba de verdad. Se hace con un <strong>test A/B</strong>: a la mitad de los usuarios le mostrás el recomendador viejo y a la otra mitad el nuevo, y comparás qué grupo elige más.</li>
       </ul>` },
+    { titulo: 'Qué mira el modelo: importancia por permutación y SHAP', html: `
+      <p class="idea">Pensalo así: para saber cuánto depende un equipo de fútbol de un jugador, lo sacás de la cancha y mirás cuánto empeora el resultado. Con un modelo se hace lo mismo con cada columna: la "sacás" mezclando sus valores y medís cuánto empeora. Eso te dice en qué se apoya, y muchas veces destapa errores.</p>
+      <p>Un gradient boosting o un random forest suelen ganar en datos tabulares, pero no son fáciles de leer como una regresión. Antes de confiar en uno (y antes de explicárselo a alguien), conviene saber qué columnas usa.</p>
+      <p><strong>1. Importancia por permutación.</strong> Según la documentación de scikit-learn: mezclás al azar los valores de <em>una</em> columna en los datos de test y medís cuánto cae la métrica. Si cae mucho, el modelo depende de esa columna; si no cambia, casi no la usa.</p>
+      <pre><code>from sklearn.inspection import permutation_importance
+
+r = permutation_importance(modelo, X_test, y_test,
+                           n_repeats=10, random_state=0, scoring="roc_auc")
+for i in r.importances_mean.argsort()[::-1]:
+    print(f"{X_test.columns[i]:&lt;22} {r.importances_mean[i]:.3f} ± {r.importances_std[i]:.3f}")</code></pre>
+      <p>Dos cosas a favor frente a la importancia que traen los árboles (la de "impureza"): se calcula sobre datos que el modelo no vio, y no tiene el sesgo de los árboles a favor de columnas con muchos valores distintos (un id, un monto con centavos). Esa importancia de los árboles puede marcar como clave una columna que no predice nada cuando el modelo sobreajusta.</p>
+      <p><strong>Una trampa:</strong> si dos columnas dicen casi lo mismo (por ejemplo, "edad" y "año de nacimiento"), al mezclar una el modelo sigue usando la otra, y <strong>las dos aparecen poco importantes</strong> aunque juntas importen mucho. Revisá las correlaciones antes de concluir que algo "no sirve".</p>
+      <p><strong>2. SHAP: por qué esta predicción.</strong> La permutación es global (para todo el dataset). SHAP (Lundberg y Lee, 2017) explica <strong>cada predicción</strong>: reparte la diferencia entre la predicción y el valor promedio entre las columnas, de forma que las contribuciones suman exactamente esa diferencia.</p>
+      <pre><code>Probabilidad promedio de baja:          0,20
++ días sin comprar = 95               +0,31
++ reclamos en el último mes = 3       +0,12
+- antigüedad = 6 años                 -0,08
+= probabilidad de baja de este cliente  0,55</code></pre>
+      <p><strong>Para qué te sirve en la práctica:</strong></p>
+      <ul>
+        <li><strong>Detectar fugas:</strong> si la columna más importante es "fecha de baja" en un modelo que predice bajas, estás filtrando la respuesta (lo viste en validación). Un modelo "demasiado bueno" casi siempre se explica así.</li>
+        <li><strong>Revisar sesgos:</strong> si una columna que no debería pesar (o una que la reemplaza, como el código postal) pesa mucho, investigalo.</li>
+        <li><strong>Explicar decisiones</strong> a quien usa el modelo, con cuidado: importancia no es causa. Que "días sin comprar" pese mucho no prueba que reducirlos evite la baja.</li>
+      </ul>
+      <p>Por ejemplo, un modelo de mora daba un AUC de 0,98, sospechosamente alto. La importancia por permutación mostró que casi todo dependía de "cantidad de llamados de cobranza", un dato que existe <em>después</em> de que el cliente cae en mora. Al sacarla, el AUC bajó a 0,79: el número real.</p>
+    ` },
   ],
   practica: [
     'Con scikit-learn y el dataset Titanic (o cualquiera de Kaggle), entrená una regresión logística y un random forest. Compará accuracy, precision, recall y F1 en test.',
@@ -750,6 +777,7 @@ for i in [0, 1, 3]:
     'Juntá 2.000 consultas o reseñas reales, agrupalas con embeddings y HDBSCAN, nombrá cada grupo con un LLM y visualizalos con UMAP. Revisá a mano tres grupos y anotá si el nombre describe bien sus ejemplos.',
     'Tomá un dataset con fechas o con varias filas por cliente. Compará la nota de una validación cruzada al azar contra TimeSeriesSplit o GroupKFold, y explicá la diferencia. ¿Cuál se parece más a lo que pasaría en producción?',
     'Con un dataset de calificaciones como MovieLens, armá un recomendador por contenido con embeddings de las descripciones y uno colaborativo simple. Separá las últimas interacciones de cada usuario como test y compará precision@10 y la diversidad de lo que recomienda cada uno.',
+    'Entrená un gradient boosting en un dataset tabular, calculá la importancia por permutación en test con 10 repeticiones y comparala con la importancia por impureza del modelo. Anotá las 3 columnas principales de cada método y explicá en dos líneas por qué difieren.',
   ],
   recursos: [
     { t: 'Guía de usuario de scikit-learn', url: 'https://scikit-learn.org/stable/user_guide.html' },
@@ -766,6 +794,8 @@ for i in [0, 1, 3]:
     { t: 'Why do tree-based models still outperform deep learning on tabular data? (paper)', url: 'https://arxiv.org/abs/2207.08815' },
     { t: 'Machine Learning Specialization (Andrew Ng)', url: 'https://www.coursera.org/specializations/machine-learning-introduction' },
     { t: 'Kaggle Learn (cursos cortos y prácticos)', url: 'https://www.kaggle.com/learn' },
+    { t: 'scikit-learn — Permutation feature importance', url: 'https://scikit-learn.org/stable/modules/permutation_importance.html' },
+    { t: 'Lundberg y Lee — A Unified Approach to Interpreting Model Predictions (SHAP)', url: 'https://arxiv.org/abs/1705.07874' },
   ],
   quiz: [
     { q: 'Tu modelo tiene 99% de accuracy en train y 70% en test. ¿Qué pasa probablemente?', opciones: ['Underfitting', 'Overfitting', 'Data leakage en train', 'El modelo es perfecto'], correcta: 1, explicacion: 'Gran diferencia entre train y test es la firma del overfitting: memorizó en lugar de generalizar. Underfitting tienta porque el 70% parece bajo, pero con underfitting el modelo también rendiría mal en train, y acá tiene 99%.' },
@@ -811,6 +841,11 @@ for i in [0, 1, 3]:
     { q: 'Tenés 300 ejemplos. Un corte train/validación te da 85% con una semilla y 74% con otra. ¿Qué hacés para medir mejor?', opciones: ['Te quedás con la semilla que da 85%', 'Usás el test para decidir', 'Medís en el mismo train', 'Validación cruzada de 5 folds, y reportás el promedio ± el desvío'], correcta: 3, explicacion: 'Con pocos datos, un solo corte depende de la suerte; promediar 5 folds da una nota más estable y muestra cuánto varía. Elegir la semilla del 85% tienta porque el número es más lindo, pero es engañarse.' },
     { q: 'Tu regresión logística da 98% en train y 75% en validación, con coeficientes enormes. ¿Qué probás?', opciones: ['Más regularización (en scikit-learn, bajar C) y comparar en validación', 'Menos regularización (subir C)', 'Medir solo en train', 'Sacar el set de validación'], correcta: 0, explicacion: 'La diferencia entre train y validación es overfitting, y la regularización castiga la complejidad. Subir C tienta si recordás mal el sentido, pero C es la inversa: más grande, menos regularización.' },
     { q: '¿Cuál de estos es un hiperparámetro, que elegís vos y no aprende el modelo?', opciones: ['Los coeficientes de la regresión', 'La profundidad máxima del árbol (max_depth)', 'Las predicciones', 'Las etiquetas del test'], correcta: 1, explicacion: 'max_depth lo fijás antes de entrenar y lo elegís comparando en validación. Los coeficientes tientan porque también son números del modelo, pero esos los aprende al entrenar: son parámetros.' },
+    { q: 'Querés saber cuánto depende tu modelo de cada columna, medido con datos que no vio. ¿Qué usás?', opciones: ['La importancia por impureza del árbol', 'Contar cuántas veces aparece la columna en el dataset', 'La correlación de cada columna con la etiqueta en train', 'Importancia por permutación en test: mezclás una columna y medís cuánto cae la métrica'], correcta: 3, explicacion: 'La permutación se calcula sobre datos no vistos y mide la dependencia real del modelo. La importancia por impureza tienta porque viene gratis con el árbol, pero se calcula en train y puede inflar columnas inútiles.' },
+    { q: 'Tu modelo de bajas tiene AUC 0,99 y la columna más importante es "fecha de baja". ¿Qué concluís?', opciones: ['Que hay una fuga: esa columna contiene la respuesta y no va a existir al predecir', 'Que el modelo es excelente', 'Que hay que agregar más columnas de fechas', 'Que hay que subir la cantidad de árboles'], correcta: 0, explicacion: 'Un dato que solo existe después del evento delata la respuesta. "El modelo es excelente" tienta por el número, pero en producción esa columna no va a estar.' },
+    { q: 'Tenés las columnas "edad" y "año de nacimiento", y la permutación dice que ninguna de las dos importa. ¿Qué revisás?', opciones: ['Nada: las sacás las dos', 'Si están correlacionadas: al mezclar una, el modelo usa la otra, y las dos parecen poco importantes', 'El learning rate', 'La cantidad de repeticiones'], correcta: 1, explicacion: 'Con columnas que dicen lo mismo, la permutación subestima a las dos. Sacarlas tienta porque "no importan", pero juntas pueden ser clave.' },
+    { q: 'Un cliente pregunta por qué el modelo le asignó alto riesgo a él en particular. ¿Qué herramienta usás?', opciones: ['La importancia por permutación global', 'El AUC del modelo', 'SHAP, que reparte la predicción de ese caso entre las columnas', 'La matriz de confusión'], correcta: 2, explicacion: 'SHAP explica cada predicción por separado. La importancia por permutación tienta, pero es global: no dice qué pesó en este cliente.' },
+    { q: 'SHAP muestra que "días sin comprar" es lo que más sube el riesgo de baja. El gerente propone mandar cupones para bajar esos días y así evitar bajas. ¿Qué le advertís?', opciones: ['Que funciona seguro', 'Que SHAP prueba la causa', 'Que hay que sacar esa columna', 'Que importancia no es causa: hay que probarlo con un experimento antes de asumir que reduce las bajas'], correcta: 3, explicacion: 'SHAP explica qué usa el modelo, no qué causa la baja. "Funciona seguro" tienta porque la relación es fuerte, pero puede ser que los que se van dejen de comprar, y no al revés.' },
   ],
 },
 {
