@@ -204,6 +204,7 @@ window.GLOSARIO = [
   { t: 'Model card (ficha del modelo)', d: 'Documento que acompaña a un modelo y describe su uso previsto, entrenamiento, datos, evaluación, limitaciones y licencia.', m: 'fine-tuning' },
   { t: 'Negativos dentro del lote', d: 'Técnica de entrenamiento de embeddings en la que, para cada pregunta, los documentos de las otras preguntas del mismo lote se usan como ejemplos incorrectos, sin etiquetarlos.', m: 'fine-tuning' },
   { t: 'Fusión de modelos', d: 'Combinar los pesos de varios modelos ajustados desde la misma base en uno solo, sin volver a entrenar. Métodos: promedio (model soups), aritmética de tareas y TIES-Merging.', m: 'fine-tuning' },
+  { t: 'SetFit', d: 'Método para entrenar clasificadores de texto con muy pocos ejemplos: ajusta un modelo de embeddings de forma contrastiva y entrena una cabeza de clasificación simple encima.', m: 'fine-tuning' },
   { t: 'Prompt', d: 'El mensaje con instrucciones que le escribís a un modelo de IA.', m: 'prompting' },
   { t: 'System prompt', d: 'Un mensaje especial, aparte de la conversación, con el rol y las reglas que el modelo tiene que seguir siempre. Por ejemplo: "Sos el asistente de soporte de...".', m: 'prompting' },
   { t: 'JSON', d: 'Formato de texto para datos con nombres y valores, como {"nombre": "Ana", "edad": 30}, que cualquier programa sabe leer.', m: 'prompting' },

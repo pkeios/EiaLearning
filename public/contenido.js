@@ -4685,6 +4685,7 @@ estratificada (150 casos): {'consulta': 50, 'fraude': 50, 'reclamo': 50}</code><
     'Elegir un modelo abierto revisando licencia, memoria necesaria y ficha del modelo, y confirmarlo con evals propias',
     'Ajustar un modelo de embeddings con pares del dominio y negativos dentro del lote, midiendo recall@k antes y después',
     'Combinar modelos ajustados con model soups, aritmética de tareas y TIES-Merging, sabiendo cuándo funciona y midiendo cada tarea',
+    'Decidir cuándo reemplazar un LLM por un encoder ajustado para clasificar, y entrenarlo con pocos ejemplos usando SetFit',
   ],
   lecciones: [
     { titulo: '¿Cuándo hacer fine-tuning?', html: `
@@ -5019,6 +5020,49 @@ TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
       <p>En la práctica se usan herramientas como <strong>mergekit</strong>, que implementan estos métodos para modelos abiertos. Y siempre, después de fusionar, corré las evals de <em>cada</em> tarea original: la fusión puede mejorar una y romper otra.</p>
       <p>Por ejemplo, un equipo tenía un modelo ajustado para responder en español rioplatense y otro, del mismo modelo base, para devolver JSON con su esquema. Entrenar uno nuevo con los dos datasets les llevaba días. Con TIES los fusionaron en minutos; en sus evals, el modelo fusionado mantuvo el 96% del acierto de cada uno por separado.</p>
     ` },
+    { titulo: 'Clasificadores chicos y baratos: ajustar un encoder en vez de llamar a un LLM', html: `
+      <p class="idea">Pensalo así: para separar cartas por código postal no contratás a un abogado; alcanza con alguien entrenado en esa tarea puntual, que lo hace más rápido y más barato. Si tu sistema clasifica millones de textos en categorías fijas, un LLM en cada llamada suele ser ese abogado.</p>
+      <p><strong>Los encoders siguen vigentes.</strong> El paper de ModernBERT (2024) lo dice: los modelos solo-encoder como BERT ofrecen una muy buena relación entre rendimiento y tamaño para clasificación y búsqueda, y son la base de muchísimos sistemas en producción. ModernBERT moderniza esa familia: se entrenó con 2 billones de tokens, acepta textos de hasta 8.192 tokens y está pensado para correr rápido en GPUs comunes.</p>
+      <p><strong>Con pocos ejemplos: SetFit.</strong> El problema clásico es que ajustar un clasificador pide miles de ejemplos etiquetados. SetFit (2022) lo resuelve en dos pasos: (1) ajusta un modelo de embeddings con pares de ejemplos de forma contrastiva (que los de la misma clase queden cerca) y (2) entrena una "cabeza" de clasificación simple sobre esos embeddings. No necesita prompts, usa modelos mucho más chicos y, según el paper, rinde parecido a otras técnicas de pocos ejemplos entrenando diez veces más rápido.</p>
+      <p>La idea del segundo paso, en miniatura (acá con TF-IDF en vez de embeddings ajustados, para que corra sin descargar nada):</p>
+      <pre><code>import time
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+
+ejemplos = [   # 8 por clase, como en SetFit
+    ("no me llegó el pedido", "envio"), ("el paquete está demorado", "envio"),
+    ("dónde está mi envío", "envio"), ("el correo no lo entregó", "envio"),
+    ("sigue sin llegar la compra", "envio"), ("el seguimiento no avanza", "envio"),
+    ("me dijeron que llegaba ayer", "envio"), ("el repartidor no vino", "envio"),
+    ("me cobraron dos veces", "pago"), ("no pasa la tarjeta", "pago"),
+    ("quiero la factura", "pago"), ("el débito salió duplicado", "pago"),
+    ("cómo pago en cuotas", "pago"), ("me rechazaron el pago", "pago"),
+    ("necesito el comprobante de pago", "pago"), ("me cobraron de más", "pago"),
+]
+textos, etiquetas = zip(*ejemplos)
+clasificador = make_pipeline(TfidfVectorizer(ngram_range=(1, 2)), LogisticRegression()).fit(textos, etiquetas)
+
+nuevos = ["todavía no recibí el paquete", "me debitaron dos veces la cuota"]
+for texto, clase in zip(nuevos, clasificador.predict(nuevos)):
+    print(f"{clase:&lt;6} {texto}")
+inicio = time.perf_counter()
+clasificador.predict(nuevos * 5000)
+print(f"10.000 predicciones en {time.perf_counter() - inicio:.2f} s, sin llamar a ninguna API")</code></pre>
+      <pre><code>Salida (el tiempo depende de la máquina):
+envio  todavía no recibí el paquete
+pago   me debitaron dos veces la cuota
+10.000 predicciones en 0.09 s, sin llamar a ninguna API</code></pre>
+      <p>Con 16 ejemplos acertó las dos frases nuevas, y clasificar 10.000 textos tardó menos de un décimo de segundo en una computadora común. Con embeddings ajustados como en SetFit, el mismo esquema entiende sinónimos y paráfrasis mucho mejor que TF-IDF.</p>
+      <table>
+        <tr><th>Conviene un encoder ajustado</th><th>Conviene un LLM</th></tr>
+        <tr><td>Categorías fijas y mucho volumen</td><td>Categorías que cambian seguido</td></tr>
+        <tr><td>Latencia de milisegundos o costo mínimo</td><td>Pocos pedidos por día</td></tr>
+        <tr><td>Datos que no pueden salir de tu servidor</td><td>Hace falta explicar o redactar, no solo etiquetar</td></tr>
+      </table>
+      <p>Un camino frecuente: arrancar con un LLM para etiquetar (o para generar ejemplos), revisar una muestra, y con esas etiquetas entrenar un encoder que reemplaza al LLM en producción. Es destilación aplicada a clasificación.</p>
+      <p>Por ejemplo, una billetera virtual clasificaba 2 millones de mensajes por mes con un LLM. Usaron el LLM para etiquetar 3.000 mensajes, los revisaron, y ajustaron un encoder chico: igual exactitud en sus evals, respuesta en 15 milisegundos y un costo mensual cien veces menor.</p>
+    ` },
   ],
   practica: [
     'Instalá Ollama, corré un modelo abierto de 7-8B y compará calidad y velocidad en 4 bits vs 8 bits con 10 prompts tuyos.',
@@ -5032,6 +5076,7 @@ TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
     'Elegí 3 modelos abiertos candidatos para una tarea tuya. Para cada uno anotá licencia y sus condiciones, memoria estimada en 16 y 4 bits, idiomas y contexto según la ficha, y su resultado en 20 casos de tus evals. Decidí cuál usarías y por qué.',
     'Armá 1.000 pares (pregunta, fragmento) de tus documentos y separá 100 para prueba. Medí recall@5 con un modelo de embeddings base, ajustalo con MultipleNegativesRankingLoss y volvé a medir. Anotá también el resultado con 2 tamaños de lote distintos.',
     'Tomá 2 adaptadores LoRA del mismo modelo base (tuyos o públicos), fusionalos con mergekit usando promedio simple y TIES, y medí con 30 casos de cada tarea el acierto de cada modelo original y de las 2 fusiones. Anotá los resultados en una tabla.',
+    'Etiquetá 8 ejemplos por categoría de una tarea de clasificación tuya, entrená un clasificador con SetFit (o con embeddings y una regresión logística) y comparalo con un LLM en 100 casos de prueba. Anotá exactitud, latencia y costo de cada uno en una tabla.',
   ],
   recursos: [
     { t: 'LoRA (paper)', url: 'https://arxiv.org/abs/2106.09685' },
@@ -5060,6 +5105,8 @@ TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
     { t: 'Ilharco y otros — Editing Models with Task Arithmetic', url: 'https://arxiv.org/abs/2212.04089' },
     { t: 'Yadav y otros — TIES-Merging: Resolving Interference When Merging Models', url: 'https://arxiv.org/abs/2306.01708' },
     { t: 'mergekit — herramienta para fusionar modelos (GitHub)', url: 'https://github.com/arcee-ai/mergekit' },
+    { t: 'Tunstall y otros — Efficient Few-Shot Learning Without Prompts (SetFit)', url: 'https://arxiv.org/abs/2209.11055' },
+    { t: 'Warner y otros — ModernBERT: un encoder moderno, rápido y de contexto largo', url: 'https://arxiv.org/abs/2412.13663' },
   ],
   quiz: [
     { q: '¿Qué hace LoRA?', opciones: ['Entrena todos los pesos con menor learning rate', 'Entrena matrices de bajo rango añadidas, con los pesos originales congelados', 'Elimina capas del modelo', 'Cuantiza el modelo a 4 bits'], correcta: 1, explicacion: 'Aprende un "delta" de bajo rango por capa. Mucho menos memoria y almacenamiento que un fine-tuning completo. "Entrena todos los pesos con menor learning rate" tienta porque también suena a ajuste suave, pero es justo lo contrario: LoRA no toca los pesos originales.' },
@@ -5120,6 +5167,11 @@ TIES:            [ 0.9   0.6  -0.31  0.2   0.4 ]</code></pre>
     { q: 'Al promediar dos vectores de tarea, en un parámetro uno sube 0,5 y el otro baja 0,6. ¿Qué pasa?', opciones: ['Se suman y queda en 1,1', 'Gana siempre el primero', 'Se cancelan casi por completo y ese parámetro no refleja ninguna de las dos tareas', 'El modelo se rompe'], correcta: 2, explicacion: 'Es la interferencia de signo que ataca TIES. Que se sumen tienta, pero tienen signos opuestos: en el promedio se anulan.' },
     { q: '¿Cuáles son los tres pasos de TIES-Merging?', opciones: ['Entrenar, evaluar y desplegar', 'Promediar, normalizar y cuantizar', 'Copiar, pegar y comprimir', 'Recortar cambios chicos, elegir el signo dominante y combinar solo los parámetros que coinciden con ese signo'], correcta: 3, explicacion: 'Así reduce las dos interferencias del paper: cambios redundantes y signos en conflicto. Promediar tienta porque es lo que hace una sopa, pero TIES justamente evita el promedio ciego.' },
     { q: 'Fusionaste dos modelos y en las evals de la tarea A mejoró. ¿Qué te falta?', opciones: ['Medir también la tarea B, porque la fusión puede mejorar una y romper la otra', 'Nada', 'Publicarlo', 'Fusionar uno más'], correcta: 0, explicacion: 'Cada tarea original se mide por separado. "Nada" tienta porque la que miraste mejoró, pero la fusión pudo cancelar lo que había aprendido el otro modelo.' },
+    { q: 'Tu sistema clasifica 2 millones de mensajes por mes en 6 categorías fijas con un LLM, y el costo es alto. ¿Qué probás?', opciones: ['Ajustar un encoder chico con ejemplos etiquetados y compararlo con el LLM en tus evals', 'Un LLM más grande', 'Clasificar a mano', 'Agregar más categorías'], correcta: 0, explicacion: 'Con categorías fijas y mucho volumen, un encoder suele igualar al LLM por una fracción del costo. Un LLM más grande tienta por calidad, pero multiplica el problema de costo.' },
+    { q: 'Tenés solo 8 ejemplos etiquetados por categoría. ¿Qué método está pensado para eso?', opciones: ['Entrenar BERT desde cero', 'Juntar 10.000 ejemplos antes de empezar', 'SetFit: ajuste contrastivo de embeddings y una cabeza de clasificación', 'Usar una regla por palabra clave'], correcta: 2, explicacion: 'SetFit está diseñado para pocos ejemplos. Juntar 10.000 tienta como lo "correcto", pero demora semanas lo que se puede resolver hoy.' },
+    { q: '¿Cuáles son los dos pasos de SetFit?', opciones: ['Generar texto y resumirlo', 'Ajustar embeddings con pares de forma contrastiva y entrenar una cabeza de clasificación sobre ellos', 'Tokenizar y traducir', 'Pre-entrenar y destilar'], correcta: 1, explicacion: 'Primero acerca los ejemplos de la misma clase y después clasifica. Pre-entrenar tienta, pero SetFit parte de un modelo ya entrenado y no necesita pre-entrenamiento.' },
+    { q: 'Tus categorías cambian cada semana según campañas nuevas. ¿Qué conviene?', opciones: ['Un encoder reentrenado cada semana', 'Reglas fijas', 'No clasificar', 'Un LLM con las categorías en el prompt, que se adapta sin reentrenar'], correcta: 3, explicacion: 'Si las categorías cambian seguido, reentrenar todo el tiempo es costoso. El encoder tienta por barato, pero cada cambio exige nuevos ejemplos y un reentrenamiento.' },
+    { q: 'Querés reemplazar un LLM clasificador por un encoder, pero no tenés datos etiquetados. ¿Qué camino frecuente seguís?', opciones: ['Usar el LLM para etiquetar ejemplos, revisar una muestra y entrenar el encoder con esas etiquetas', 'Etiquetar 100.000 ejemplos a mano', 'Entrenar sin etiquetas', 'Seguir con el LLM para siempre'], correcta: 0, explicacion: 'Es destilación aplicada a clasificación. Etiquetar 100.000 a mano tienta por calidad, pero el LLM más una revisión de muestra llega mucho antes.' },
   ],
 },
 {
