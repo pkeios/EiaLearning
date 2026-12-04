@@ -4431,6 +4431,7 @@ trainer.train()</code></pre>
     'Calcular el costo por tarea y por usuario, compararlo con el precio y elegir las palancas que bajan el costo',
     'Definir objetivos de servicio y diseñar tiempos máximos, respaldo, interruptor y degradación ordenada ante fallas del proveedor',
     'Recolectar feedback explícito e implícito, validar qué significa cada señal y convertir los fallos en casos de evaluación',
+    'Decidir cuándo cachear respuestas de un LLM y con qué clave (exacta, semántica o por identificador), midiendo la tasa de aciertos y sus riesgos',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -4767,6 +4768,46 @@ v8 {'copio': 3, 'edito': 1, 'regenero': 1} señal=+0.50</code></pre>
       <p>Así, cada fallo que ve un usuario se convierte en una prueba que ese fallo no vuelva.</p>
       <p>Por ejemplo, un asistente de redacción tenía 92% de pulgares arriba y el equipo creía que andaba bien. Pero solo el 3% de los usuarios tocaba los botones. Al medir lo implícito vieron que el 40% de las respuestas se regeneraba al menos una vez. La cola de revisión mostró la causa: las respuestas eran demasiado formales.</p>
     ` },
+    { titulo: 'Cachear respuestas: exacto, semántico y cuándo no conviene', html: `
+      <p class="idea">Pensalo así: si en la mesa de informes de una estación te preguntan cien veces por día "¿a qué hora sale el último tren?", no vas a buscar el horario cada vez: tenés la respuesta anotada. Pero si alguien pregunta por el último tren del domingo, contestar con la anotada sería un error. Cachear respuestas de un LLM es eso: ahorrar cuando la pregunta es la misma, sin equivocarse cuando solo se parece.</p>
+      <p>No confundir con el <strong>prompt caching</strong> del proveedor, que reutiliza el procesamiento de un prefijo igual pero igual genera una respuesta nueva. Acá se guarda la <strong>respuesta completa</strong> y se devuelve sin llamar al modelo: cero costo y milisegundos de latencia.</p>
+      <p><strong>Tres formas de armar la clave del caché</strong>, según el artículo de Eugene Yan sobre patrones para productos con LLMs:</p>
+      <table>
+        <tr><th>Clave</th><th>Ejemplo</th><th>Riesgo</th></tr>
+        <tr><td>Texto exacto (normalizado)</td><td>Misma pregunta, en minúsculas y sin espacios de más</td><td>Bajo; pocos aciertos si la gente escribe distinto</td></tr>
+        <tr><td>Similitud semántica</td><td>Embeddings de la pregunta y un umbral de similitud</td><td>Alto: preguntas parecidas pueden tener respuestas distintas</td></tr>
+        <tr><td>Por identificador</td><td>El resumen de las reseñas del producto 4512, calculado de antemano</td><td>Bajo, si se recalcula cuando cambian los datos</td></tr>
+      </table>
+      <p><strong>El peligro del caché semántico.</strong> El ejemplo del artículo: un pedido de resumen de "Misión Imposible 2" puede parecerse lo suficiente a uno de "Misión Imposible 3" como para devolver el resumen equivocado. En tu dominio: "¿cuánto cuesta el envío a Córdoba?" y "¿cuánto cuesta el envío a Rosario?" tienen embeddings casi iguales y respuestas distintas. Si usás caché semántico, poné un umbral alto y probalo con pares de preguntas parecidas que deben dar respuestas diferentes.</p>
+      <p><strong>¿Vale la pena?</strong> Depende de cómo se reparte el tráfico. La métrica es la <strong>tasa de aciertos</strong>: qué porcentaje de pedidos se responde desde el caché. Una simulación con un caché de 500 respuestas y 5.000 preguntas distintas:</p>
+      <pre><code>import numpy as np
+from collections import OrderedDict
+
+def tasa_de_aciertos(pedidos, capacidad=500):
+    cache, aciertos = OrderedDict(), 0
+    for p in pedidos:
+        if p in cache:
+            aciertos += 1; cache.move_to_end(p)
+        else:
+            cache[p] = True
+            if len(cache) &gt; capacidad:
+                cache.popitem(last=False)     # saca el que hace más que no se usa
+    return aciertos / len(pedidos)
+
+rng = np.random.default_rng(0)
+distintas = 5000
+uniforme = rng.integers(0, distintas, 20000)
+pesos = 1 / np.arange(1, distintas + 1); pesos /= pesos.sum()   # ley de potencia (Zipf)
+concentrado = rng.choice(distintas, 20000, p=pesos)
+print(f"tráfico uniforme:     {tasa_de_aciertos(uniforme):.0%} de aciertos")
+print(f"tráfico concentrado:  {tasa_de_aciertos(concentrado):.0%} de aciertos")</code></pre>
+      <pre><code>Salida:
+tráfico uniforme:     10% de aciertos
+tráfico concentrado:  65% de aciertos</code></pre>
+      <p>Con preguntas repartidas al azar, el caché casi no sirve. Cuando pocas preguntas concentran mucho tráfico (lo típico en soporte y búsquedas), responde dos de cada tres. Antes de construirlo, mirá tus logs: ¿qué parte del tráfico se llevan las 100 preguntas más frecuentes?</p>
+      <p><strong>Cuándo no cachear:</strong> respuestas que dependen del usuario (su saldo, su pedido), datos que cambian seguido sin una forma de invalidar el caché, y conversaciones donde la respuesta depende del historial.</p>
+      <p>Por ejemplo, el asistente de una universidad recibía 30.000 consultas en la semana de inscripción, y el 40% eran variantes de 50 preguntas. Precalcularon esas 50 respuestas, revisadas por una persona, y las sirvieron por coincidencia exacta normalizada: bajaron el costo de esa semana a la mitad y las respuestas más pedidas quedaron verificadas.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -4782,6 +4823,7 @@ v8 {'copio': 3, 'edito': 1, 'regenero': 1} señal=+0.50</code></pre>
     'Con los logs de tu app (o 50 llamadas de prueba), calculá el costo promedio por tarea contando reintentos, y el costo por usuario típico y del 5% más intenso. Compará con lo que cobrarías y anotá cuánto bajan los números si activás caché en el system prompt.',
     'Definí un SLO para tu app (porcentaje de pedidos exitosos y latencia p95). Después simulá una caída del modelo principal haciendo que falle a propósito el 100% de las llamadas durante 2 minutos, y medí con y sin interruptor y respaldo cuántos pedidos salieron bien y cuánto esperaron.',
     'Registrá en tu app 3 señales implícitas (por ejemplo copiar, editar y regenerar) junto con la versión del prompt. Validá cada señal leyendo 20 casos y anotá si significa lo que pensabas. Pasá 10 casos con señal negativa a tus evals.',
+    'Tomá 1.000 preguntas de tus logs, normalizalas (minúsculas, sin signos ni espacios de más) y calculá qué porcentaje del tráfico se llevan las 50 más frecuentes. Armá 10 pares de preguntas parecidas con respuestas distintas y anotá con qué umbral de similitud un caché semántico las confundiría.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -4799,6 +4841,7 @@ v8 {'copio': 3, 'edito': 1, 'regenero': 1} señal=+0.50</code></pre>
     { t: 'Google — Site Reliability Engineering: Service Level Objectives', url: 'https://sre.google/sre-book/service-level-objectives/' },
     { t: 'Martin Fowler — CircuitBreaker', url: 'https://martinfowler.com/bliki/CircuitBreaker.html' },
     { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (feedback de usuarios)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
+    { t: 'Eugene Yan — Patterns for Building LLM-based Systems & Products (caching)', url: 'https://eugeneyan.com/writing/llm-patterns/' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -4852,6 +4895,11 @@ v8 {'copio': 3, 'edito': 1, 'regenero': 1} señal=+0.50</code></pre>
     { q: 'Querés usar "conversaciones más largas" como señal de que el chat funciona mejor. ¿Qué hacés antes?', opciones: ['Validar la señal leyendo casos: puede ser interés o que le costó conseguir lo que quería', 'Usarla directamente', 'Pedirle al modelo que alargue las respuestas', 'Descartar todas las señales implícitas'], correcta: 0, explicacion: 'Una señal ambigua puede apuntar al revés. Usarla directamente tienta porque es fácil de medir, pero podrías premiar justo lo que frustra al usuario.' },
     { q: 'Querés comparar la versión v7 y v8 del prompt con señales implícitas. ¿Qué tenés que registrar en cada evento?', opciones: ['Solo la acción del usuario', 'Solo la hora', 'La acción y la versión del prompt o del modelo que generó la respuesta', 'El nombre completo del usuario'], correcta: 2, explicacion: 'Sin la versión no podés atribuir la señal a un cambio. El nombre del usuario tienta para analizar por persona, pero no hace falta y suma datos personales sin necesidad.' },
     { q: 'Un usuario marcó una respuesta con pulgar abajo. En un buen ciclo de mejora, ¿qué termina pasando con ese caso?', opciones: ['Se borra', 'Se revisa, se clasifica el fallo y, si es representativo, se suma a las evals con la respuesta correcta', 'Se usa directo para fine-tuning sin revisar', 'Se le responde al usuario y nada más'], correcta: 1, explicacion: 'Revisar y sumarlo a las evals evita que el fallo vuelva. Usarlo directo para fine-tuning tienta por automático, pero sin revisar podés entrenar con etiquetas equivocadas.' },
+    { q: '¿En qué se diferencia cachear respuestas del prompt caching del proveedor?', opciones: ['Son lo mismo', 'El prompt caching guarda la respuesta', 'Cachear respuestas devuelve una respuesta guardada sin llamar al modelo; el prompt caching reutiliza el procesamiento del prefijo pero genera una respuesta nueva', 'Ninguno ahorra dinero'], correcta: 2, explicacion: 'Uno evita la llamada entera; el otro abarata la entrada. "Son lo mismo" tienta por el nombre, pero el prompt caching siempre genera una respuesta nueva.' },
+    { q: 'Tu caché semántico respondió a "¿cuánto cuesta el envío a Rosario?" con la respuesta guardada para Córdoba. ¿Qué falló?', opciones: ['El modelo', 'La conexión a internet', 'El tamaño del caché', 'El umbral de similitud: dos preguntas muy parecidas tenían respuestas distintas'], correcta: 3, explicacion: 'Los embeddings ven casi igual las dos preguntas. Culpar al modelo tienta, pero ni siquiera se lo llamó: el caché devolvió una respuesta ajena.' },
+    { q: 'En tus logs, las preguntas están repartidas casi al azar y pocas se repiten. ¿Conviene un caché de respuestas?', opciones: ['Sí, siempre conviene', 'Sí, uno semántico con umbral bajo', 'Probablemente no: la tasa de aciertos sería baja y no compensa mantenerlo', 'Sí, si es grande'], correcta: 2, explicacion: 'El caché rinde cuando pocas preguntas concentran el tráfico. Un umbral bajo tienta para subir los aciertos, pero empezarías a devolver respuestas equivocadas.' },
+    { q: 'Querés cachear la respuesta a "¿cuál es mi saldo?". ¿Qué problema hay?', opciones: ['Depende del usuario y cambia: devolverías el saldo de otra persona o uno viejo', 'Ninguno', 'Que la pregunta es corta', 'Que el caché se llena'], correcta: 0, explicacion: 'Las respuestas personales o que cambian no se cachean por texto. "Ninguno" tienta porque la pregunta se repite mucho, pero la respuesta es distinta para cada usuario.' },
+    { q: 'Una tienda genera un resumen de reseñas para cada producto. ¿Qué clave de caché conviene?', opciones: ['El texto de la pregunta del usuario', 'Ninguna', 'Similitud semántica con umbral bajo', 'El identificador del producto, recalculando cuando llegan reseñas nuevas'], correcta: 3, explicacion: 'El resumen depende del producto, no de cómo se pregunte. La similitud semántica tienta por flexible, pero acá la clave natural es el identificador.' },
   ],
 },
 {
