@@ -247,6 +247,7 @@ window.GLOSARIO = [
   { t: 'Evaluador en código', d: 'Chequeo escrito como programa (un assert) que verifica algo exacto de una respuesta: formato, campos, largo o contenido prohibido. Es rápido, gratis y determinista.', m: 'evals' },
   { t: 'Codificación abierta y axial', d: 'Método de análisis de errores: primero se escriben notas libres sobre qué falló en cada traza (abierta) y después se agrupan en categorías de fallo (axial) para contarlas.', m: 'evals' },
   { t: 'Saturación teórica', d: 'Punto del análisis de errores en el que leer trazas nuevas ya no revela tipos de fallo nuevos. Indica que podés dejar de leer.', m: 'evals' },
+  { t: 'Conjunto de prueba reservado', d: 'Casos de evaluación que no se miran mientras se itera un prompt o un modelo, y se usan solo para medir la versión final sin sesgo.', m: 'evals' },
   { t: 'Producción', d: 'Cuando una app ya la usan personas reales, a diferencia de las pruebas.', m: 'produccion' },
   { t: 'Deploy', d: 'Publicar una versión nueva de una app para que la usen los usuarios.', m: 'produccion' },
   { t: 'Logs', d: 'El registro escrito de lo que va pasando en una app, para poder revisarlo después.', m: 'produccion' },

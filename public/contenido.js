@@ -3687,6 +3687,7 @@ print(buscar("avisale al equipo por slack"))</code></pre>
     'Evaluar conversaciones de varios turnos: aprobar la conversación entera, anotar el primer fallo y probar con usuarios simulados o con pruebas N-1',
     'Escribir evaluadores en código por función y escenario, correrlos en cada cambio y reusarlos como controles en producción',
     'Hacer análisis de errores con codificación abierta y axial, anotando el primer fallo y leyendo hasta la saturación',
+    'Evitar sobreajustar un prompt a las propias evals separando casos de desarrollo y de prueba',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -4021,6 +4022,43 @@ tono                   1  (14%)</code></pre>
       <p><strong>¿Y el LLM?</strong> Puede ayudar, pero no reemplazarte: después de codificar vos 30 a 50 trazas, un LLM puede proponer agrupaciones de tus notas, que aceptás o corregís. Lo que no conviene es pedirle que lea las trazas y encuentre los fallos por vos: se pierde justamente lo que hace valioso el ejercicio, que vos entiendas cómo falla tu producto.</p>
       <p>Por ejemplo, un equipo arrancó con 5 categorías elegidas en una reunión ("alucinación", "tono", etc.). Al hacer codificación abierta sobre 120 trazas, la categoría más grande resultó ser una que nadie había listado: el asistente respondía bien, pero sobre otro producto con nombre parecido.</p>
     ` },
+    { titulo: 'No te engañes con tus propias evals: desarrollo, prueba y la trampa de elegir al mejor', html: `
+      <p class="idea">Pensalo así: si para estudiar usás siempre el mismo examen de práctica, al final lo sacás perfecto, pero eso no dice cuánto sabés. Con los prompts pasa igual: si ajustás el prompt mirando una y otra vez los mismos 50 casos, terminás optimizando para esos 50, no para tus usuarios.</p>
+      <p><strong>La trampa de elegir al mejor.</strong> Cada medición con pocos casos tiene ruido. Si probás muchas variantes y te quedás con la que mejor salió, elegís en parte a la que tuvo <em>más suerte</em>. Una simulación: 30 variantes de un prompt que en realidad aciertan todas el 80%, medidas con 50 casos:</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(3)
+VERDAD = 0.80                     # todas las variantes del prompt aciertan, en realidad, el 80%
+variantes, n_dev, n_test = 30, 50, 300
+
+dev = rng.binomial(n_dev, VERDAD, variantes) / n_dev       # lo que mide cada variante en dev
+mejor = np.argmax(dev)
+test = rng.binomial(n_test, VERDAD) / n_test                # la elegida, medida en test nuevo
+
+print(f"variantes probadas: {variantes}")
+print(f"mejor en dev:  {dev[mejor]:.0%}")
+print(f"esa misma en test: {test:.0%}")</code></pre>
+      <pre><code>Salida:
+variantes probadas: 30
+mejor en dev:  94%
+esa misma en test: 77%</code></pre>
+      <p>Ninguna variante era mejor que otra, pero "la ganadora" mostraba 94%. En casos nuevos, sale lo que realmente es (alrededor de 80%). Si hubieras anunciado el 94%, te habrías equivocado por 17 puntos.</p>
+      <p><strong>La solución: separar los casos.</strong> Es la práctica estándar de machine learning (el curso de Google la explica con conjuntos de entrenamiento, validación y prueba), aplicada a prompts:</p>
+      <table>
+        <tr><th>Conjunto</th><th>Para qué</th><th>Regla</th></tr>
+        <tr><td>Desarrollo (dev)</td><td>Iterar: probar variantes, leer fallos, ajustar</td><td>Lo mirás todo lo que quieras</td></tr>
+        <tr><td>Prueba (test)</td><td>Medir la versión final</td><td>Lo usás pocas veces y no ajustás nada mirándolo</td></tr>
+      </table>
+      <p>La guía de evals de Hamel Husain y Shreya Shankar recomienda lo mismo para calibrar jueces LLM: separar los ejemplos en entrenamiento, desarrollo y prueba, y si el resultado en prueba es mucho peor que en desarrollo, sospechar que sobreajustaste; en ese caso, volver a iterar y reservar un conjunto de prueba <strong>nuevo, sin tocar</strong>, para el control final.</p>
+      <p><strong>Reglas prácticas:</strong></p>
+      <ul>
+        <li>Cuantas más variantes probás, más casos necesitás para que "la mejor" no sea solo suerte.</li>
+        <li>Si mirás un caso de prueba para arreglar el prompt, ese caso pasa a ser de desarrollo.</li>
+        <li>Renová el conjunto de prueba cada tanto con casos nuevos de producción.</li>
+        <li>Guardá qué versión del dataset usaste en cada medición, para comparar manzanas con manzanas.</li>
+      </ul>
+      <p>Por ejemplo, un equipo iteró su prompt 40 veces contra los mismos 60 casos hasta llegar a 97%. En producción, la tasa de reclamos no cambió. Al medirlo con 300 casos nuevos dio 84%, apenas 2 puntos por encima de la versión original. Desde entonces reservan un conjunto de prueba que nadie mira hasta el final.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -4035,6 +4073,7 @@ tono                   1  (14%)</code></pre>
     'Tomá 10 conversaciones de varios turnos de tu bot (reales o simuladas), poné aprobado o desaprobado a cada una y anotá el primer fallo de las desaprobadas. Después armá 5 pruebas N-1 con esos fallos y medí cuántas pasan antes y después de tu arreglo.',
     'Elegí una función de tu app, dividila en 3 escenarios y escribí al menos 2 chequeos en código por escenario. Corrélos contra 20 respuestas reales y anotá cuántos fallos atraparon y cuánto tardó la corrida.',
     'Leé 100 trazas de tu sistema y escribí una nota libre del primer fallo de cada una. Agrupalas en categorías, contá cuántas hay de cada una y anotá en qué traza dejaron de aparecer categorías nuevas.',
+    'Separá tus casos de evaluación en desarrollo (60%) y prueba (40%). Iterá tu prompt solo mirando desarrollo, al menos 5 versiones, y al final medí la versión elegida en prueba. Anotá la diferencia entre los dos números.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -4054,6 +4093,8 @@ tono                   1  (14%)</code></pre>
     { t: 'Hamel Husain — Evals FAQ: cómo depurar conversaciones de varios turnos', url: 'https://hamel.dev/blog/posts/evals-faq/how-do-i-debug-multi-turn-conversation-traces.html' },
     { t: 'Hamel Husain — Your AI Product Needs Evals (niveles de evaluación y unit tests)', url: 'https://hamel.dev/blog/posts/evals/' },
     { t: 'Hamel Husain y Shreya Shankar — LLM Evals: Frequently Asked Questions', url: 'https://hamel.dev/blog/posts/evals-faq/' },
+    { t: 'Hamel Husain y Shreya Shankar — LLM Evals FAQ (dev y test para jueces)', url: 'https://hamel.dev/blog/posts/evals-faq/' },
+    { t: 'Google ML Crash Course — Dividing the original dataset', url: 'https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -4107,6 +4148,11 @@ tono                   1  (14%)</code></pre>
     { q: 'Leíste 100 trazas y en las últimas 20 aparecieron 3 tipos de fallo nuevos. ¿Qué hacés?', opciones: ['Terminar: ya leíste 100', 'Seguir leyendo: todavía no llegaste a la saturación', 'Borrar esos 3 tipos', 'Empezar de cero'], correcta: 1, explicacion: 'Si siguen apareciendo fallos nuevos, no alcanzaste la saturación. Terminar en 100 tienta porque es el número recomendado, pero es un mínimo, no una meta.' },
     { q: 'Querés ahorrar tiempo en el análisis de errores con un LLM. ¿Qué uso es el recomendado?', opciones: ['Que lea todas las trazas y te diga los fallos', 'Que decida qué es un fallo', 'No usarlo nunca', 'Que proponga agrupaciones de tus notas después de que vos codificaste 30 a 50 trazas'], correcta: 3, explicacion: 'Agrupar tus notas acelera sin perder tu comprensión. Que lea todo por vos tienta por rápido, pero perdés lo más valioso: entender cómo falla tu producto.' },
     { q: 'Tres personas del equipo no se ponen de acuerdo sobre si una respuesta cuenta como fallo. ¿Qué recomienda la guía?', opciones: ['Que decida una persona experta que conoce a los usuarios (un dictador benevolente), escuchando a los demás', 'Votar cada caso', 'Descartar los casos dudosos', 'Pedirle al modelo que decida'], correcta: 0, explicacion: 'Un responsable con criterio de dominio mantiene la definición coherente. Votar tienta por democrático, pero lleva a criterios que cambian según quién vote ese día.' },
+    { q: 'Probaste 30 variantes de tu prompt con los mismos 50 casos y la mejor dio 94%. ¿Qué esperás en casos nuevos?', opciones: ['94% o más', 'Exactamente 94%', 'Probablemente menos: elegir la mejor entre muchas con pocos casos favorece a la que tuvo suerte', '0%'], correcta: 2, explicacion: 'Es la trampa de elegir al mejor. "94% o más" tienta porque es lo que mediste, pero parte de ese número es ruido a tu favor.' },
+    { q: '¿Para qué sirve reservar un conjunto de prueba que no mirás mientras iterás?', opciones: ['Para tener más datos de entrenamiento', 'Para que las evals corran más rápido', 'Para usarlo en el system prompt', 'Para medir la versión final con casos que no influyeron en tus decisiones'], correcta: 3, explicacion: 'Si no influyó en tus decisiones, mide de verdad. Más datos de entrenamiento tienta, pero justamente la idea es no usarlos para ajustar.' },
+    { q: 'Mientras iterabas, abriste 5 casos del conjunto de prueba para ver por qué fallaban y ajustaste el prompt. ¿Qué hacés con esos casos?', opciones: ['Nada, siguen siendo de prueba', 'Los borrás', 'Los pasás a desarrollo, porque ya influyeron en tus decisiones', 'Los duplicás'], correcta: 2, explicacion: 'Un caso que usaste para ajustar ya no mide de forma independiente. Dejarlos en prueba tienta para no achicarla, pero inflarían el resultado final.' },
+    { q: 'Tu juez LLM da 95% de acuerdo con humanos en desarrollo y 78% en prueba. ¿Qué concluís?', opciones: ['Que probablemente sobreajustaste el juez a los casos de desarrollo', 'Que la prueba está mal', 'Que el juez es excelente', 'Que hay que promediar los dos'], correcta: 0, explicacion: 'Una caída grande entre desarrollo y prueba es la señal típica de sobreajuste. Promediar tienta como término medio, pero esconde el problema en vez de resolverlo.' },
+    { q: 'Querés comparar la versión de hoy con la de hace tres meses, pero el dataset de evals cambió en el medio. ¿Qué te falta?', opciones: ['Nada', 'Haber guardado qué versión del dataset usaste en cada medición, para comparar con los mismos casos', 'Un modelo más grande', 'Más temperatura'], correcta: 1, explicacion: 'Sin versionar el dataset, las diferencias pueden venir de los casos y no del prompt. "Nada" tienta porque los números se ven comparables, pero miden cosas distintas.' },
   ],
 },
 {
