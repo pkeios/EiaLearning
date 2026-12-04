@@ -551,6 +551,7 @@ srv.shutdown()</code></pre>
     'Explicar qué columnas usa un modelo tabular con importancia por permutación y SHAP, y usarlas para detectar fugas y sesgos',
     'Comprobar si las probabilidades de un modelo son confiables con curvas de calibración y el Brier, y calibrarlas cuando se usan para decidir',
     'Detectar comportamientos raros sin etiquetas con Isolation Forest, eligiendo umbral y columnas y revisando las falsas alarmas',
+    'Crear features derivadas con sentido para datos tabulares, evitando información del futuro y fugas en el preprocesamiento',
   ],
   lecciones: [
     { titulo: 'Qué es aprender a partir de datos', html: `
@@ -1040,6 +1041,52 @@ fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
       <p><strong>Cuándo alcanza con reglas:</strong> si sabés exactamente qué es raro ("más de 1.000 pedidos por hora"), una regla es más simple y explicable. La detección de anomalías rinde cuando lo raro es una <em>combinación</em> de cosas o algo que todavía no imaginaste.</p>
       <p>Por ejemplo, una plataforma con un asistente de código tenía topes por usuario, pero igual le llegó una factura inesperada. Un Isolation Forest sobre pedidos, tokens y horario marcó 12 cuentas que hacían pocos pedidos, siempre de madrugada y con contextos enormes: alguien estaba usando cuentas gratuitas para procesar documentos en lote.</p>
     ` },
+    { titulo: 'Ingeniería de features: darle al modelo columnas con sentido', html: `
+      <p class="idea">Pensalo así: si le das a alguien la fecha de alta y la fecha de la última compra de un cliente, tiene que hacer cuentas para darse cuenta de que hace cuatro meses no compra. Si le das directamente "120 días sin comprar", lo ve al instante. A un modelo le pasa lo mismo, y muchas veces no puede hacer esa cuenta solo.</p>
+      <p>En datos tabulares, el mayor salto de rendimiento suele venir de las <strong>columnas</strong>, no del algoritmo. La ingeniería de features es transformar los datos crudos en variables que reflejen lo que importa para el problema.</p>
+      <p><strong>Un ejemplo:</strong> predecir bajas de clientes con fechas absolutas versus con columnas derivadas. Cada cliente se midió en un día distinto, como pasa en datos reales:</p>
+      <pre><code>import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(0)
+n = 4000
+hoy = 20_000 + rng.integers(0, 1500, n)                 # día en que se midió cada cliente (cambia por fila)
+alta = hoy - rng.integers(30, 2000, n)                  # día en que se dio de alta
+ultima = np.minimum(hoy, alta + rng.integers(0, 2000, n))   # día de la última compra
+compras = rng.poisson(8, n) + 1
+gasto = compras * rng.gamma(5, 20, n)
+dias_sin = hoy - ultima
+prob = 1 / (1 + np.exp(-(dias_sin / 120 - 1 - ((gasto / compras) - 100) / 15)))
+baja = rng.random(n) &lt; prob
+
+crudas = np.column_stack([alta, ultima, compras, gasto])
+derivadas = np.column_stack([dias_sin, gasto / compras, (hoy - alta) / 30])
+for nombre, X in [("columnas crudas", crudas), ("columnas derivadas", derivadas)]:
+    modelo = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))   # escala dentro de cada fold
+    auc = cross_val_score(modelo, X, baja, cv=5, scoring="roc_auc").mean()
+    print(f"{nombre:&lt;19} AUC={auc:.3f}")</code></pre>
+      <pre><code>Salida:
+columnas crudas     AUC=0.877
+columnas derivadas  AUC=0.953</code></pre>
+      <p>Las fechas absolutas ("día 21.340") no significan nada por sí solas: lo que importa es <strong>cuánto tiempo pasó</strong> desde cada evento hasta el momento de la predicción. Con los mismos datos de origen y el mismo modelo, el AUC pasó de 0,877 a 0,953.</p>
+      <table>
+        <tr><th>Dato crudo</th><th>Feature útil</th></tr>
+        <tr><td>Fecha de la última compra</td><td>Días desde la última compra</td></tr>
+        <tr><td>Gasto total y cantidad de compras</td><td>Ticket promedio (gasto / compras)</td></tr>
+        <tr><td>Fecha y hora de cada pedido</td><td>Día de la semana, hora, si es feriado</td></tr>
+        <tr><td>Lista de pedidos del último año</td><td>Pedidos en los últimos 30 y 90 días, y su tendencia</td></tr>
+        <tr><td>Categoría con muchos valores</td><td>Agrupar los poco frecuentes en "otros"</td></tr>
+      </table>
+      <p><strong>Dos trampas:</strong></p>
+      <ul>
+        <li><strong>Usar información del futuro.</strong> Cada feature se calcula con datos disponibles <em>en el momento de la predicción</em>. "Cantidad de reclamos en el mes" para predecir una baja que ocurrió a mitad de ese mes es una fuga.</li>
+        <li><strong>Preparar los datos con todo el dataset.</strong> La documentación de scikit-learn advierte que ajustar transformaciones (escalar, seleccionar columnas, codificar) sobre todos los datos antes de separar filtra información de test. Usá un <code>Pipeline</code>, que las ajusta dentro de cada fold, como en el ejemplo.</li>
+      </ul>
+      <p>Por ejemplo, un modelo de demanda de una cadena de farmacias usaba la fecha como un número y fallaba en cada feriado. Agregaron día de la semana, si era feriado y las ventas de la misma semana del año anterior: el error de pronóstico bajó un tercio sin cambiar el algoritmo.</p>
+    ` },
   ],
   practica: [
     'Con scikit-learn y el dataset Titanic (o cualquiera de Kaggle), entrená una regresión logística y un random forest. Compará accuracy, precision, recall y F1 en test.',
@@ -1052,6 +1099,7 @@ fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
     'Entrená un gradient boosting en un dataset tabular, calculá la importancia por permutación en test con 10 repeticiones y comparala con la importancia por impureza del modelo. Anotá las 3 columnas principales de cada método y explicá en dos líneas por qué difieren.',
     'Entrená un clasificador (por ejemplo un gradient boosting) y graficá o imprimí su curva de calibración en test con 10 grupos. Calibralo con sigmoid y con isotonic, y anotá en una tabla el AUC y el Brier de las 3 versiones.',
     'Armá una tabla de tus logs por usuario y día con 3 columnas (pedidos, tokens promedio, costo). Entrená un Isolation Forest, revisá los 20 casos con puntaje más bajo y anotá cuántos eran realmente raros y cuántos falsas alarmas.',
+    'Tomá un dataset tabular con fechas, entrená un modelo con las columnas crudas y medí el AUC con validación cruzada dentro de un Pipeline. Agregá 3 features derivadas (tiempo desde un evento, una proporción y un conteo reciente) y anotá cuánto cambia el resultado.',
   ],
   recursos: [
     { t: 'Guía de usuario de scikit-learn', url: 'https://scikit-learn.org/stable/user_guide.html' },
@@ -1072,6 +1120,8 @@ fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
     { t: 'Lundberg y Lee — A Unified Approach to Interpreting Model Predictions (SHAP)', url: 'https://arxiv.org/abs/1705.07874' },
     { t: 'scikit-learn — Probability calibration', url: 'https://scikit-learn.org/stable/modules/calibration.html' },
     { t: 'scikit-learn — Novelty and Outlier Detection (Isolation Forest)', url: 'https://scikit-learn.org/stable/modules/outlier_detection.html' },
+    { t: 'scikit-learn — Common pitfalls and recommended practices (fugas en el preprocesamiento)', url: 'https://scikit-learn.org/stable/common_pitfalls.html' },
+    { t: 'scikit-learn — Preprocessing data', url: 'https://scikit-learn.org/stable/modules/preprocessing.html' },
   ],
   quiz: [
     { q: 'Tu modelo tiene 99% de accuracy en train y 70% en test. ¿Qué pasa probablemente?', opciones: ['Underfitting', 'Overfitting', 'Data leakage en train', 'El modelo es perfecto'], correcta: 1, explicacion: 'Gran diferencia entre train y test es la firma del overfitting: memorizó en lugar de generalizar. Underfitting tienta porque el 70% parece bajo, pero con underfitting el modelo también rendiría mal en train, y acá tiene 99%.' },
@@ -1132,6 +1182,11 @@ fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
     { q: 'Tu Isolation Forest con contamination=0.01 marcó 5 usuarios en 500, y 2 parecen normales. ¿Qué pasa?', opciones: ['El modelo está roto', 'Hay que borrar esos 2 usuarios', 'Hay que agregar más árboles', 'contamination le dice qué proporción marcar, así que siempre marca alrededor del 1% aunque no haya tantos raros'], correcta: 3, explicacion: 'El umbral se ajusta para marcar esa proporción. Pensar que el modelo está roto tienta, pero hizo exactamente lo que se le pidió.' },
     { q: 'El modelo marca un usuario como anomalía. ¿Qué hacés?', opciones: ['Mandarlo a revisión o generar una alerta, porque siempre hay falsas alarmas', 'Bloquearlo automáticamente', 'Ignorarlo', 'Borrar sus datos'], correcta: 0, explicacion: 'Una anomalía es algo distinto, no necesariamente algo malo. Bloquear automáticamente tienta por seguro, pero castigarías a usuarios legítimos que solo usan el producto distinto.' },
     { q: 'Sabés exactamente que un problema es "más de 1.000 pedidos por hora". ¿Qué usás?', opciones: ['Isolation Forest', 'Una regla simple con ese umbral: más clara y fácil de explicar', 'Un modelo de deep learning', 'Un LLM juez'], correcta: 1, explicacion: 'Si sabés qué buscar, una regla alcanza. Isolation Forest tienta por más sofisticado, pero rinde cuando lo raro es una combinación o algo que no anticipaste.' },
+    { q: 'Tu modelo de bajas usa la fecha de la última compra como número (días desde 1970) y rinde poco. ¿Qué feature agregás?', opciones: ['La misma fecha en otro formato', 'Días desde la última compra hasta el momento de la predicción', 'El año de la compra', 'Ninguna, cambiás de algoritmo'], correcta: 1, explicacion: 'Lo que importa es cuánto tiempo pasó. Cambiar de algoritmo tienta, pero la información útil no está en la columna tal como está.' },
+    { q: 'Querés predecir si un cliente se va a dar de baja y pensás usar "reclamos del mes" en el que se dio de baja. ¿Qué problema hay?', opciones: ['Usa información del futuro: en el momento de predecir, ese mes todavía no terminó', 'Ninguno', 'Que es una columna categórica', 'Que tiene pocos valores'], correcta: 0, explicacion: 'Las features tienen que existir en el momento de la predicción. "Ninguno" tienta porque el modelo rinde muy bien en test, justamente por la fuga.' },
+    { q: 'Escalaste todas las columnas con la media de todo el dataset y después hiciste validación cruzada. ¿Qué advierte scikit-learn?', opciones: ['Que es la forma correcta', 'Que hay que escalar dos veces', 'Que es una fuga leve: el preprocesamiento tiene que ajustarse dentro de cada fold, por ejemplo con un Pipeline', 'Que no hace falta escalar nunca'], correcta: 2, explicacion: 'Los datos de test influyeron en la media. "La forma correcta" tienta porque es lo más común en tutoriales, pero filtra información.' },
+    { q: 'Tenés el gasto total y la cantidad de compras de cada cliente. ¿Qué feature derivada suele aportar?', opciones: ['La suma de las dos', 'El gasto al cuadrado', 'La cantidad de compras al revés', 'El ticket promedio: gasto dividido compras'], correcta: 3, explicacion: 'Una proporción con sentido de negocio resume el comportamiento. La suma tienta por simple, pero mezcla pesos y unidades sin significado.' },
+    { q: 'Un modelo de demanda falla siempre en feriados. ¿Qué agregás?', opciones: ['Una feature que indique si el día es feriado, y el día de la semana', 'Más árboles', 'Más datos del mismo tipo', 'Una red más profunda'], correcta: 0, explicacion: 'Si el modelo no sabe que es feriado, no puede aprender su efecto. Más árboles tienta, pero sin esa columna ningún algoritmo lo ve.' },
   ],
 },
 {

@@ -172,6 +172,7 @@ window.GLOSARIO = [
   { t: 'SHAP', d: 'Método que explica una predicción repartiendo la diferencia con el valor promedio entre las columnas; las contribuciones suman exactamente esa diferencia.', m: 'ml-clasico' },
   { t: 'Brier score', d: 'Error cuadrático medio entre las probabilidades predichas y lo que pasó (0 o 1). Más bajo es mejor; refleja a la vez si el modelo ordena bien y si está calibrado.', m: 'ml-clasico' },
   { t: 'Detección de anomalías', d: 'Técnica que aprende cómo son los datos normales y marca los que se apartan, sin necesitar ejemplos etiquetados de lo raro. Isolation Forest es un método común.', m: 'ml-clasico' },
+  { t: 'Ingeniería de features', d: 'Transformar los datos crudos en columnas que reflejen lo que importa para el problema (tiempo desde un evento, proporciones, conteos recientes), calculadas solo con información disponible al predecir.', m: 'ml-clasico' },
   { t: 'Red neuronal', d: 'Modelo hecho de capas que transforman números una tras otra. Ajustando sus pesos aprende tareas como reconocer fotos o escribir texto.', m: 'deep-learning' },
   { t: 'Capa', d: 'Cada paso de una red neuronal: recibe una lista de números y devuelve otra, transformada.', m: 'deep-learning' },
   { t: 'Learning rate', d: 'El tamaño de cada corrección durante el entrenamiento. Muy grande, el modelo se pasa de largo; muy chico, tarda una eternidad.', m: 'deep-learning' },
