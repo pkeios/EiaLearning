@@ -4237,6 +4237,7 @@ Fecha clave: obligaciones de alto riesgo (Anexo III) desde el 2 de diciembre de 
     'Configurar una sesión de voz a voz (server_vad, semantic_vad e interrupciones) y elegir entre ella y la cascada según el caso',
     'Mejorar el STT en palabras propias, idiomas y acentos con contexto, palabras clave e idiomas esperados, y validar el resultado contra datos conocidos',
     'Decidir cuándo derivar a una persona y hacer una transferencia tibia con un resumen que evite que el cliente repita todo',
+    'Grabar y transcribir llamadas con avisos, sin guardar datos de tarjeta y tratando la voz como dato personal sensible',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -4477,6 +4478,32 @@ Por qué deriva: el reintegro supera lo que el agente puede aprobar
       <p><strong>5. Medir las derivaciones.</strong> Registrá cuántas llamadas se derivan, por qué motivo y si la persona tuvo que volver a pedir datos. Las derivaciones son la mejor lista de qué le falta aprender al agente: si el 30% deriva por "cambio de plan", esa es la próxima herramienta a construir.</p>
       <p>Por ejemplo, un agente de una prepaga pedía repetir la consulta una y otra vez cuando no entendía, y muchos clientes cortaban. Con la regla de ofrecer una persona después de dos fallos y un resumen con la identidad ya verificada, bajaron los abandonos y el tiempo de atención de cada derivación.</p>
     ` },
+    { titulo: 'Grabar y transcribir con cuidado: avisos, tarjetas y la voz como dato personal', html: `
+      <p class="idea">Pensalo así: una llamada grabada es como una carpeta con el DNI, la tarjeta y la voz de una persona, guardada para siempre. Un agente de voz genera una de esas carpetas por cada llamada. Hay que decidir qué se guarda, cuánto tiempo y quién lo ve, antes de que pase algo.</p>
+      <p>En producción viste cómo minimizar y enmascarar datos personales. La voz suma tres problemas propios:</p>
+      <p><strong>1. Avisar que se graba.</strong> En muchos países la ley exige avisar que la llamada se graba y, en algunos casos, pedir consentimiento. Además, el usuario tiene que saber que habla con un agente de IA. Un mensaje al principio resuelve las dos cosas: "Hola, soy el asistente virtual de la empresa. Esta llamada se graba para mejorar el servicio". Las reglas cambian por país: definilo con quien lleva lo legal.</p>
+      <p><strong>2. Datos de tarjeta: no se guardan.</strong> La guía del PCI Security Standards Council (el organismo de las normas de seguridad de tarjetas) para pagos por teléfono recuerda que el <strong>código de seguridad</strong> de la tarjeta no se puede guardar después de autorizar el pago, ni siquiera cifrado. En una llamada grabada y transcripta, ese código queda en el audio y en el texto. Opciones:</p>
+      <ul>
+        <li><strong>Pausa automática</strong> de la grabación y de la transcripción durante el pago (no depende de que alguien se acuerde de pausar).</li>
+        <li><strong>Sacar el pago de la voz:</strong> mandar un link de pago por SMS o pasar a un sistema de teclado (tonos) que no llega al agente.</li>
+        <li><strong>Enmascarar</strong> los números de tarjeta en las transcripciones antes de guardarlas o mandarlas a logs y evals.</li>
+      </ul>
+      <p><strong>3. La voz puede ser un dato biométrico.</strong> El reglamento europeo de protección de datos (RGPD) define los datos biométricos como los que permiten identificar de forma única a una persona por sus características físicas o de comportamiento, y los trata como una categoría especial cuando se usan para identificarla. Una "huella de voz" para reconocer al cliente entra ahí. Si tu sistema identifica personas por la voz, necesitás una base legal fuerte y protección extra; si no la necesitás, no la generes.</p>
+      <table>
+        <tr><th>Qué se guarda</th><th>Recomendación</th></tr>
+        <tr><td>Audio de la llamada</td><td>Solo si hace falta; con retención corta (por ejemplo, 30 días) y acceso restringido</td></tr>
+        <tr><td>Transcripción</td><td>Con tarjetas, documentos y teléfonos enmascarados antes de guardarla</td></tr>
+        <tr><td>Datos de pago</td><td>Nunca en el audio ni en el texto: pausa automática o canal aparte</td></tr>
+        <tr><td>Huella de voz</td><td>No generarla, salvo que identificar por voz sea imprescindible y legal</td></tr>
+      </table>
+      <pre><code>import re
+def enmascarar(texto):
+    texto = re.sub(r"\\b\\d(?:[ -]?\\d){12,18}\\b", "[TARJETA]", texto)   # números de tarjeta
+    texto = re.sub(r"\\b\\d{7,8}\\b", "[DOCUMENTO]", texto)              # DNI
+    return texto</code></pre>
+      <p>Las expresiones regulares atrapan los casos comunes pero no todos (por ejemplo, números dictados en palabras: "cuatro cinco siete..."): por eso conviene sumar un detector de datos personales y revisar una muestra.</p>
+      <p>Por ejemplo, un agente de cobranzas guardaba audios y transcripciones completas por tiempo indefinido, con códigos de seguridad dictados por los clientes. Pasaron el pago a un link por SMS, enmascararon las transcripciones y bajaron la retención del audio a 30 días.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -4487,6 +4514,7 @@ Por qué deriva: el reintegro supera lo que el agente puede aprobar
     'Armá una sesión de voz a voz y probá server_vad con silence_duration_ms en 300 y en 800, y después semantic_vad. En 10 frases con pausas a mitad, anotá cuántas veces el agente te cortó con cada configuración.',
     'Grabá 15 frases con nombres de productos, siglas y números de tu dominio, transcribilas sin pistas y con contexto, palabras clave e idioma fijo. Calculá el WER de cada versión y contá cuántos nombres propios salieron bien.',
     'Escribí las reglas de derivación de tu agente y la plantilla del resumen. Probá 10 llamadas simuladas (3 con pedido explícito de una persona, 3 fuera de alcance y 4 normales) y anotá en cuántas derivó cuando correspondía y en cuántas el resumen tenía todo lo necesario.',
+    'Tomá 20 transcripciones de prueba que incluyan tarjetas, DNI y teléfonos (dictados en números y en palabras), pasalas por tu función de enmascarado y anotá cuántos datos quedaron sin tapar. Agregá una regla o un detector para los que fallaron y volvé a medir.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -4501,6 +4529,8 @@ Por qué deriva: el reintegro supera lo que el agente puede aprobar
     { t: 'OpenAI — Speech to text: contexto, palabras clave e idiomas en la transcripción', url: 'https://developers.openai.com/api/docs/guides/speech-to-text' },
     { t: 'LiveKit — Transferencia tibia (warm transfer) con resumen para el operador', url: 'https://docs.livekit.io/telephony/features/transfers/warm' },
     { t: 'Twilio — Cómo diseñar el pase de un agente de IA a una persona sin perder el contexto', url: 'https://www.twilio.com/en-us/blog/insights/ai-to-human-handoff-context' },
+    { t: 'PCI SSC — Protecting Telephone-Based Payment Card Data (PDF)', url: 'https://listings.pcisecuritystandards.org/documents/Protecting_Telephone_Based_Payment_Card_Data_v3-0_nov_2018.pdf' },
+    { t: 'RGPD — Artículo 9: categorías especiales de datos personales', url: 'https://gdpr-info.eu/art-9-gdpr/' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -4544,6 +4574,11 @@ Por qué deriva: el reintegro supera lo que el agente puede aprobar
     { q: '¿Qué diferencia a una transferencia tibia de una fría?', opciones: ['La tibia es más barata', 'En la tibia, la persona que atiende recibe antes un resumen, así el cliente no repite todo', 'La fría es más rápida y siempre conviene', 'No hay diferencia'], correcta: 1, explicacion: 'El resumen previo es lo que evita repetir. La fría tienta porque conecta antes, pero el tiempo que ahorra se pierde cuando el cliente vuelve a contar todo.' },
     { q: 'Tu agente deriva, pero la persona que atiende siempre vuelve a pedir DNI y datos de la tarjeta. ¿Qué le falta al resumen?', opciones: ['El ánimo del cliente', 'La hora de la llamada', 'La duración de la llamada', 'Que diga que la identidad ya está verificada y con qué datos'], correcta: 3, explicacion: 'Si el resumen marca la identidad como verificada, la persona no tiene que repetir ese paso. El ánimo tienta porque también va en el resumen, pero no evita volver a pedir los datos.' },
     { q: 'Medís las derivaciones y el 30% es por "cambio de plan", algo que el agente no puede hacer. ¿Qué concluís?', opciones: ['Que hay que prohibir las derivaciones', 'Que los clientes se equivocan', 'Que la próxima herramienta para construirle al agente es la de cambio de plan', 'Que hay que cambiar de modelo'], correcta: 2, explicacion: 'Los motivos de derivación muestran qué le falta al agente. Cambiar de modelo tienta, pero el problema no es entender: es que no tiene una herramienta para hacerlo.' },
+    { q: 'Tu agente de voz toma pagos por teléfono y las llamadas se graban y transcriben completas. ¿Qué problema tenés?', opciones: ['Ninguno, si el archivo está cifrado', 'Que el audio pesa mucho', 'Que el código de seguridad de la tarjeta queda guardado, y no se puede guardar después de autorizar el pago', 'Que la transcripción tarda más'], correcta: 2, explicacion: 'La guía de PCI recuerda que ese código no se guarda después de autorizar, ni siquiera cifrado. "Si está cifrado no hay problema" tienta, pero el cifrado no cambia esa prohibición.' },
+    { q: 'Querés que los datos de tarjeta no queden en las grabaciones. ¿Qué opción es más confiable?', opciones: ['Pedirle al cliente que hable bajito', 'Que una persona se acuerde de pausar la grabación a mano', 'Grabar igual y borrar después', 'Pausa automática durante el pago o sacar el pago de la voz con un link por SMS'], correcta: 3, explicacion: 'Lo automático o el canal aparte no dependen de que alguien se acuerde. La pausa manual tienta por simple, pero un olvido deja la tarjeta grabada.' },
+    { q: 'Tu función de enmascarado tapa los números de tarjeta escritos con dígitos, pero en una transcripción aparece "cuatro cinco siete dos...". ¿Qué concluís?', opciones: ['Que hay que sumar un detector de datos personales y revisar muestras, porque las expresiones regulares no atrapan todo', 'Que está todo bien', 'Que hay que dejar de transcribir', 'Que el STT funciona mal'], correcta: 0, explicacion: 'Los números dictados en palabras se escapan de una regla de dígitos. Que el STT funciona mal tienta, pero transcribió bien: el problema es la regla de enmascarado.' },
+    { q: 'Marketing propone generar una "huella de voz" de cada cliente para reconocerlo en futuras llamadas. ¿Qué le advertís?', opciones: ['Que es un dato común, sin cuidados especiales', 'Que identificar por la voz es un dato biométrico, en el RGPD una categoría especial: necesita base legal fuerte y protección extra, y si no es imprescindible, mejor no generarla', 'Que solo importa si la llamada es larga', 'Que se puede si el cliente no se queja'], correcta: 1, explicacion: 'Usar la voz para identificar a alguien es dato biométrico especialmente protegido. "Un dato común" tienta porque la voz se escucha en cualquier llamada, pero la huella sirve para identificar y eso cambia todo.' },
+    { q: '¿Qué conviene decir al inicio de la llamada de un agente de voz?', opciones: ['Nada, para no espantar al cliente', 'Solo el nombre de la empresa', 'Un mensaje que avise que es un asistente virtual y que la llamada se graba, según las reglas de cada país', 'Los términos y condiciones completos'], correcta: 2, explicacion: 'Avisar que es IA y que se graba es transparencia básica y muchas veces obligación legal. No decir nada tienta para que la charla fluya, pero esconde dos cosas que el usuario tiene derecho a saber.' },
   ],
 },
 {
