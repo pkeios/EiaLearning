@@ -2046,6 +2046,7 @@ Mejor:
     'Implementar streaming robusto: eventos, argumentos de herramientas parciales, errores a mitad del stream y arquitectura web',
     'Hacer muchas llamadas en paralelo con un tope de concurrencia, manejar el error 429 según su causa y contar tokens antes de mandar',
     'Contar tokens antes de llamar y registrar el uso real después, para controlar contexto, límites y costo',
+    'Usar herramientas del servidor como la búsqueda web, con citas, límites de uso, filtros de dominio y control de costo',
   ],
   lecciones: [
     { titulo: 'Anatomía de una llamada', html: `
@@ -2347,6 +2348,38 @@ con caché: 0.0109 USD
       <p><strong>3. Qué mirar en el tablero:</strong> costo por pedido y por usuario, la proporción de tokens leídos de caché, y los pedidos más caros. Casi siempre, el 10% de los pedidos más largos se lleva una parte grande de la cuenta.</p>
       <p>Por ejemplo, un equipo vio que la factura se había triplicado en un mes. Con el <code>usage</code> en los logs encontraron la causa en una tarde: un cambio había puesto la fecha y hora al principio del system prompt, y eso rompía la caché en cada pedido.</p>
     ` },
+    { titulo: 'Herramientas del servidor: búsqueda web y otras que corre el proveedor', html: `
+      <p class="idea">Pensalo así: hay herramientas que tenés que traer vos (tu taladro) y otras que ya vienen con el lugar donde trabajás (el ascensor del edificio). Con las primeras te encargás de todo; con las segundas solo decís a qué piso vas. Las <strong>herramientas del servidor</strong> son el ascensor: las ejecuta el proveedor, no tu código.</p>
+      <p>Con las herramientas que viste hasta ahora (las "del cliente"), el modelo pide una llamada, <em>tu</em> código la ejecuta y le devuelve el resultado. Con las del servidor, como la <strong>búsqueda web</strong> o la ejecución de código, la API las corre sola dentro del mismo pedido y te devuelve la respuesta ya con los resultados.</p>
+      <pre><code>r = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=2000,
+    tools=[{
+        "type": "web_search_20250305",      # versión de la herramienta
+        "name": "web_search",
+        "max_uses": 3,                       # tope de búsquedas por turno
+        "allowed_domains": ["www.argentina.gob.ar", "boletinoficial.gob.ar"],
+    }],
+    messages=[{"role": "user", "content": "¿Cuál es el último cambio en el monotributo?"}],
+)</code></pre>
+      <p>Lo que dice la documentación de la herramienta de búsqueda web de Claude:</p>
+      <ul>
+        <li><strong>Citas siempre activadas:</strong> cada afirmación que sale de una búsqueda trae la URL, el título y un fragmento citado. Mostralas: así el usuario puede verificar.</li>
+        <li><strong><code>max_uses</code></strong> limita la cantidad de búsquedas en un turno; si el modelo intenta más, recibe un error <code>max_uses_exceeded</code>.</li>
+        <li><strong>Filtrar dominios</strong> con <code>allowed_domains</code> (solo esos) o <code>blocked_domains</code> (todos menos esos), pero no los dos a la vez. Para temas legales, médicos o de impuestos, limitarlo a fuentes oficiales evita respuestas basadas en foros.</li>
+        <li><strong>Se cobra aparte:</strong> 10 dólares cada 1.000 búsquedas, más los tokens del contenido que se trae. El bloque <code>usage</code> trae <code>server_tool_use.web_search_requests</code> para que lo registres. Una búsqueda que falla no se cobra.</li>
+        <li><strong><code>pause_turn</code>:</strong> si el trabajo del servidor es largo, la API puede pausar el turno. Lo continuás reenviando el pedido con el contenido del asistente agregado a los mensajes.</li>
+      </ul>
+      <table>
+        <tr><th></th><th>Herramienta del cliente</th><th>Herramienta del servidor</th></tr>
+        <tr><td>Quién la ejecuta</td><td>Tu código</td><td>El proveedor</td></tr>
+        <tr><td>Control</td><td>Total: tus datos, tus permisos</td><td>Parámetros que ofrece la API</td></tr>
+        <tr><td>Trabajo para vos</td><td>Programarla y mantenerla</td><td>Casi nada</td></tr>
+        <tr><td>Ideal para</td><td>Tus sistemas internos (pedidos, clientes)</td><td>Capacidades genéricas: buscar en la web, correr código</td></tr>
+      </table>
+      <p><strong>Hacé la cuenta antes de activarla:</strong> 10.000 preguntas por día con 2 búsquedas promedio son 20.000 búsquedas, o sea 200 dólares por día solo de búsquedas, más los tokens. Un <code>max_uses</code> bajo y un prompt que diga cuándo buscar (solo si la pregunta necesita información reciente) bajan ese número.</p>
+      <p>Por ejemplo, un asistente contable activó la búsqueda web sin filtro y empezó a citar foros con información vieja sobre impuestos. Limitaron los dominios a los sitios oficiales y pusieron <code>max_uses</code> en 2: las respuestas pasaron a citar solo normas vigentes y el costo de búsqueda bajó a la mitad.</p>
+    ` },
   ],
   practica: [
     'Construí un chatbot de terminal con historial, streaming y un comando /reset. Mostrá tokens y costo estimado de cada turno.',
@@ -2361,6 +2394,7 @@ con caché: 0.0109 USD
     'Armá un test de regresión para tu extractor: 20 facturas con su JSON esperado. Medí el porcentaje de campos correctos y cuántos reintentos por validación fallida hubo, cambiá una sola cosa del prompt, volvé a medir y dejá el test corriendo en CI para que frene cambios que empeoren el resultado.',
     'Clasificá 200 textos con la API de tres formas: uno por uno, todos juntos sin tope y con un semáforo de 10. Anotá en cada caso el tiempo total y cuántos errores 429 recibiste.',
     'Agregá a tu app un registro del bloque usage de cada respuesta y una función de costo con precios en configuración. Después de 100 pedidos, anotá el costo promedio, el pedido más caro y qué porcentaje de tokens de entrada se leyó de caché.',
+    'Activá la búsqueda web en un asistente con max_uses en 2 y una lista de 3 dominios permitidos. Hacé 20 preguntas que necesiten información reciente, anotá cuántas búsquedas usó en total, cuántas respuestas citaron una fuente y el costo según el bloque usage.',
   ],
   recursos: [
     { t: 'Documentación de la API de Claude', url: 'https://docs.claude.com/' },
@@ -2377,6 +2411,8 @@ con caché: 0.0109 USD
     { t: 'Anthropic — Contar tokens antes de enviar un mensaje', url: 'https://platform.claude.com/docs/en/build-with-claude/token-counting' },
     { t: 'Claude — Token counting (contar tokens)', url: 'https://platform.claude.com/docs/en/build-with-claude/token-counting' },
     { t: 'Claude — Pricing (precios y multiplicadores de caché)', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
+    { t: 'Claude — Web search tool', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool' },
+    { t: 'Claude — Server tools (y pause_turn)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools' },
   ],
   quiz: [
     { q: 'Las APIs de chat son stateless. ¿Qué implica?', opciones: ['Que no guardan logs', 'Que hay que enviar el historial de la conversación en cada llamada', 'Que no se pueden usar en producción', 'Que la respuesta siempre es igual'], correcta: 1, explicacion: 'El modelo solo ve lo que mandás en esa petición. La "memoria" la gestiona tu aplicación. "Que no guardan logs" tienta porque suena parecido, pero stateless habla de la conversación, no de los registros: el proveedor puede guardar logs igual.' },
@@ -2427,6 +2463,11 @@ con caché: 0.0109 USD
     { q: 'Tu factura se triplicó este mes y no sabés por qué. ¿Qué te hubiera permitido encontrarlo rápido?', opciones: ['Un modelo más chico', 'Bajar max_tokens', 'Revisar el prompt a ojo', 'Guardar en los logs el bloque usage de cada respuesta, con la función y el usuario'], correcta: 3, explicacion: 'Con el uso real por pedido ves qué cambió y dónde. Revisar el prompt a ojo tienta, pero no te dice cuántos tokens consume ni cuánto se lee de caché.' },
     { q: 'En tus logs, cache_read_input_tokens pasó de 11.000 a 0 por pedido desde el último deploy. ¿Qué sospechás?', opciones: ['Que algo cambió el principio del prompt (por ejemplo, una fecha) y rompe la caché en cada pedido', 'Que los usuarios escriben menos', 'Que la API está caída', 'Que el modelo responde más corto'], correcta: 0, explicacion: 'La caché funciona por prefijo exacto: cualquier cambio al principio la invalida. Que los usuarios escriban menos tienta, pero eso cambiaría input_tokens, no la lectura de caché.' },
     { q: 'Tenés los precios por millón de tokens escritos directo en el código de tu función de costo. ¿Qué mejorás?', opciones: ['Nada', 'Redondear los precios', 'Pasarlos a configuración por modelo, porque cambian según el modelo y con el tiempo', 'Borrar la función'], correcta: 2, explicacion: 'Los precios dependen del modelo y se actualizan. Dejarlos así tienta porque funciona hoy, pero al cambiar de modelo tus cuentas quedan mal sin que nadie lo note.' },
+    { q: 'Usás la herramienta de búsqueda web de Claude. ¿Quién ejecuta las búsquedas?', opciones: ['El proveedor, dentro del mismo pedido a la API', 'Tu código, como con cualquier herramienta', 'El navegador del usuario', 'Nadie: el modelo se acuerda de la web'], correcta: 0, explicacion: 'Es una herramienta del servidor: la API la corre sola. Que la ejecute tu código tienta porque así funcionan las herramientas que definís vos, pero esta ya viene incluida.' },
+    { q: 'Tu asistente de impuestos busca en la web y cita foros con información vieja. ¿Qué configurás?', opciones: ['Más búsquedas por turno', 'allowed_domains con los sitios oficiales', 'Una temperatura más baja', 'Sacar las citas'], correcta: 1, explicacion: 'Filtrar dominios hace que solo busque en fuentes confiables. Más búsquedas tienta para "encontrar mejor", pero sigue buscando en los mismos foros.' },
+    { q: 'Querés usar allowed_domains con 3 sitios y además blocked_domains con otros 2. ¿Qué pasa?', opciones: ['Funciona perfecto', 'Se usa solo el primero', 'Se suman los 5', 'No se puede: hay que usar uno de los dos, no ambos'], correcta: 3, explicacion: 'La documentación pide elegir uno. Que se combinen tienta porque suena lógico, pero si ya permitís solo 3 sitios, bloquear otros no agrega nada.' },
+    { q: 'Tenés 10.000 preguntas por día y el modelo hace 2 búsquedas en promedio. A 10 dólares cada 1.000 búsquedas, ¿cuánto gastás por día solo en búsquedas?', opciones: ['200 dólares', '20 dólares', '2 dólares', '2.000 dólares'], correcta: 0, explicacion: '20.000 búsquedas por 10 dólares cada 1.000 dan 200 dólares. 2.000 tienta si te equivocás al dividir por 1.000, pero 20.000 / 1.000 × 10 = 200.' },
+    { q: 'La respuesta de la API vuelve con stop_reason igual a pause_turn. ¿Qué hacés?', opciones: ['Lo tratás como un error y reintentás desde cero', 'Reenviás el pedido con el contenido del asistente agregado a los mensajes para que continúe', 'Le mostrás al usuario la respuesta incompleta', 'Subís max_uses a 100'], correcta: 1, explicacion: 'pause_turn indica que el trabajo del servidor quedó en pausa y se continúa reenviando. Reintentar desde cero tienta, pero perdés lo que ya hizo y pagás de nuevo.' },
   ],
 },
 {
