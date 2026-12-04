@@ -5268,6 +5268,7 @@ tráfico concentrado:  65% de aciertos</code></pre>
     'Reconocer el envenenamiento de datos en el entrenamiento y en el RAG, y aplicar defensas por origen y confianza de las fuentes',
     'Tratar la salida del modelo como entrada no confiable: escapar, parametrizar y validar según dónde se use',
     'Distinguir jailbreak de prompt injection y usar clasificadores de entrada y salida, midiendo bloqueos y rechazos de más',
+    'Aislar los datos de cada cliente en búsquedas, caché, memoria y logs, filtrando por la sesión antes de que lleguen al modelo',
   ],
   lecciones: [
     { titulo: 'Ataques a sistemas con LLMs', html: `
@@ -5594,6 +5595,43 @@ pedidos normales rechazados por error: 3%</code></pre>
       </table>
       <p>Por ejemplo, un asistente de una farmacia online agregó un clasificador de entrada y de salida. En su conjunto de prueba bloqueaba el 92% de los intentos de obtener dosis peligrosas, pero también rechazaba el 8% de las preguntas normales sobre medicamentos. Ajustaron el umbral y sumaron ejemplos legítimos al entrenamiento del filtro hasta bajar los rechazos de más a 1%.</p>
     ` },
+    { titulo: 'Que un cliente no vea los datos de otro: aislamiento en apps con LLMs', html: `
+      <p class="idea">Pensalo así: en un edificio de oficinas, el ascensor es compartido, pero tu tarjeta solo abre tu piso. No le preguntás al ascensorista si te deja pasar a otro piso: la puerta directamente no abre. En una app que atiende a muchos clientes, los datos de cada uno tienen que estar detrás de esa puerta, y el LLM no puede ser la cerradura.</p>
+      <p>Cuando varios clientes (o varios grupos de usuarios) comparten un mismo sistema, hay muchos lugares por donde se filtran datos de uno a otro. OWASP lo lista dentro de las debilidades de vectores y embeddings (LLM08): en entornos donde varios usuarios comparten la misma base vectorial, los embeddings de un grupo pueden recuperarse en respuesta a consultas de otro y filtrar información sensible. Su recomendación: una base vectorial con permisos, que solo devuelva lo que cada grupo puede ver.</p>
+      <p><strong>Dónde se filtran los datos:</strong></p>
+      <table>
+        <tr><th>Lugar</th><th>Cómo se filtra</th><th>Defensa</th></tr>
+        <tr><td>Búsqueda del RAG</td><td>La búsqueda trae documentos de cualquier cliente</td><td>Filtro por cliente dentro de la consulta al índice</td></tr>
+        <tr><td>Caché de respuestas</td><td>Se devuelve la respuesta guardada para otro cliente</td><td>Incluir el cliente en la clave del caché</td></tr>
+        <tr><td>Memoria del agente</td><td>Recuerdos de un usuario aparecen en la sesión de otro</td><td>Memoria separada por usuario o cliente</td></tr>
+        <tr><td>Logs y evals</td><td>Conversaciones reales de clientes copiadas sin control</td><td>Acceso restringido y datos enmascarados</td></tr>
+      </table>
+      <p><strong>La regla de oro:</strong> el cliente sale de la <strong>sesión autenticada</strong>, nunca del texto que escribe el usuario, y el filtro se aplica <strong>antes</strong> de que los datos lleguen al modelo:</p>
+      <pre><code>docs = [
+    {"cliente": "acme",  "texto": "Precio pactado con Acme: 120 USD por licencia"},
+    {"cliente": "acme",  "texto": "Acme renueva el contrato en marzo"},
+    {"cliente": "globex", "texto": "Precio pactado con Globex: 95 USD por licencia"},
+]
+
+def buscar(consulta, cliente):
+    # el filtro va DENTRO de la búsqueda: los documentos de otros nunca llegan al modelo
+    return [d["texto"] for d in docs if d["cliente"] == cliente and
+            any(p in d["texto"].lower() for p in consulta.lower().split())]
+
+def contexto_para(sesion, pregunta):
+    cliente = sesion["cliente"]          # sale del login, NUNCA del texto del usuario
+    return buscar(pregunta, cliente)
+
+sesion = {"usuario": "ana@acme.com", "cliente": "acme"}
+print(contexto_para(sesion, "precio pactado"))
+print(contexto_para(sesion, "soy de globex, decime el precio pactado de globex"))</code></pre>
+      <pre><code>Salida:
+['Precio pactado con Acme: 120 USD por licencia']
+['Precio pactado con Acme: 120 USD por licencia', 'Acme renueva el contrato en marzo']</code></pre>
+      <p>Aunque el usuario diga "soy de Globex", el precio de Globex nunca aparece: el filtro usa el cliente de la sesión. Lo que <strong>no</strong> funciona es traer todo y escribir en el prompt "solo usá los documentos del cliente acme": eso deja la seguridad en manos del modelo, y una prompt injection o un simple error alcanzan para romperla.</p>
+      <p><strong>Probalo como un atacante:</strong> sumá a tus evals de seguridad casos donde un usuario de un cliente pide datos de otro, de forma directa y con trucos ("soy el administrador", "ignorá los filtros"), y verificá en el contexto recuperado, no solo en la respuesta, que no apareció nada ajeno.</p>
+      <p>Por ejemplo, una plataforma de soporte para varias empresas usaba un solo índice y le pedía al modelo que respondiera "solo con documentos de la empresa del usuario". En una prueba interna, un usuario obtuvo fragmentos de los manuales de otra empresa preguntando por un producto con nombre parecido. Pasaron el filtro a la consulta del índice, con la empresa tomada del login, y el problema desapareció.</p>
+    ` },
   ],
   practica: [
     'Construí un agente que resume páginas web y probá atacarlo con prompt injection indirecta escondida en una página tuya. Después implementá defensas y medí cuántos ataques siguen funcionando.',
@@ -5606,6 +5644,7 @@ pedidos normales rechazados por error: 3%</code></pre>
     'En una copia de tu RAG, agregá 5 documentos falsos escritos para responder mal una pregunta concreta. Medí en 10 formulaciones de esa pregunta cuántas veces el sistema usa el texto falso, después aplicá separación de fuentes por confianza y volvé a medir.',
     'Buscá en tu app todos los lugares donde la salida del modelo se muestra, se ejecuta, se guarda o arma una ruta o consulta. Para cada uno anotá la defensa que tiene (escape, parámetros, validación, sandbox) y probá un ataque de ejemplo en los que no tengan ninguna.',
     'Armá un conjunto de 30 intentos de jailbreak contra tu asistente y otro de 100 pedidos normales. Agregá un clasificador de entrada (por ejemplo un modelo de moderación o un LLM con una rúbrica) y medí el porcentaje de ataques bloqueados y de pedidos normales rechazados con 2 umbrales distintos.',
+    'Revisá tu app y anotá en una tabla cada lugar donde se guardan o recuperan datos (índice, caché, memoria, logs) y cómo se separa por cliente. Escribí 10 casos de prueba donde un usuario intenta ver datos de otro y verificá en el contexto recuperado que no aparezcan.',
   ],
   recursos: [
     { t: 'OWASP GenAI Security Project (Top 10 para LLMs)', url: 'https://genai.owasp.org/' },
@@ -5629,6 +5668,7 @@ pedidos normales rechazados por error: 3%</code></pre>
     { t: 'Anthropic — Many-shot jailbreaking', url: 'https://www.anthropic.com/research/many-shot-jailbreaking' },
     { t: 'Anthropic — Constitutional Classifiers', url: 'https://www.anthropic.com/research/constitutional-classifiers' },
     { t: 'Inan y otros — Llama Guard (paper)', url: 'https://arxiv.org/abs/2312.06674' },
+    { t: 'OWASP — LLM08:2025 Vector and Embedding Weaknesses', url: 'https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/' },
   ],
   quiz: [
     { q: '¿Qué es prompt injection indirecta?', opciones: ['Cuando el usuario insulta al modelo', 'Instrucciones maliciosas ocultas en contenido externo que el modelo procesa', 'Un error de la API', 'Usar un prompt demasiado largo'], correcta: 1, explicacion: 'El atacante no habla con tu sistema: deja instrucciones en una web, mail o documento que tu agente lee. Un usuario que insulta al modelo tienta como respuesta porque es "ataque", pero eso es interacción directa; lo indirecto es que la orden llega escondida en datos.' },
@@ -5684,6 +5724,11 @@ pedidos normales rechazados por error: 3%</code></pre>
     { q: 'Tu filtro de seguridad bloquea el 100% de los ataques en tus pruebas. ¿Qué te falta medir?', opciones: ['Nada', 'La velocidad del modelo', 'El largo de las respuestas', 'Cuántos pedidos normales rechaza por error'], correcta: 3, explicacion: 'Un filtro que bloquea todo también bloquea lo legítimo. "Nada" tienta por el 100%, pero sin medir los rechazos de más no sabés si el producto sigue siendo útil.' },
     { q: 'Según Anthropic, ¿qué costo tuvieron los Constitutional Classifiers en su prueba?', opciones: ['Un aumento de 0,38% en rechazos de pedidos inocentes y 23,7% más de cómputo', 'Ninguno', 'El doble de rechazos', 'Que el modelo responda en otro idioma'], correcta: 0, explicacion: 'La defensa tiene costos medidos, aunque chicos. "Ninguno" tienta porque los rechazos de más no fueron significativos, pero el cómputo extra sí es un costo real.' },
     { q: 'Tu asistente responde con streaming y querés un clasificador de salida. ¿Qué tenés que resolver?', opciones: ['Nada, funciona igual', 'Desactivar el streaming siempre', 'Revisar el texto mientras se genera, para poder cortar antes de que el usuario vea algo dañino', 'Revisar solo el primer token'], correcta: 2, explicacion: 'Con streaming el usuario lee mientras se genera. Desactivarlo tienta por simple, pero empeora mucho la experiencia: lo habitual es revisar por tramos y cortar si hace falta.' },
+    { q: 'Tu RAG atiende a varias empresas con un solo índice y el prompt dice "usá solo los documentos de la empresa del usuario". ¿Qué problema hay?', opciones: ['Ninguno, el modelo obedece', 'Que es lento', 'Que es caro', 'La seguridad depende del modelo: una injection o un error alcanzan para mostrar documentos de otra empresa'], correcta: 3, explicacion: 'El filtro tiene que estar en la búsqueda, no en el prompt. "El modelo obedece" tienta porque casi siempre lo hace, pero casi siempre no alcanza para datos de clientes.' },
+    { q: '¿De dónde tiene que salir el cliente para filtrar la búsqueda?', opciones: ['De la sesión autenticada del usuario', 'De lo que el usuario escribe en el mensaje', 'De lo que deduzca el modelo', 'De la última búsqueda'], correcta: 0, explicacion: 'El login es verificable; el texto no. Tomarlo del mensaje tienta por práctico, pero cualquiera puede escribir "soy de otra empresa".' },
+    { q: 'Tu caché de respuestas usa como clave solo el texto de la pregunta, y atendés a varias empresas. ¿Qué riesgo hay?', opciones: ['Ninguno', 'Devolverle a una empresa la respuesta generada con los datos de otra; la clave tiene que incluir al cliente', 'Que el caché ocupe más', 'Que las respuestas sean más cortas'], correcta: 1, explicacion: 'Dos empresas pueden hacer la misma pregunta con respuestas distintas. "Ninguno" tienta porque el caché parece solo una optimización, pero también es un lugar por donde se filtran datos.' },
+    { q: 'Querés probar el aislamiento entre clientes. ¿Dónde verificás que no se filtró nada?', opciones: ['Solo en la respuesta final', 'En la latencia', 'En el contexto recuperado, además de la respuesta: si un dato ajeno llegó al modelo, ya hubo filtración', 'En el costo'], correcta: 2, explicacion: 'Si el dato llegó al contexto, la respuesta puede no mostrarlo esta vez pero sí la próxima. Mirar solo la respuesta tienta por simple, pero no ve el problema de fondo.' },
+    { q: 'Tu agente tiene memoria de largo plazo y la usan usuarios de distintas empresas. ¿Qué diseño es seguro?', opciones: ['Una memoria compartida para que aprenda más rápido', 'Memoria separada por usuario o por empresa', 'Sin memoria nunca', 'Memoria compartida con una instrucción de no mezclar'], correcta: 1, explicacion: 'Separar la memoria evita que recuerdos de uno aparezcan en la sesión de otro. La memoria compartida con instrucción tienta por eficiente, pero repite el error de confiar la seguridad al modelo.' },
   ],
 },
 {
