@@ -4773,6 +4773,7 @@ Error: ruta fuera de la carpeta permitida
     'Mejorar el STT en palabras propias, idiomas y acentos con contexto, palabras clave e idiomas esperados, y validar el resultado contra datos conocidos',
     'Decidir cuándo derivar a una persona y hacer una transferencia tibia con un resumen que evite que el cliente repita todo',
     'Grabar y transcribir llamadas con avisos, sin guardar datos de tarjeta y tratando la voz como dato personal sensible',
+    'Separar quién dijo qué en grabaciones con diarización, unirla con la transcripción y medir su error con DER',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -5039,6 +5040,42 @@ def enmascarar(texto):
       <p>Las expresiones regulares atrapan los casos comunes pero no todos (por ejemplo, números dictados en palabras: "cuatro cinco siete..."): por eso conviene sumar un detector de datos personales y revisar una muestra.</p>
       <p>Por ejemplo, un agente de cobranzas guardaba audios y transcripciones completas por tiempo indefinido, con códigos de seguridad dictados por los clientes. Pasaron el pago a un link por SMS, enmascararon las transcripciones y bajaron la retención del audio a 30 días.</p>
     ` },
+    { titulo: 'Quién dijo qué: diarización para analizar llamadas y reuniones', html: `
+      <p class="idea">Pensalo así: una transcripción sin hablantes es como el guion de una obra sin los nombres de los personajes. Están todas las palabras, pero no sabés si "acepto" lo dijo el cliente o el vendedor. La <strong>diarización</strong> es el paso que pone los nombres: divide el audio en turnos y dice quién habla en cada uno.</p>
+      <p>En un agente de voz en vivo, el sistema ya sabe quién habla (el usuario por un lado, el agente por el otro). La diarización hace falta <em>después</em>: resumir una llamada grabada, auditar si el vendedor dijo lo que tenía que decir, analizar reuniones o armar evals con llamadas reales.</p>
+      <p><strong>1. Primero, fijate si la necesitás.</strong> Si la central telefónica graba cada parte en un <strong>canal separado</strong> (estéreo: cliente a la izquierda, operador a la derecha), transcribí cada canal por su lado y ya sabés quién habla, sin errores de diarización. Pedí ese formato antes de complicarte.</p>
+      <p><strong>2. Cómo se hace.</strong> Con un solo canal, una herramienta como pyannote.audio (código abierto, en Python) devuelve los turnos con su inicio, fin y un hablante anónimo ("SPEAKER_00", "SPEAKER_01"). Después los juntás con las palabras del STT, que traen su marca de tiempo:</p>
+      <pre><code>turnos = [(0.2, 1.5, "A"), (1.8, 3.9, "B"), (4.2, 5.7, "A")]   # de la diarización
+palabras = [(0.3, "Hola,"), (0.7, "quiero"), (1.1, "reclamar."), (2.0, "Claro,"),
+            (2.6, "¿número"), (3.1, "de"), (3.4, "pedido?"), (4.5, "A-4512.")]  # del STT
+
+def hablante(t):
+    for ini, fin, quien in turnos:
+        if ini &lt;= t &lt;= fin:
+            return quien
+    return "?"
+
+linea, actual = [], None
+for t, p in palabras:
+    h = hablante(t)
+    if h != actual and linea:
+        print(f"{actual}: {' '.join(linea)}"); linea = []
+    actual = h; linea.append(p)
+print(f"{actual}: {' '.join(linea)}")</code></pre>
+      <pre><code>Salida:
+A: Hola, quiero reclamar.
+B: Claro, ¿número de pedido?
+A: A-4512.</code></pre>
+      <p>La diarización no sabe <em>quién</em> es cada voz, solo que son distintas. Para saber que "A" es el cliente, usás el contexto (quien saluda primero en una llamada entrante suele ser el operador) o se lo preguntás a un LLM con la transcripción.</p>
+      <p><strong>3. Cómo se mide.</strong> La métrica estándar es el <strong>DER</strong> (diarization error rate). Según la documentación de pyannote.metrics, suma tres errores medidos en tiempo y los divide por el total de habla: habla que se perdió, silencio marcado como habla, y habla atribuida al hablante equivocado (confusión). Para darte una idea, en la tabla de pyannote el modelo abierto <em>community-1</em> tiene un DER de 17% en reuniones con micrófono individual (AMI) y de 26,7% en llamadas telefónicas (CALLHOME). O sea: los errores son comunes, sobre todo cuando la gente se pisa al hablar.</p>
+      <table>
+        <tr><th>Qué complica la diarización</th><th>Qué hacer</th></tr>
+        <tr><td>Gente que habla a la vez</td><td>Aceptar errores en esos tramos; no basar decisiones críticas en ellos</td></tr>
+        <tr><td>Muchos hablantes parecidos</td><td>Si sabés cuántos son, pasarle el número a la herramienta</td></tr>
+        <tr><td>Audio telefónico de baja calidad</td><td>Pedir canales separados en la grabación</td></tr>
+      </table>
+      <p>Por ejemplo, un equipo de calidad quería verificar que los vendedores leyeran el aviso legal. Con diarización en un canal, el 12% de las llamadas salía mal atribuido. Pidieron a la central grabar en estéreo, y el chequeo pasó a ser casi perfecto sin cambiar nada más.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -5050,6 +5087,7 @@ def enmascarar(texto):
     'Grabá 15 frases con nombres de productos, siglas y números de tu dominio, transcribilas sin pistas y con contexto, palabras clave e idioma fijo. Calculá el WER de cada versión y contá cuántos nombres propios salieron bien.',
     'Escribí las reglas de derivación de tu agente y la plantilla del resumen. Probá 10 llamadas simuladas (3 con pedido explícito de una persona, 3 fuera de alcance y 4 normales) y anotá en cuántas derivó cuando correspondía y en cuántas el resumen tenía todo lo necesario.',
     'Tomá 20 transcripciones de prueba que incluyan tarjetas, DNI y teléfonos (dictados en números y en palabras), pasalas por tu función de enmascarado y anotá cuántos datos quedaron sin tapar. Agregá una regla o un detector para los que fallaron y volvé a medir.',
+    'Tomá 5 grabaciones con 2 o más hablantes, diarizalas y juntá los turnos con las palabras del STT. Revisá a mano 1 minuto de cada una y anotá cuántos segundos quedaron atribuidos al hablante equivocado y en qué situaciones.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -5066,6 +5104,8 @@ def enmascarar(texto):
     { t: 'Twilio — Cómo diseñar el pase de un agente de IA a una persona sin perder el contexto', url: 'https://www.twilio.com/en-us/blog/insights/ai-to-human-handoff-context' },
     { t: 'PCI SSC — Protecting Telephone-Based Payment Card Data (PDF)', url: 'https://listings.pcisecuritystandards.org/documents/Protecting_Telephone_Based_Payment_Card_Data_v3-0_nov_2018.pdf' },
     { t: 'RGPD — Artículo 9: categorías especiales de datos personales', url: 'https://gdpr-info.eu/art-9-gdpr/' },
+    { t: 'pyannote.audio — diarización de hablantes (GitHub)', url: 'https://github.com/pyannote/pyannote-audio' },
+    { t: 'pyannote.metrics — definición del DER', url: 'https://pyannote.github.io/pyannote-metrics/reference.html' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -5114,6 +5154,11 @@ def enmascarar(texto):
     { q: 'Tu función de enmascarado tapa los números de tarjeta escritos con dígitos, pero en una transcripción aparece "cuatro cinco siete dos...". ¿Qué concluís?', opciones: ['Que hay que sumar un detector de datos personales y revisar muestras, porque las expresiones regulares no atrapan todo', 'Que está todo bien', 'Que hay que dejar de transcribir', 'Que el STT funciona mal'], correcta: 0, explicacion: 'Los números dictados en palabras se escapan de una regla de dígitos. Que el STT funciona mal tienta, pero transcribió bien: el problema es la regla de enmascarado.' },
     { q: 'Marketing propone generar una "huella de voz" de cada cliente para reconocerlo en futuras llamadas. ¿Qué le advertís?', opciones: ['Que es un dato común, sin cuidados especiales', 'Que identificar por la voz es un dato biométrico, en el RGPD una categoría especial: necesita base legal fuerte y protección extra, y si no es imprescindible, mejor no generarla', 'Que solo importa si la llamada es larga', 'Que se puede si el cliente no se queja'], correcta: 1, explicacion: 'Usar la voz para identificar a alguien es dato biométrico especialmente protegido. "Un dato común" tienta porque la voz se escucha en cualquier llamada, pero la huella sirve para identificar y eso cambia todo.' },
     { q: '¿Qué conviene decir al inicio de la llamada de un agente de voz?', opciones: ['Nada, para no espantar al cliente', 'Solo el nombre de la empresa', 'Un mensaje que avise que es un asistente virtual y que la llamada se graba, según las reglas de cada país', 'Los términos y condiciones completos'], correcta: 2, explicacion: 'Avisar que es IA y que se graba es transparencia básica y muchas veces obligación legal. No decir nada tienta para que la charla fluya, pero esconde dos cosas que el usuario tiene derecho a saber.' },
+    { q: 'Tu central telefónica puede grabar cliente y operador en canales separados. ¿Necesitás diarización?', opciones: ['No: transcribís cada canal por separado y ya sabés quién habla', 'Sí, siempre', 'Sí, pero solo para el operador', 'Depende del idioma'], correcta: 0, explicacion: 'Con canales separados el hablante viene dado y no hay errores de diarización. "Sí, siempre" tienta porque es la herramienta para esto, pero acá el formato de grabación ya lo resuelve.' },
+    { q: 'La diarización devolvió turnos de "SPEAKER_00" y "SPEAKER_01". ¿Qué te falta para saber cuál es el cliente?', opciones: ['Nada, SPEAKER_00 siempre es el cliente', 'Volver a correr la diarización', 'Identificarlos por contexto, por ejemplo quién saluda primero, o con un LLM que lea la transcripción', 'Subir el volumen'], correcta: 2, explicacion: 'La diarización separa voces pero no sabe quién es quién. Que SPEAKER_00 sea siempre el cliente tienta, pero el número solo indica el orden en que apareció cada voz.' },
+    { q: 'Querés medir qué tan bien funciona tu diarización. ¿Qué métrica usás?', opciones: ['El WER del STT', 'La cantidad de hablantes', 'La duración de la llamada', 'El DER: habla perdida, falsa alarma y confusión de hablante, sobre el total de habla'], correcta: 3, explicacion: 'El DER es la métrica estándar de diarización. El WER tienta porque es la del STT, pero mide palabras mal transcriptas, no quién las dijo.' },
+    { q: 'En los tramos donde cliente y operador hablan a la vez, la diarización falla seguido. ¿Qué hacés?', opciones: ['No basar decisiones críticas en esos tramos y, si podés, pedir canales separados', 'Ignorarlo, no pasa nunca', 'Borrar esos tramos de la grabación original', 'Cambiar de idioma'], correcta: 0, explicacion: 'El habla superpuesta es una de las causas principales de error. Borrar los tramos tienta para limpiar, pero perdés información que puede ser importante.' },
+    { q: 'Un modelo abierto tiene 26,7% de DER en llamadas telefónicas. ¿Qué concluís?', opciones: ['Que funciona perfecto', 'Que los errores son comunes, así que revisás una muestra y no automatizás decisiones críticas sin control', 'Que el 26,7% de las llamadas falla entera', 'Que no sirve para nada'], correcta: 1, explicacion: 'El DER se mide en tiempo: es la parte del habla mal atribuida, no de las llamadas. "Falla el 26,7% de las llamadas" tienta, pero confunde tiempo con llamadas.' },
   ],
 },
 {

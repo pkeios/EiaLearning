@@ -120,6 +120,8 @@ window.GLOSARIO = [
   { t: 'Palabras clave (STT)', d: 'Lista de términos literales que le pasás al sistema de transcripción (productos, siglas, apellidos) para que los reconozca mejor.', m: 'voz' },
   { t: 'Transferencia tibia', d: 'Pasar una llamada a una persona dándole antes un resumen de lo que ya se habló, para que el cliente no repita todo. En inglés, warm transfer.', m: 'voz' },
   { t: 'Dato biométrico', d: 'Dato que permite identificar a una persona por sus rasgos físicos o de comportamiento, como la huella digital o una huella de voz. Tiene protección especial.', m: 'voz' },
+  { t: 'Diarización', d: 'Proceso que divide una grabación en turnos y marca qué voz habla en cada uno ("quién habló cuándo"), sin saber quién es cada persona.', m: 'voz' },
+  { t: 'DER (diarization error rate)', d: 'Métrica de diarización: suma el habla perdida, el silencio marcado como habla y la habla atribuida al hablante equivocado, dividido por el total de habla.', m: 'voz' },
   { t: 'Accuracy', d: 'Porcentaje de aciertos sobre el total. Engaña cuando una opción es mucho más común: un detector de spam que dice siempre "no es spam" puede acertar 99% y no servir.', m: 'ml-clasico' },
   { t: 'Bagging', d: 'Entrenar muchos modelos, cada uno con una muestra al azar de los datos, y promediar sus respuestas. Los errores de cada uno se compensan.', m: 'ml-clasico' },
   { t: 'F1', d: 'Un solo número que resume precision y recall. Solo es alto si las dos son altas.', m: 'ml-clasico' },
