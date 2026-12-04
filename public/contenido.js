@@ -3498,6 +3498,7 @@ mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
     'Reconocer y aplicar los patrones ReAct, planificar y ejecutar, y reflexión, sabiendo cuándo conviene cada uno',
     'Diseñar agentes que avancen en tareas largas a lo largo de muchas sesiones, con lista de funcionalidades, archivo de progreso y una funcionalidad por vez',
     'Escalar un agente a muchas herramientas con búsqueda de herramientas y carga diferida, sabiendo cuándo conviene',
+    'Diseñar la experiencia de un agente con plan visible, progreso, pausas de aprobación y control del usuario',
   ],
   lecciones: [
     { titulo: 'Tool use: el bucle que da superpoderes', video: { id: "F8NKVhkZZWI", t: "What are AI Agents? · IBM Technology, en inglés (12:29)" }, html: `
@@ -3880,6 +3881,49 @@ print(buscar("avisale al equipo por slack"))</code></pre>
       <p><strong>Buenas prácticas de la documentación:</strong> dejá sin diferir las 3 a 5 herramientas que más se usan, para que el modelo las llame sin buscar; escribí nombres y descripciones claros; y usá prefijos por servicio para que una búsqueda encuentre todo el grupo.</p>
       <p>Por ejemplo, un asistente interno conectado a 6 servidores MCP gastaba casi 50.000 tokens por pedido solo en definiciones y a veces llamaba a la herramienta de otro servicio con nombre parecido. Con búsqueda de herramientas y las 4 más usadas siempre cargadas, el costo por pedido bajó a menos de la mitad y las llamadas equivocadas casi desaparecieron.</p>
     ` },
+    { titulo: 'La experiencia de usar un agente: mostrar el plan, el progreso y dejar intervenir', html: `
+      <p class="idea">Pensalo así: si un electricista entra a tu casa y trabaja dos horas en silencio con la puerta cerrada, te ponés nervioso aunque lo haga bien. Si te dice "primero corto la luz, después cambio el tablero, antes de tocar la cocina te aviso", confiás. Un agente que trabaja minutos sin mostrar nada genera la misma desconfianza.</p>
+      <p>Anthropic, en su guía para construir agentes, propone tres principios. Uno es <strong>priorizar la transparencia mostrando explícitamente los pasos de planificación del agente</strong>. La guía People + AI de Google agrega el otro lado: cuando los usuarios tienen el nivel justo de control sobre el sistema, confían más en él.</p>
+      <p><strong>Cuatro cosas que un buen agente le muestra al usuario:</strong></p>
+      <ol>
+        <li><strong>El plan, antes de empezar:</strong> qué va a hacer y en qué orden. Le da al usuario la chance de corregir un malentendido antes de que se gaste tiempo y dinero.</li>
+        <li><strong>El progreso, mientras trabaja:</strong> qué paso está haciendo y cuáles terminó. No hace falta mostrar cada llamada a herramientas, pero sí lo suficiente para saber que avanza.</li>
+        <li><strong>Las pausas para aprobar:</strong> antes de una acción con efecto afuera (mandar, pagar, borrar), se detiene y pregunta.</li>
+        <li><strong>El resultado con lo que no pudo hacer:</strong> un resumen honesto, incluidos los pasos que fallaron o saltó.</li>
+      </ol>
+      <p>Un ejemplo mínimo de cómo se ve el estado:</p>
+      <pre><code>plan = ["buscar las facturas de marzo", "comparar con los pagos del banco",
+        "armar la lista de diferencias", "enviar el informe al contador"]
+REQUIERE_OK = {"enviar el informe al contador"}       # acciones con efecto afuera
+
+def ejecutar(plan, aprobar):
+    estado = {paso: "pendiente" for paso in plan}
+    for paso in plan:
+        if paso in REQUIERE_OK and not aprobar(paso):
+            estado[paso] = "esperando tu OK"
+            break
+        estado[paso] = "hecho"
+    for paso, e in estado.items():
+        marca = {"hecho": "[x]", "pendiente": "[ ]", "esperando tu OK": "[?]"}[e]
+        print(f"{marca} {paso}  ({e})")
+
+ejecutar(plan, aprobar=lambda paso: False)   # el usuario todavía no aprobó el envío</code></pre>
+      <pre><code>Salida:
+[x] buscar las facturas de marzo  (hecho)
+[x] comparar con los pagos del banco  (hecho)
+[x] armar la lista de diferencias  (hecho)
+[?] enviar el informe al contador  (esperando tu OK)</code></pre>
+      <p>El usuario ve qué se hizo, qué falta y qué espera su decisión. En una interfaz real, esto se actualiza en vivo con streaming.</p>
+      <table>
+        <tr><th>Control del usuario</th><th>Para qué</th></tr>
+        <tr><td>Editar el plan antes de empezar</td><td>Corregir malentendidos sin costo</td></tr>
+        <tr><td>Frenar en cualquier momento</td><td>Cortar si va por mal camino, sin perder lo hecho</td></tr>
+        <tr><td>Aprobar acciones con efecto afuera</td><td>Que nada irreversible pase sin permiso</td></tr>
+        <tr><td>Dar una instrucción a mitad de camino</td><td>Reorientar sin empezar de cero</td></tr>
+      </table>
+      <p><strong>Ojo con el exceso:</strong> pedir aprobación para cada paso cansa y la gente termina aprobando sin leer. Reservá las pausas para lo irreversible o caro, y para el resto mostrá progreso.</p>
+      <p>Por ejemplo, un agente de conciliación bancaria hacía todo en 3 minutos de silencio y mandaba el informe solo. Los usuarios lo desactivaban por desconfianza. Al mostrar el plan, el avance paso a paso y pedir OK antes de enviar, el uso semanal se triplicó, aunque el agente hacía exactamente lo mismo.</p>
+    ` },
   ],
   practica: [
     'Implementá desde cero (sin frameworks) un agente con 3 herramientas: calculadora, búsqueda en tus archivos y lectura de una URL. Logueá cada paso.',
@@ -3895,6 +3939,7 @@ print(buscar("avisale al equipo por slack"))</code></pre>
     'Dale a tu agente una tarea de 6 pasos y corrélo 10 veces sin plan y 10 veces pidiéndole que escriba un plan primero y lo vaya tachando. Anotá en cuántas corridas se olvidó algún paso en cada versión.',
     'Armá para un proyecto tuyo una lista de 10 funcionalidades en JSON con el campo passes y un archivo de progreso. Corré 3 sesiones de un agente de código con la rutina de esta lección y anotá cuántas funcionalidades quedaron verificadas y si alguna sesión rompió algo de la anterior.',
     'Contá cuántos tokens ocupan las definiciones de las herramientas de tu agente con el endpoint de contar tokens. Si son más de 10, marcá como diferidas todas menos las 4 más usadas y compará en 20 tareas el costo por tarea y cuántas veces eligió la herramienta correcta.',
+    'Tomá un agente tuyo y agregale 3 cosas: el plan al inicio, el progreso por paso y una pausa de aprobación antes de la acción más riesgosa. Pedile a 3 personas que lo usen y anotá en qué momento lo frenaron o corrigieron, y si confiaron más que en la versión silenciosa.',
   ],
   recursos: [
     { t: 'Anthropic — Building effective agents', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
@@ -3916,6 +3961,8 @@ print(buscar("avisale al equipo por slack"))</code></pre>
     { t: 'Shinn y otros — Reflexion: Language Agents with Verbal Reinforcement Learning', url: 'https://arxiv.org/abs/2303.11366' },
     { t: 'Anthropic — Effective harnesses for long-running agents', url: 'https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents' },
     { t: 'Claude — Tool search tool (búsqueda de herramientas y defer_loading)', url: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool' },
+    { t: 'Anthropic — Building effective agents (transparencia y planificación)', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
+    { t: 'Google PAIR — People + AI Guidebook: Feedback + Control', url: 'https://pair.withgoogle.com/chapter/feedback-controls/' },
   ],
   quiz: [
     { q: 'En tool use, ¿quién ejecuta la herramienta?', opciones: ['El modelo, en los servidores del proveedor', 'Tu aplicación; el modelo solo pide la llamada con argumentos', 'El navegador del usuario siempre', 'Nadie, es simulado'], correcta: 1, explicacion: 'El modelo genera una solicitud estructurada; tu código decide si la ejecuta y devuelve el resultado. (Existen herramientas del lado del servidor del proveedor, pero el patrón base es este.)' },
@@ -3974,6 +4021,11 @@ print(buscar("avisale al equipo por slack"))</code></pre>
     { q: 'Tenés 6 herramientas chicas y el agente usa casi todas en cada pedido. ¿Conviene la búsqueda de herramientas?', opciones: ['Sí, siempre', 'Sí, con BM25', 'Sí, para ahorrar', 'No: con menos de 10 herramientas chicas que se usan siempre, conviene cargarlas todas'], correcta: 3, explicacion: 'La documentación recomienda la carga normal en ese caso. "Sí, siempre" tienta por moderno, pero agregarías búsquedas sin ahorro real.' },
     { q: 'Con búsqueda de herramientas, el agente nunca encuentra la herramienta "proc_x7". ¿Qué revisás?', opciones: ['El modelo', 'El nombre y la descripción: la búsqueda se basa en ellos, y uno críptico no coincide con lo que se busca', 'La temperatura', 'La red'], correcta: 1, explicacion: 'Si el nombre y la descripción no dicen qué hace, no hay palabras que coincidan. Culpar al modelo tienta, pero la búsqueda no puede encontrar lo que no está descripto.' },
     { q: 'Tus herramientas de Slack se llaman "enviar", "leer_canal" y "buscar_msj". ¿Qué mejora recomienda la documentación?', opciones: ['Nada', 'Nombres más cortos', 'Un prefijo por servicio, como slack_enviar, para que una búsqueda encuentre todo el grupo', 'Juntarlas en una sola herramienta genérica'], correcta: 2, explicacion: 'El prefijo agrupa y además evita confusiones con herramientas de otros servicios. La herramienta genérica tienta por simple, pero obliga al modelo a adivinar qué parámetros usar.' },
+    { q: 'Tu agente trabaja 3 minutos en silencio y los usuarios lo cancelan antes de que termine. ¿Qué agregás primero?', opciones: ['Mostrar el plan al inicio y el progreso de cada paso', 'Un modelo más rápido', 'Más herramientas', 'Un sonido mientras espera'], correcta: 0, explicacion: 'Ver que avanza da confianza aunque tarde lo mismo. Un modelo más rápido tienta, pero si sigue en silencio, el usuario igual duda.' },
+    { q: 'Según la guía de Anthropic sobre agentes, ¿qué principio ayuda a que el usuario entienda lo que hace el agente?', opciones: ['Usar muchos agentes en paralelo', 'Ocultar los pasos para simplificar', 'Priorizar la transparencia mostrando los pasos de planificación', 'Responder siempre en una sola línea'], correcta: 2, explicacion: 'Es uno de sus tres principios. Ocultar los pasos tienta por "interfaz limpia", pero el usuario pierde la chance de detectar un error a tiempo.' },
+    { q: 'Tu agente pide aprobación antes de cada uno de sus 15 pasos y los usuarios terminan aprobando sin leer. ¿Qué cambiás?', opciones: ['Quitar todas las aprobaciones', 'Pedir aprobación dos veces', 'Pedir aprobación solo para lo irreversible o caro, y mostrar progreso para el resto', 'Agregar un temporizador'], correcta: 2, explicacion: 'Demasiadas pausas entrenan a aprobar sin mirar. Quitarlas todas tienta para agilizar, pero deja pasar sin control lo que sí importa.' },
+    { q: 'El agente terminó la tarea pero no pudo completar uno de los pasos. ¿Cómo lo reporta?', opciones: ['No lo menciona para no preocupar', 'Dice que todo salió bien', 'Repite el paso indefinidamente', 'Resume lo hecho e indica claramente qué paso falló o saltó'], correcta: 3, explicacion: 'Un resultado honesto evita que el usuario confíe en algo incompleto. No mencionarlo tienta para dar buena impresión, pero el problema aparece después y peor.' },
+    { q: 'A mitad de camino, el usuario se da cuenta de que el agente buscó el mes equivocado. ¿Qué control debería tener?', opciones: ['Ninguno: tiene que esperar que termine', 'Poder frenarlo o darle una instrucción para reorientarlo sin empezar de cero', 'Cerrar la aplicación', 'Llamar a soporte'], correcta: 1, explicacion: 'Poder intervenir ahorra tiempo y costo. Esperar que termine tienta porque es lo más simple de programar, pero se gasta todo el trabajo en algo equivocado.' },
   ],
 },
 {
