@@ -1870,6 +1870,7 @@ tokens: 10  pasadas del modelo grande: 3</code></pre>
     'Manejar los prompts como código: plantillas con variables, versiones registradas, evals antes de cada cambio y vuelta atrás',
     'Elegir, balancear y ordenar ejemplos few-shot, seleccionarlos por parecido y usar auto-consistencia cuando conviene',
     'Escribir prompts para modelos con razonamiento: objetivo y criterio de verificación en vez de pasos dictados, y el esfuerzo como control de profundidad',
+    'Controlar idioma, variante regional y registro en las respuestas, y medirlos con chequeos en código',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
@@ -2123,6 +2124,44 @@ Mejor:
       <p>Si piensa de más, podés pedirle en el prompt que responda directo cuando no haga falta razonar, pero la guía advierte que en algunos modelos esa instrucción no alcanza y lo que funciona es bajar el esfuerzo. Y dejá margen en <code>max_tokens</code>: el pensamiento también ocupa tokens.</p>
       <p>Por ejemplo, un equipo migró a un modelo con razonamiento y mantuvo su prompt de 40 pasos numerados. Los resultados empeoraron en los casos difíciles. Lo reemplazaron por el objetivo, 4 reglas de negocio y un criterio de verificación final: con sus evals, el acierto en los casos difíciles subió y el prompt quedó en un tercio del largo.</p>
     ` },
+    { titulo: 'Prompts en español y en varios idiomas: idioma, registro y variante', html: `
+      <p class="idea">Pensalo así: un vendedor que te atiende en Buenos Aires con "¿Qué deseas, tío?" habla español perfecto y aun así suena raro. Que el modelo responda en español no alcanza: tiene que responder en <em>tu</em> español, con el registro y las palabras que esperan tus usuarios.</p>
+      <p><strong>Qué tan bien anda en español.</strong> Anthropic publica el rendimiento de sus modelos en Global-MMLU (un examen de conocimientos traducido a 42 idiomas) como porcentaje del puntaje en inglés del mismo modelo. En español, los modelos actuales están entre 98,1% y 99,8% según el modelo. En idiomas con menos datos la caída es mayor: en yoruba, el modelo más chico llega a 87%. Para español, el idioma no suele ser el problema; el estilo sí.</p>
+      <p><strong>1. Decí el idioma explícitamente.</strong> La guía de Anthropic recomienda indicar el idioma de entrada y de salida aunque el modelo lo detecte solo: mejora la confiabilidad. Sobre todo cuando el contexto mezcla idiomas (documentos en inglés, pregunta en español), si no lo aclarás, a veces responde en el idioma de los documentos.</p>
+      <p><strong>2. Fijá la variante y el registro.</strong> "Español" abarca muchas formas. Especificá:</p>
+      <ul>
+        <li><strong>Tratamiento:</strong> vos, tú o usted. Mezclarlos en una misma respuesta suena descuidado.</li>
+        <li><strong>Vocabulario regional:</strong> celular o móvil, computadora u ordenador, colectivo o autobús.</li>
+        <li><strong>Formatos:</strong> moneda, separador decimal (1.500,50 o 1,500.50), fechas (día/mes).</li>
+      </ul>
+      <p>Un ejemplo de instrucción en el system prompt: "Respondé siempre en español rioplatense, con voseo (vos tenés, podés). Usá pesos argentinos con punto de miles y coma decimal. Si el documento está en inglés, traducí las citas."</p>
+      <p><strong>3. Medilo con un chequeo en código.</strong> El registro se puede verificar automáticamente, sin juez:</p>
+      <pre><code>import re
+
+TUTEO = re.compile(r"\\b(tú|tienes|puedes|quieres|necesitas|eres|sabes)\\b", re.I)
+VOSEO = re.compile(r"\\b(vos|tenés|podés|querés|necesitás|sos|sabés)\\b", re.I)
+
+def registro(texto):
+    t, v = len(TUTEO.findall(texto)), len(VOSEO.findall(texto))
+    return "mezcla" if t and v else "tuteo" if t else "voseo" if v else "sin marcas"
+
+respuestas = [
+    "Si querés, podés pedir el reintegro desde la app.",
+    "Si quieres, puedes pedir el reintegro desde la app.",
+    "Podés pedirlo desde la app, pero si tienes dudas, llámanos.",
+    "El reintegro se pide desde la app.",
+]
+for r in respuestas:
+    print(f"{registro(r):&lt;11} {r}")</code></pre>
+      <pre><code>Salida:
+voseo       Si querés, podés pedir el reintegro desde la app.
+tuteo       Si quieres, puedes pedir el reintegro desde la app.
+mezcla      Podés pedirlo desde la app, pero si tienes dudas, llámanos.
+sin marcas  El reintegro se pide desde la app.</code></pre>
+      <p>La lista de palabras es corta a propósito (no atrapa todo), pero alcanza para detectar el problema más común: la mezcla. Corrélo sobre tus evals y contá qué porcentaje de respuestas sale con el registro equivocado.</p>
+      <p><strong>4. Las evals, en el idioma real.</strong> Si tus usuarios escriben en español con errores de tipeo y sin tildes, tus casos de prueba tienen que ser así. Traducir evals del inglés deja afuera justamente esos casos.</p>
+      <p>Por ejemplo, un banco de Chile lanzó un asistente con un prompt escrito en "español neutro". Los clientes se quejaban de que sonaba extranjero: decía "ordenador" y trataba de "tú" en un banco donde todos usaban "usted". Fijaron el registro y el vocabulario en el prompt y sumaron un chequeo en código: las respuestas con registro equivocado bajaron de 23% a 2%.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -2136,6 +2175,7 @@ Mejor:
     'Pasá un prompt de tu proyecto a un archivo propio con variables y una constante de versión, registrá esa versión en cada llamada y armá 20 casos de prueba. Cambiá una frase del prompt, corré los 20 casos con las dos versiones y anotá cuántos mejoraron y cuántos empeoraron.',
     'Armá un clasificador few-shot con dos versiones de ejemplos: una desbalanceada (casi todos de una categoría) y una balanceada y mezclada. Medí con 50 casos el acierto por categoría de cada versión y anotá cuál categoría sufre más con la desbalanceada.',
     'Tomá un prompt tuyo con pasos numerados y escribí una versión con objetivo, reglas y un criterio de verificación final. Compará las dos con 20 casos de tus evals en 2 niveles de esfuerzo y anotá acierto, tokens y latencia.',
+    'Escribí en tu system prompt la variante, el tratamiento y el formato de números que espera tu público. Corré 50 casos de tus evals antes y después, medí con un chequeo en código el porcentaje de respuestas con registro equivocado o mezclado, y anotá los dos números.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -2154,6 +2194,7 @@ Mejor:
     { t: 'Wang y otros — Self-Consistency Improves Chain of Thought Reasoning in Language Models', url: 'https://arxiv.org/abs/2203.11171' },
     { t: 'Claude — Prompting best practices (pensamiento y agentes)', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/extended-thinking-tips' },
     { t: 'Claude — Effort (niveles de esfuerzo)', url: 'https://platform.claude.com/docs/en/build-with-claude/effort' },
+    { t: 'Claude — Multilingual support (rendimiento por idioma y buenas prácticas)', url: 'https://platform.claude.com/docs/en/build-with-claude/multilingual-support' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -2206,6 +2247,11 @@ Mejor:
     { q: 'Tu sistema procesa 50.000 clasificaciones cortas por día y la latencia importa. ¿Qué nivel de esfuerzo probás primero?', opciones: ['El más alto', 'Ninguno: sacás el modelo', 'Alto, por las dudas', 'Bajo, y lo validás con tus evals'], correcta: 3, explicacion: 'Para tareas cortas y de mucho volumen, el esfuerzo bajo suele alcanzar. El más alto tienta por calidad, pero multiplica tokens y latencia en tareas que no lo necesitan.' },
     { q: 'Con el pensamiento activado, ¿siguen sirviendo los ejemplos (few-shot) en el prompt?', opciones: ['No, confunden al modelo', 'Sí: según la guía de Anthropic funcionan con pensamiento, sobre todo para mostrar formato y nivel', 'Solo en modelos viejos', 'Solo si son más de 50'], correcta: 1, explicacion: 'Los ejemplos siguen mostrando qué querés. "Confunden al modelo" tienta porque al razonador se le dan menos recetas, pero un ejemplo de salida no es una receta.' },
     { q: 'Le pediste en el prompt "respondé directo sin pensar" y el modelo sigue pensando de más en preguntas simples. ¿Qué hacés?', opciones: ['Repetir la instrucción tres veces', 'Bajar max_tokens a 50', 'Bajar el nivel de esfuerzo, que es el control pensado para eso', 'Cambiar a otro idioma'], correcta: 2, explicacion: 'La guía advierte que en algunos modelos esa instrucción no alcanza y que lo que funciona es bajar el esfuerzo. Bajar max_tokens tienta para cortarlo, pero puede dejar la respuesta incompleta.' },
+    { q: 'Tus documentos están en inglés y las preguntas de los usuarios en español. A veces el asistente responde en inglés. ¿Qué hacés?', opciones: ['Indicar explícitamente en el prompt que responda en español aunque el contexto esté en inglés', 'Traducir todos los documentos', 'Cambiar de modelo', 'Nada, es aleatorio'], correcta: 0, explicacion: 'La guía recomienda declarar el idioma de entrada y salida. Traducir los documentos tienta, pero es caro y no hace falta si el prompt lo aclara.' },
+    { q: 'Tu asistente para Argentina mezcla "podés" y "tienes" en la misma respuesta. ¿Cómo lo detectás a escala?', opciones: ['Leyendo todas las respuestas', 'Con un chequeo en código que busque formas de voseo y de tuteo y marque la mezcla', 'Con un LLM juez caro', 'No se puede detectar'], correcta: 1, explicacion: 'Es un patrón de palabras, ideal para un chequeo en código. El juez tienta porque "entiende" el idioma, pero es más caro y lento para algo que una lista de palabras resuelve.' },
+    { q: 'Según Anthropic, ¿cómo rinden sus modelos en español comparado con inglés en Global-MMLU?', opciones: ['Alrededor del 50%', 'Alrededor del 75%', 'Mejor que en inglés', 'Entre 98% y casi 100% del puntaje en inglés, según el modelo'], correcta: 3, explicacion: 'En español la diferencia es mínima. 75% tienta porque es lo que pasa con idiomas con pocos datos en modelos chicos, pero no con el español.' },
+    { q: 'Querés armar evals para tu asistente en español. ¿De dónde salen los mejores casos?', opciones: ['De mensajes reales de tus usuarios en español, con sus errores de tipeo y modismos', 'Traduciendo un dataset del inglés', 'Escribiéndolos en inglés', 'Pidiéndole al modelo que invente preguntas perfectas'], correcta: 0, explicacion: 'Los casos reales incluyen la forma en que la gente escribe de verdad. Traducir del inglés tienta por rápido, pero deja afuera modismos, faltas y temas locales.' },
+    { q: 'Un banco tiene clientes que esperan trato de "usted" y el asistente los tutea. ¿Qué cambiás primero?', opciones: ['El modelo', 'Fijar el tratamiento y el vocabulario en el system prompt y medirlo con un chequeo', 'La temperatura', 'El idioma a inglés'], correcta: 1, explicacion: 'El registro se controla con instrucciones claras y se verifica con un chequeo. Cambiar de modelo tienta, pero cualquier modelo va a elegir su propio registro si no se lo indicás.' },
   ],
 },
 {
