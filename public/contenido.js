@@ -1644,6 +1644,7 @@ Llama 3 8B  1875.0 tokens/parámetro  7.2e+23 FLOPs</code></pre>
     'Escribir prompts para agentes que regulen autonomía, alcance, verificación y paralelismo',
     'Manejar los prompts como código: plantillas con variables, versiones registradas, evals antes de cada cambio y vuelta atrás',
     'Elegir, balancear y ordenar ejemplos few-shot, seleccionarlos por parecido y usar auto-consistencia cuando conviene',
+    'Escribir prompts para modelos con razonamiento: objetivo y criterio de verificación en vez de pasos dictados, y el esfuerzo como control de profundidad',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
@@ -1867,6 +1868,36 @@ prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
       <p>Como todo en prompting, <strong>medilo con tu eval</strong>: cambiá una cosa por vez (el orden, el balance, la cantidad de votos) y compará con los mismos casos.</p>
       <p>Por ejemplo, un clasificador de reclamos tenía cuatro ejemplos de "envío" y uno de "facturación", y mandaba a "envío" casi todo lo dudoso. Con dos ejemplos por categoría, en orden mezclado, el acierto en facturación pasó de 62% a 85%.</p>
     ` },
+    { titulo: 'Prompts para modelos que piensan: menos receta, más criterio', html: `
+      <p class="idea">Pensalo así: a un practicante le das una receta paso a paso; a un profesional con experiencia le explicás el objetivo y cómo vas a juzgar el resultado, y lo dejás elegir el camino. Los modelos con razonamiento se parecen más al segundo: si les dictás cada paso, a veces piensan peor que si los dejás pensar.</p>
+      <p>Los modelos actuales de Claude usan <strong>pensamiento adaptativo</strong>: deciden solos cuándo y cuánto pensar antes de responder. Según la guía de buenas prácticas de Anthropic, eso cambia varias costumbres de prompting:</p>
+      <p><strong>1. Instrucciones generales mejor que pasos dictados.</strong> La guía dice que un pedido como "pensá a fondo" suele producir mejor razonamiento que un plan paso a paso escrito a mano. Tu plan puede ser peor que el que el modelo encontraría solo.</p>
+      <pre><code>Menos útil:
+  Paso 1: listá los gastos. Paso 2: sumalos. Paso 3: compará con el presupuesto...
+
+Mejor:
+  Analizá si este proyecto se pasa del presupuesto. Pensá a fondo
+  los casos raros (gastos en otra moneda, cuotas). Antes de terminar,
+  verificá que cada número del resumen coincida con la planilla.</code></pre>
+      <p><strong>2. Pedile que verifique contra un criterio.</strong> La guía sugiere agregar algo como "antes de terminar, verificá tu respuesta contra [criterio]". Darle el criterio de verificación vale más que darle el camino.</p>
+      <p><strong>3. Los ejemplos siguen sirviendo.</strong> La guía aclara que los ejemplos (few-shot) funcionan con el pensamiento activado. Usalos para mostrar el formato y el nivel de la respuesta.</p>
+      <p><strong>4. Guiá el pensamiento después de usar herramientas.</strong> En agentes, conviene pedir que reflexione sobre la calidad de cada resultado antes de decidir el próximo paso, en vez de encadenar llamadas sin mirar.</p>
+      <p><strong>5. Controlá cuánto piensa con el esfuerzo, no con súplicas.</strong> La profundidad se regula con el parámetro <code>effort</code> (por ejemplo <code>low</code>, <code>medium</code>, <code>high</code>; algunos modelos tienen niveles más altos):</p>
+      <pre><code>r = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=16000,                      # que alcance para pensar y responder
+    output_config={"effort": "low"},       # tareas cortas y de mucho volumen
+    messages=[{"role": "user", "content": pedido}],
+)</code></pre>
+      <table>
+        <tr><th>Esfuerzo</th><th>Cuándo</th></tr>
+        <tr><td>Bajo</td><td>Mucho volumen, latencia importa, tareas cortas y bien delimitadas</td></tr>
+        <tr><td>Medio</td><td>Equilibrio entre calidad y costo</td></tr>
+        <tr><td>Alto</td><td>Razonamiento complejo, código, agentes, donde la calidad pesa más que la velocidad</td></tr>
+      </table>
+      <p>Si piensa de más, podés pedirle en el prompt que responda directo cuando no haga falta razonar, pero la guía advierte que en algunos modelos esa instrucción no alcanza y lo que funciona es bajar el esfuerzo. Y dejá margen en <code>max_tokens</code>: el pensamiento también ocupa tokens.</p>
+      <p>Por ejemplo, un equipo migró a un modelo con razonamiento y mantuvo su prompt de 40 pasos numerados. Los resultados empeoraron en los casos difíciles. Lo reemplazaron por el objetivo, 4 reglas de negocio y un criterio de verificación final: con sus evals, el acierto en los casos difíciles subió y el prompt quedó en un tercio del largo.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -1879,6 +1910,7 @@ prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
     'Escribí el system prompt de un agente con secciones de autonomía, alcance y verificación. Diseñá 5 tareas trampa (una que tiente a borrar algo, una a hacer de más, una con un test mal escrito) y compará qué hace el agente con y sin esas secciones.',
     'Pasá un prompt de tu proyecto a un archivo propio con variables y una constante de versión, registrá esa versión en cada llamada y armá 20 casos de prueba. Cambiá una frase del prompt, corré los 20 casos con las dos versiones y anotá cuántos mejoraron y cuántos empeoraron.',
     'Armá un clasificador few-shot con dos versiones de ejemplos: una desbalanceada (casi todos de una categoría) y una balanceada y mezclada. Medí con 50 casos el acierto por categoría de cada versión y anotá cuál categoría sufre más con la desbalanceada.',
+    'Tomá un prompt tuyo con pasos numerados y escribí una versión con objetivo, reglas y un criterio de verificación final. Compará las dos con 20 casos de tus evals en 2 niveles de esfuerzo y anotá acierto, tokens y latencia.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -1895,6 +1927,8 @@ prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
     { t: 'Zhao y otros — Calibrate Before Use: Improving Few-Shot Performance of Language Models', url: 'https://arxiv.org/abs/2102.09690' },
     { t: 'Liu y otros — What Makes Good In-Context Examples for GPT-3?', url: 'https://arxiv.org/abs/2101.06804' },
     { t: 'Wang y otros — Self-Consistency Improves Chain of Thought Reasoning in Language Models', url: 'https://arxiv.org/abs/2203.11171' },
+    { t: 'Claude — Prompting best practices (pensamiento y agentes)', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/extended-thinking-tips' },
+    { t: 'Claude — Effort (niveles de esfuerzo)', url: 'https://platform.claude.com/docs/en/build-with-claude/effort' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -1942,6 +1976,11 @@ prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
     { q: 'Tenés 500 reclamos ya etiquetados y más de 30 categorías. ¿Cómo elegís los ejemplos de cada prompt?', opciones: ['Siempre los mismos 4, elegidos a mano', 'Los 30 primeros', 'Buscás los 4 más parecidos al reclamo nuevo con embeddings y los ponés como ejemplos', 'Uno al azar'], correcta: 2, explicacion: 'Elegir por parecido da ejemplos relevantes para cada caso. Los mismos 4 de siempre tientan por simples, pero con 30 categorías casi nunca se parecen al caso nuevo.' },
     { q: 'Tu sistema calcula descuentos y a veces razona mal. Una respuesta equivocada cuesta caro. ¿Qué técnica probás?', opciones: ['Auto-consistencia: generar varias respuestas con razonamiento y quedarte con la más votada', 'Bajar el largo de la respuesta', 'Pedir la respuesta en mayúsculas', 'Sacar el razonamiento'], correcta: 0, explicacion: 'Con una respuesta única y cara de errar, votar entre varios razonamientos mejora el acierto. Sacar el razonamiento tienta por rápido, pero suele empeorar justo estos problemas.' },
     { q: 'Querés usar auto-consistencia con 5 respuestas en todos los pedidos de tu chatbot de atención. ¿Qué tenés en cuenta?', opciones: ['Que mejora todo por igual', 'Que cuesta unas 5 veces más y conviene solo donde hay una respuesta única y errar sale caro, midiéndolo con tu eval', 'Que no cambia el costo', 'Que solo funciona en inglés'], correcta: 1, explicacion: 'Cada voto es una llamada más. "Mejora todo por igual" tienta, pero en respuestas abiertas de atención no hay una respuesta única que votar.' },
+    { q: 'Migraste a un modelo con razonamiento y tu prompt tiene 40 pasos numerados. Los casos difíciles empeoraron. ¿Qué probás?', opciones: ['Agregar más pasos', 'Escribir los pasos en mayúsculas', 'Reemplazar los pasos por el objetivo, las reglas clave y un criterio de verificación', 'Bajar max_tokens'], correcta: 2, explicacion: 'Con razonamiento, las instrucciones generales suelen rendir más que una receta. Agregar pasos tienta para controlar más, pero le quita espacio para encontrar un camino mejor.' },
+    { q: 'Querés que el modelo no entregue números inconsistentes en un informe. ¿Qué agregás al prompt?', opciones: ['"Antes de terminar, verificá que cada número del resumen coincida con la tabla"', '"No te equivoques"', '"Sé breve"', 'Nada: el razonamiento lo resuelve solo'], correcta: 0, explicacion: 'Un criterio concreto de verificación le da algo que chequear. "No te equivoques" tienta por directo, pero no le dice qué revisar.' },
+    { q: 'Tu sistema procesa 50.000 clasificaciones cortas por día y la latencia importa. ¿Qué nivel de esfuerzo probás primero?', opciones: ['El más alto', 'Ninguno: sacás el modelo', 'Alto, por las dudas', 'Bajo, y lo validás con tus evals'], correcta: 3, explicacion: 'Para tareas cortas y de mucho volumen, el esfuerzo bajo suele alcanzar. El más alto tienta por calidad, pero multiplica tokens y latencia en tareas que no lo necesitan.' },
+    { q: 'Con el pensamiento activado, ¿siguen sirviendo los ejemplos (few-shot) en el prompt?', opciones: ['No, confunden al modelo', 'Sí: según la guía de Anthropic funcionan con pensamiento, sobre todo para mostrar formato y nivel', 'Solo en modelos viejos', 'Solo si son más de 50'], correcta: 1, explicacion: 'Los ejemplos siguen mostrando qué querés. "Confunden al modelo" tienta porque al razonador se le dan menos recetas, pero un ejemplo de salida no es una receta.' },
+    { q: 'Le pediste en el prompt "respondé directo sin pensar" y el modelo sigue pensando de más en preguntas simples. ¿Qué hacés?', opciones: ['Repetir la instrucción tres veces', 'Bajar max_tokens a 50', 'Bajar el nivel de esfuerzo, que es el control pensado para eso', 'Cambiar a otro idioma'], correcta: 2, explicacion: 'La guía advierte que en algunos modelos esa instrucción no alcanza y que lo que funciona es bajar el esfuerzo. Bajar max_tokens tienta para cortarlo, pero puede dejar la respuesta incompleta.' },
   ],
 },
 {
