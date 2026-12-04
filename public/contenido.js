@@ -17,6 +17,7 @@ window.TEMARIO = [
     'Usar anotaciones de tipo, dataclasses y Pydantic para validar datos externos y generar esquemas JSON',
     'Analizar resultados de evals y logs con pandas: agrupar, cruzar por categoría y filtrar los casos a revisar',
     'Leer pedidos y respuestas HTTP (método, encabezados, cuerpo JSON, códigos de estado) y decidir qué errores reintentar',
+    'Versionar un proyecto de IA con git sin subir claves, datos ni modelos, y saber qué hacer si se filtra una clave',
   ],
   lecciones: [
     { titulo: 'Python para IA: lo imprescindible', html: `
@@ -439,6 +440,36 @@ srv.shutdown()</code></pre>
       <p>La regla general: los códigos <strong>4xx</strong> dicen que el problema está en tu pedido (reintentarlo igual da el mismo error), y los <strong>5xx</strong> que está del otro lado (reintentar más tarde puede funcionar). La excepción importante es el 429, que es 4xx pero se reintenta.</p>
       <p>Por ejemplo, un script reintentaba cualquier error 5 veces. Cuando alguien mandó un pedido mal armado, el script gastó minutos reintentando un 400 que nunca iba a funcionar, y además ocultaba el mensaje de error real. Al separar 4xx de 5xx, los errores de formato aparecieron al instante con su explicación.</p>
     ` },
+    { titulo: 'Git para proyectos de IA: qué versionar, qué no y qué hacer si se filtra una clave', html: `
+      <p class="idea">Pensalo así: git es como un álbum de fotos de tu proyecto en cada momento. Todo lo que sacaste en una foto queda en el álbum para siempre, aunque después lo borres de la mesa. Por eso lo importante es decidir qué <em>no</em> entra en la foto.</p>
+      <p>En un proyecto de IA hay tres cosas que casi nunca deberían ir al repositorio: <strong>claves</strong> (la API key del proveedor), <strong>datos</strong> (pueden ser personales o muy pesados) y <strong>modelos</strong> (archivos de gigabytes). Y hay cosas que sí deberían ir y a veces se olvidan: los <strong>casos de evaluación</strong> y los <strong>prompts</strong>, porque son parte del código.</p>
+      <p>El archivo <code>.gitignore</code> le dice a git qué no tomar en cuenta. Probalo en una carpeta nueva:</p>
+      <pre><code>git init
+mkdir datos modelos src evals
+echo "ANTHROPIC_API_KEY=sk-ant-xxx" &gt; .env
+touch datos/clientes.csv modelos/adaptador.safetensors src/app.py evals/casos.jsonl
+printf '.env\\ndatos/\\nmodelos/\\n*.safetensors\\n__pycache__/\\n' &gt; .gitignore
+git add -A
+git status --short
+git check-ignore -v .env datos/clientes.csv modelos/adaptador.safetensors</code></pre>
+      <pre><code>Salida:
+A  .gitignore
+A  evals/casos.jsonl
+A  src/app.py
+.gitignore:1:.env	.env
+.gitignore:2:datos/	datos/clientes.csv
+.gitignore:3:modelos/	modelos/adaptador.safetensors</code></pre>
+      <p><code>git add -A</code> agregó el código, las evals y el propio <code>.gitignore</code>, pero no la clave, los datos ni el modelo. <code>git check-ignore -v</code> te dice qué regla ignora cada archivo: útil cuando algo no se sube y no sabés por qué.</p>
+      <table>
+        <tr><th>Va al repositorio</th><th>No va (y dónde va)</th></tr>
+        <tr><td>Código, prompts, configuración sin secretos</td><td>Claves: en variables de entorno o un gestor de secretos</td></tr>
+        <tr><td>Casos de evaluación y resultados por versión</td><td>Datos personales o pesados: en almacenamiento aparte, con acceso controlado</td></tr>
+        <tr><td>Un archivo de ejemplo <code>.env.example</code> con los nombres de las variables, sin valores</td><td>Modelos y adaptadores: en un repositorio de modelos o almacenamiento de archivos</td></tr>
+      </table>
+      <p><strong>Si se filtró una clave.</strong> La guía de GitHub para quitar datos sensibles es clara: si es un secreto, como una contraseña o un token, <strong>primero revocalo o rotalo</strong>. Una vez que la clave ya no sirve para entrar, en general no hace falta reescribir el historial del repositorio. Borrarla en un commit nuevo no alcanza: sigue en el historial, y en un repositorio público hay robots que buscan claves en minutos. GitHub, además, tiene <strong>escaneo de secretos</strong> que detecta claves conocidas en los repositorios.</p>
+      <p><strong>Antes del primer commit:</strong> creá el <code>.gitignore</code>. Si ya subiste algo, sacarlo del <code>.gitignore</code> no lo borra del historial.</p>
+      <p>Por ejemplo, un estudiante publicó su proyecto de RAG con el <code>.env</code> incluido. En menos de una hora alguien usó su clave y le consumió el crédito de la cuenta. Revocó la clave, creó una nueva, agregó el <code>.gitignore</code> y un <code>.env.example</code>, y configuró un tope de gasto en la cuenta del proveedor.</p>
+    ` },
   ],
   practica: [
     'Implementá producto punto, similitud coseno y softmax solo con NumPy y comprobá los resultados a mano con vectores pequeños.',
@@ -451,6 +482,7 @@ srv.shutdown()</code></pre>
     'Definí un modelo de Pydantic para la salida de una tarea tuya (al menos un Literal y un campo con rango). Validá 20 respuestas reales de un LLM, anotá cuántas fallaron y por qué campo, y pasale el mensaje de error al modelo en un reintento para ver cuántas se corrigen.',
     'Cargá en pandas los resultados de 2 versiones de tus evals (al menos 50 casos). Calculá el acierto y el costo por versión, armá un pivot_table por categoría y anotá en qué categoría mejoró y en cuál empeoró. Filtrá y leé 5 casos de la regresión.',
     'Corré el servidor de juguete y agregale un caso que devuelva 429 cada 3 pedidos. Escribí una función que reintente solo los 429 y 5xx con espera creciente (hasta 4 intentos) y no reintente los 400. Probala con 10 pedidos y anotá cuántos reintentos hizo.',
+    'Revisá un proyecto tuyo: armá su .gitignore para claves, datos y modelos, creá un .env.example, y corré git check-ignore sobre 5 archivos para confirmar qué se ignora. Buscá en el historial con git log -p si alguna vez se subió una clave y anotá qué encontraste.',
   ],
   recursos: [
     { t: 'Tutorial oficial de Python (español)', url: 'https://docs.python.org/es/3/tutorial/' },
@@ -470,6 +502,9 @@ srv.shutdown()</code></pre>
     { t: 'pandas — Group by: split-apply-combine', url: 'https://pandas.pydata.org/docs/user_guide/groupby.html' },
     { t: 'Claude — Errors (códigos de estado de la API)', url: 'https://platform.claude.com/docs/en/api/errors' },
     { t: 'MDN — HTTP response status codes', url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status' },
+    { t: 'Git — gitignore', url: 'https://git-scm.com/docs/gitignore' },
+    { t: 'GitHub — Removing sensitive data from a repository', url: 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository' },
+    { t: 'GitHub — About secret scanning', url: 'https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning' },
   ],
   quiz: [
     { q: '¿Cuánto vale el producto punto de [1, 2, 3] y [4, 5, 6]?', opciones: ['32', '21', '[4, 10, 18]', '15'], correcta: 0, explicacion: '1·4 + 2·5 + 3·6 = 4 + 10 + 18 = 32. [4, 10, 18] es el producto elemento a elemento, que no se suma.' },
@@ -531,6 +566,11 @@ srv.shutdown()</code></pre>
     { q: '¿Cuál es la excepción importante a la regla "4xx no se reintenta"?', opciones: ['El 400', 'El 401', 'El 404', 'El 429, porque es un límite de uso temporal y se resuelve esperando'], correcta: 3, explicacion: 'El 429 es 4xx pero no indica un pedido mal armado. El 401 tienta, pero ahí el problema es la clave y esperar no lo arregla.' },
     { q: 'Tu programa a veces queda colgado para siempre esperando una respuesta de la API. ¿Qué le falta?', opciones: ['Un timeout en el pedido', 'Más memoria', 'Otro modelo', 'Un JSON más corto'], correcta: 0, explicacion: 'Sin timeout, un pedido que nunca responde bloquea todo. Más memoria tienta, pero el programa no está lento por memoria: está esperando.' },
     { q: 'Recibís un 401 authentication_error justo después de rotar las claves de la API. ¿Qué revisás primero?', opciones: ['El formato de los mensajes', 'Que tu app esté usando la clave nueva y que no esté vencida ni revocada', 'La temperatura', 'El tamaño del pedido'], correcta: 1, explicacion: 'El 401 es un problema de credencial. El formato de los mensajes tienta, pero ese error sería un 400.' },
+    { q: 'Subiste por error tu archivo .env con la API key a un repositorio público. ¿Qué hacés primero?', opciones: ['Borrar el archivo en un commit nuevo', 'Hacer el repositorio privado', 'Revocar o rotar la clave en el proveedor', 'Esperar a ver si alguien la usa'], correcta: 2, explicacion: 'La guía de GitHub dice primero revocar o rotar. Borrarla en un commit nuevo tienta, pero sigue en el historial y puede haber sido copiada en minutos.' },
+    { q: '¿Cuál de estos archivos sí debería ir al repositorio?', opciones: ['Los casos de evaluación (evals/casos.jsonl)', 'El archivo .env con la clave', 'Un modelo de 4 GB', 'Un CSV con datos de clientes'], correcta: 0, explicacion: 'Las evals son parte del código: sin ellas no podés comparar versiones. El CSV tienta porque "son los datos del proyecto", pero pueden ser personales y no corresponde subirlos.' },
+    { q: 'Querés que otras personas sepan qué variables de entorno necesita tu proyecto sin exponer tus valores. ¿Qué agregás?', opciones: ['El .env real', 'Nada', 'Los valores en el README', 'Un archivo .env.example con los nombres de las variables y sin valores'], correcta: 3, explicacion: 'El ejemplo documenta sin exponer. Ponerlos en el README tienta por visible, pero es lo mismo que subir el .env.' },
+    { q: 'Ya subiste la carpeta de datos hace tres commits. Agregás "datos/" al .gitignore. ¿Qué pasa con lo que ya subiste?', opciones: ['Se borra del historial automáticamente', 'Sigue en el historial: el .gitignore solo evita que se agreguen archivos nuevos', 'Se encripta', 'Git da un error'], correcta: 1, explicacion: 'El .gitignore no reescribe el pasado. Que se borre solo tienta porque parece lógico, pero los commits anteriores siguen teniendo esos archivos.' },
+    { q: 'Un archivo no se sube y no sabés qué regla del .gitignore lo está ignorando. ¿Qué comando usás?', opciones: ['git push --force', 'git rm', 'git check-ignore -v con el nombre del archivo', 'git reset --hard'], correcta: 2, explicacion: 'Muestra la regla y la línea que lo ignora. git push --force tienta para "forzar", pero no tiene nada que ver y puede romper el repositorio compartido.' },
   ],
 },
 {
