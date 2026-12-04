@@ -6590,6 +6590,7 @@ Cliente: el código de verificación es 43464097</code></pre>
     'Separar quién dijo qué en grabaciones con diarización, unirla con la transcripción y medir su error con DER',
     'Diseñar llamadas salientes con consentimiento, detección de contestador ajustada y mensajes claros',
     'Medir un agente de voz en producción con latencia por etapa y métricas de llamada, y usarlas para decidir qué mejorar primero',
+    'Capturar audio en el navegador con permisos, HTTPS y cancelación de eco, y elegir entre WebSocket y WebRTC para enviarlo',
   ],
   lecciones: [
     { titulo: 'Cómo funciona un agente de voz: la cascada STT → LLM → TTS', html: `
@@ -6959,6 +6960,38 @@ TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
       <p>Cruzá las dos: si los abandonos se concentran en llamadas con turnos de más de 2 segundos, encontraste qué arreglar primero.</p>
       <p>Por ejemplo, un agente de turnos médicos tenía buena latencia promedio, pero el 18% de las llamadas terminaba en abandono. Al separar por etapa, vieron que la consulta a la agenda (una herramienta) tardaba hasta 4 segundos en horas pico y el agente quedaba en silencio. Agregaron una frase de espera y caché de la agenda: los abandonos bajaron a 7%.</p>
     ` },
+    { titulo: 'Voz en la web: micrófono, permisos y cómo llevar el audio al servidor', html: `
+      <p class="idea">Pensalo así: antes de que alguien hable con tu agente desde la página, el navegador le pregunta "¿dejás que este sitio use tu micrófono?". Si eso falla, o el audio llega con eco o cortado, el mejor modelo del mundo no sirve. La primera parte de un agente de voz en la web es tan importante como el modelo.</p>
+      <p><strong>1. Pedir el micrófono.</strong> En el navegador se usa <code>getUserMedia</code>. Según la documentación de MDN, le pide permiso al usuario y devuelve el flujo de audio; si el usuario lo niega, falla con <code>NotAllowedError</code>, y si no hay micrófono, con <code>NotFoundError</code>. Además, solo funciona en <strong>contextos seguros</strong>: la página tiene que estar en HTTPS.</p>
+      <pre><code>async function abrirMicrofono() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (e) {
+    if (e.name === "NotAllowedError") mostrar("Necesitamos permiso para usar el micrófono.");
+    else if (e.name === "NotFoundError") mostrar("No encontramos un micrófono conectado.");
+    else mostrar("No pudimos acceder al micrófono.");
+    return null;
+  }
+}</code></pre>
+      <p>Las opciones de audio importan: <code>echoCancellation</code> evita que el micrófono capte la voz del propio agente que sale por los parlantes (si no, el agente "se escucha" y se interrumpe solo), <code>noiseSuppression</code> reduce el ruido de fondo y <code>autoGainControl</code> ajusta el volumen. Son pedidos al navegador, que los aplica según lo que soporte.</p>
+      <p><strong>2. Llevar el audio al servidor: WebSocket o WebRTC.</strong></p>
+      <table>
+        <tr><th></th><th>WebSocket</th><th>WebRTC</th></tr>
+        <tr><td>Qué es</td><td>Un canal para mandar mensajes en las dos direcciones</td><td>Una tecnología pensada para audio y video en tiempo real</td></tr>
+        <tr><td>Ventaja</td><td>Más simple de programar del lado del servidor</td><td>Maneja mejor las redes inestables y el audio en vivo</td></tr>
+        <tr><td>Cuándo</td><td>Prototipos, redes estables, servidor propio simple</td><td>Producción con usuarios en celulares y redes variables</td></tr>
+      </table>
+      <p>MDN describe WebRTC como la tecnología que permite a las aplicaciones web capturar y transmitir audio y video, e intercambiar datos, sin necesidad de plugins. Las APIs de voz a voz en tiempo real suelen ofrecer las dos opciones; para empezar, WebSocket alcanza, y si los usuarios se quejan de cortes, WebRTC es el paso siguiente.</p>
+      <p><strong>3. Detalles que deciden la experiencia:</strong></p>
+      <ul>
+        <li><strong>Pedir el permiso en el momento justo</strong>: al tocar "Hablar", no al cargar la página. Un pedido sin contexto se niega mucho más.</li>
+        <li><strong>Mostrar que se está escuchando</strong>: un indicador visual de nivel de audio evita el "¿me oye?".</li>
+        <li><strong>Plan B si se niega el permiso</strong>: ofrecer el chat de texto.</li>
+      </ul>
+      <p>Por ejemplo, un agente de voz para turnos médicos funcionaba perfecto en las pruebas con auriculares, pero en producción, con el audio por parlante del celular, se interrumpía a sí mismo: el micrófono captaba su propia voz. Activar la cancelación de eco en la captura y bajar la sensibilidad de la detección de turno lo resolvió.</p>
+    ` },
   ],
   practica: [
     'Grabá 20 frases (10 en un lugar silencioso y 10 con ruido de fondo), transcribilas con Whisper y calculá el WER contra el texto real con la librería jiwer. Compará el WER con y sin ruido y anotá qué palabras falla más.',
@@ -6973,6 +7006,7 @@ TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
     'Tomá 5 grabaciones con 2 o más hablantes, diarizalas y juntá los turnos con las palabras del STT. Revisá a mano 1 minuto de cada una y anotá cuántos segundos quedaron atribuidos al hablante equivocado y en qué situaciones.',
     'Etiquetá 50 grabaciones de inicios de llamada como persona o contestador y medí la duración del primer tramo de voz. Probá 3 umbrales, anotá en una tabla los dos tipos de error y elegí uno justificando qué error cuesta más en tu caso.',
     'Registrá en tu agente de voz la latencia de cada etapa para al menos 100 turnos. Calculá p50 y p95 por etapa y del total, anotá cuál etapa tiene más variación y cruzá esos datos con las llamadas abandonadas.',
+    'Armá una página que pida el micrófono con las 3 opciones de audio activadas y muestre un indicador de nivel. Probala en 2 navegadores y 1 celular, con auriculares y sin ellos, y anotá en qué casos el audio del parlante vuelve a entrar por el micrófono.',
   ],
   recursos: [
     { t: 'Radford y otros — Robust Speech Recognition via Large-Scale Weak Supervision (Whisper)', url: 'https://arxiv.org/abs/2212.04356' },
@@ -6994,6 +7028,8 @@ TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
     { t: 'FCC — Declaratory Ruling FCC 24-17 (voces de IA y TCPA, PDF)', url: 'https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf' },
     { t: 'Twilio — Answering Machine Detection', url: 'https://www.twilio.com/docs/voice/answering-machine-detection' },
     { t: 'Pipecat — Metrics (TTFB, TTFA, TTFAT y uso)', url: 'https://docs.pipecat.ai/pipecat/fundamentals/metrics' },
+    { t: 'MDN — MediaDevices.getUserMedia()', url: 'https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia' },
+    { t: 'MDN — WebRTC API', url: 'https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API' },
   ],
   quiz: [
     { q: 'Tu agente de voz tarda 3 segundos en responder: espera la transcripción completa, después la respuesta completa del LLM y recién ahí sintetiza el audio. ¿Qué cambiás primero?', opciones: ['Usás un LLM más grande', 'Hacés streaming en las tres etapas, para que el TTS empiece a hablar con las primeras palabras del LLM', 'Subís el silencio de fin de turno a 2 segundos', 'Le pedís al usuario que hable más rápido'], correcta: 1, explicacion: 'Esperar cada etapa completa suma las demoras; con streaming se superponen. Un LLM más grande tienta porque "es mejor", pero suele tardar más hasta el primer token y empeora justo lo que se nota.' },
@@ -7057,6 +7093,11 @@ TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
     { q: 'Sumaste los p95 de cada etapa y te dio más que el p95 total que mediste. ¿Por qué?', opciones: ['Hay un error en los logs', 'El total está mal medido', 'Falta una etapa', 'Porque las demoras raras de cada etapa no coinciden siempre en el mismo turno; el p95 total se mide directo'], correcta: 3, explicacion: 'Los percentiles no se suman. Pensar que hay un error tienta, pero es lo esperable: sumar p95 de etapas sobreestima el total.' },
     { q: 'Querés saber si tu agente de voz realmente sirve, más allá de la velocidad. ¿Qué medís?', opciones: ['La cantidad de palabras por respuesta', 'Solo la latencia', 'El volumen del audio', 'Resolución sin persona, transferencias, abandonos e interrupciones'], correcta: 3, explicacion: 'Un agente rápido que no resuelve no sirve. Solo la latencia tienta porque es fácil de medir, pero no dice si el usuario logró lo que quería.' },
     { q: 'Los abandonos se concentran en llamadas donde una herramienta tarda 4 segundos y el agente queda en silencio. ¿Qué cambiás?', opciones: ['Nada, es la herramienta', 'Cortar la llamada si tarda', 'Agregar una frase de espera mientras la herramienta responde y acelerarla, por ejemplo con caché', 'Subir el volumen'], correcta: 2, explicacion: 'El silencio largo hace que el usuario piense que se cortó. "Es la herramienta" tienta para no tocar el agente, pero el usuario no distingue de quién es la demora.' },
+    { q: 'Tu página de voz funciona en tu computadora, pero en el servidor de prueba getUserMedia no existe. ¿Qué revisás primero?', opciones: ['La versión de Python', 'Que la página esté en HTTPS: getUserMedia solo funciona en contextos seguros', 'El modelo de voz', 'La velocidad de internet'], correcta: 1, explicacion: 'Sin HTTPS, el navegador no habilita el micrófono. La velocidad de internet tienta, pero el problema aparece antes de mandar un solo byte.' },
+    { q: 'En producción, con el audio por parlante del celular, el agente se interrumpe a sí mismo. ¿Qué activás?', opciones: ['Más volumen', 'Un modelo más rápido', 'La cancelación de eco en la captura del micrófono', 'WebSocket en vez de WebRTC'], correcta: 2, explicacion: 'El micrófono capta la voz del propio agente. Un modelo más rápido tienta, pero el problema es de audio, no de velocidad.' },
+    { q: 'El usuario niega el permiso del micrófono. ¿Qué hace tu página?', opciones: ['Nada, queda en blanco', 'Recarga la página hasta que acepte', 'Muestra un error técnico', 'Explica para qué se necesita y ofrece seguir por chat de texto'], correcta: 3, explicacion: 'Un plan B mantiene al usuario. Recargar hasta que acepte tienta por insistente, pero el navegador recuerda la negativa y el usuario se va.' },
+    { q: 'Tus usuarios usan el agente desde celulares con redes inestables y se quejan de cortes. ¿Qué transporte probás?', opciones: ['WebRTC, pensado para audio en tiempo real en redes variables', 'Un WebSocket con mensajes más grandes', 'Mandar el audio por correo', 'HTTP con un pedido por palabra'], correcta: 0, explicacion: 'WebRTC está diseñado para medios en vivo. Mensajes más grandes tientan para "mandar menos veces", pero agregan demora y no resuelven la red inestable.' },
+    { q: '¿Cuándo conviene pedir el permiso del micrófono?', opciones: ['Apenas carga la página', 'Cuando el usuario toca "Hablar", para que entienda por qué se pide', 'Nunca, se activa solo', 'Al cerrar la página'], correcta: 1, explicacion: 'Un pedido con contexto se acepta mucho más. Al cargar la página tienta para "tenerlo listo", pero el usuario no sabe para qué es y lo niega.' },
   ],
 },
 {

@@ -124,6 +124,7 @@ window.GLOSARIO = [
   { t: 'DER (diarization error rate)', d: 'Métrica de diarización: suma el habla perdida, el silencio marcado como habla y la habla atribuida al hablante equivocado, dividido por el total de habla.', m: 'voz' },
   { t: 'Detección de contestador (AMD)', d: 'Función de las plataformas de telefonía que estima si una llamada la atendió una persona o un contestador, midiendo los tiempos de habla y silencio del saludo.', m: 'voz' },
   { t: 'Latencia voz a voz', d: 'Tiempo desde que el usuario termina de hablar hasta que empieza a escuchar la respuesta del agente. Suma fin de turno, transcripción, primer token del LLM, armado de la oración y primer audio del TTS.', m: 'voz' },
+  { t: 'Cancelación de eco', d: 'Procesamiento del audio que evita que el micrófono capte lo que sale por los parlantes. En un agente de voz evita que el agente se escuche y se interrumpa a sí mismo.', m: 'voz' },
   { t: 'Accuracy', d: 'Porcentaje de aciertos sobre el total. Engaña cuando una opción es mucho más común: un detector de spam que dice siempre "no es spam" puede acertar 99% y no servir.', m: 'ml-clasico' },
   { t: 'Bagging', d: 'Entrenar muchos modelos, cada uno con una muestra al azar de los datos, y promediar sus respuestas. Los errores de cada uno se compensan.', m: 'ml-clasico' },
   { t: 'F1', d: 'Un solo número que resume precision y recall. Solo es alto si las dos son altas.', m: 'ml-clasico' },
