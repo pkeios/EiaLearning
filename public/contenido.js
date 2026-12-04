@@ -1916,6 +1916,7 @@ prompt = armar_prompt(instrucciones, ejemplos, reclamo_nuevo)</code></pre>
     'Diseñar prompts que aprovechen el prompt caching y verificarlo con las métricas de uso',
     'Implementar streaming robusto: eventos, argumentos de herramientas parciales, errores a mitad del stream y arquitectura web',
     'Hacer muchas llamadas en paralelo con un tope de concurrencia, manejar el error 429 según su causa y contar tokens antes de mandar',
+    'Contar tokens antes de llamar y registrar el uso real después, para controlar contexto, límites y costo',
   ],
   lecciones: [
     { titulo: 'Anatomía de una llamada', html: `
@@ -2177,6 +2178,46 @@ async def clasificar_todas(resenas):
       <p>Y si nada de esto tiene que estar listo ya, recordá el procesamiento por lotes: el proveedor administra el ritmo por vos y te cobra la mitad.</p>
       <p>Por ejemplo, un equipo procesaba 20.000 tickets históricos lanzándolos todos juntos y obtenía 30% de errores 429. Con un tope de 15, reintentos que respetaban <code>retry-after</code> y una subida gradual, terminó en 40 minutos sin un solo ticket perdido.</p>
     ` },
+    { titulo: 'Contar tokens y calcular el costo: antes y después de cada llamada', html: `
+      <p class="idea">Pensalo así: antes de mandar un paquete lo pesás, porque el envío se cobra por peso. Con un LLM, el "peso" son los tokens. Si los contás antes, sabés si entra y cuánto va a costar; si los anotás después, sabés en qué se va la plata.</p>
+      <p><strong>1. Antes: contar sin llamar al modelo.</strong> La API tiene un endpoint para contar los tokens de entrada de un pedido, con el mismo formato que una llamada normal (system, mensajes, herramientas, imágenes, PDFs):</p>
+      <pre><code>r = client.messages.count_tokens(
+    model="claude-sonnet-5-5",
+    system=instrucciones,
+    tools=herramientas,
+    messages=[{"role": "user", "content": documento}],
+)
+print(r.input_tokens)</code></pre>
+      <p>Según la documentación de Anthropic: es <strong>gratis</strong> (con su propio límite de pedidos por minuto, separado del de mensajes), el número es una <strong>estimación</strong>, y no aplica la lógica de caché. Sirve para:</p>
+      <ul>
+        <li><strong>Ver si entra</strong> en la ventana de contexto antes de mandar un documento enorme, y recortarlo o partirlo si no.</li>
+        <li><strong>Elegir modelo:</strong> si el pedido es muy largo, mandarlo a uno más barato o resumir primero.</li>
+        <li><strong>Cuidar los límites</strong> de tokens por minuto de tu cuenta.</li>
+      </ul>
+      <p>Ojo: los modelos nuevos pueden traer un <strong>tokenizador distinto</strong>, y el mismo texto da otra cantidad de tokens. La documentación pide contar con el mismo modelo que vas a usar, y no reutilizar cuentas de un modelo viejo.</p>
+      <p><strong>2. Después: anotar lo que realmente se usó.</strong> Cada respuesta trae un bloque <code>usage</code> con los tokens que se cobran: <code>input_tokens</code>, <code>output_tokens</code>, <code>cache_creation_input_tokens</code> (lo que se escribió en caché) y <code>cache_read_input_tokens</code> (lo que se leyó de caché). Guardalo en tus logs junto con el usuario y la función, y calculá el costo:</p>
+      <pre><code>PRECIO_ENTRADA = 3.00    # USD por millón de tokens (de ejemplo: mirá la página de precios)
+PRECIO_SALIDA = 15.00
+
+def costo(u):
+    entrada = (u["input_tokens"]
+               + u["cache_creation_input_tokens"] * 1.25   # escribir en caché (5 minutos)
+               + u["cache_read_input_tokens"] * 0.10)      # leer de caché
+    return (entrada * PRECIO_ENTRADA + u["output_tokens"] * PRECIO_SALIDA) / 1_000_000
+
+sin_cache = {"input_tokens": 12000, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 400}
+con_cache = {"input_tokens": 500, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 11500, "output_tokens": 400}
+print(f"sin caché: {costo(sin_cache):.4f} USD")
+print(f"con caché: {costo(con_cache):.4f} USD")
+print(f"10.000 pedidos por día, 30 días: {costo(sin_cache)*300_000:,.0f} vs {costo(con_cache)*300_000:,.0f} USD")</code></pre>
+      <pre><code>Salida:
+sin caché: 0.0420 USD
+con caché: 0.0109 USD
+10.000 pedidos por día, 30 días: 12,600 vs 3,285 USD</code></pre>
+      <p>Los multiplicadores de caché (1,25 para escribir por 5 minutos, 0,1 para leer en la mayoría de los modelos) son los de la página de precios; los precios por millón cambian según el modelo, así que tenelos en configuración, no escritos en el código.</p>
+      <p><strong>3. Qué mirar en el tablero:</strong> costo por pedido y por usuario, la proporción de tokens leídos de caché, y los pedidos más caros. Casi siempre, el 10% de los pedidos más largos se lleva una parte grande de la cuenta.</p>
+      <p>Por ejemplo, un equipo vio que la factura se había triplicado en un mes. Con el <code>usage</code> en los logs encontraron la causa en una tarde: un cambio había puesto la fecha y hora al principio del system prompt, y eso rompía la caché en cada pedido.</p>
+    ` },
   ],
   practica: [
     'Construí un chatbot de terminal con historial, streaming y un comando /reset. Mostrá tokens y costo estimado de cada turno.',
@@ -2190,6 +2231,7 @@ async def clasificar_todas(resenas):
     'Tomá 50 pedidos reales de tu app y contá sus tokens de entrada de dos formas: con el contador de tokens del proveedor y con la regla de "palabras dividido 0,75". Anotá el error promedio de la regla y en qué textos se equivoca más (español, código, términos técnicos), y decidí con qué método vas a estimar costos.',
     'Armá un test de regresión para tu extractor: 20 facturas con su JSON esperado. Medí el porcentaje de campos correctos y cuántos reintentos por validación fallida hubo, cambiá una sola cosa del prompt, volvé a medir y dejá el test corriendo en CI para que frene cambios que empeoren el resultado.',
     'Clasificá 200 textos con la API de tres formas: uno por uno, todos juntos sin tope y con un semáforo de 10. Anotá en cada caso el tiempo total y cuántos errores 429 recibiste.',
+    'Agregá a tu app un registro del bloque usage de cada respuesta y una función de costo con precios en configuración. Después de 100 pedidos, anotá el costo promedio, el pedido más caro y qué porcentaje de tokens de entrada se leyó de caché.',
   ],
   recursos: [
     { t: 'Documentación de la API de Claude', url: 'https://docs.claude.com/' },
@@ -2204,6 +2246,8 @@ async def clasificar_todas(resenas):
     { t: 'Pydantic (validación de datos en Python)', url: 'https://docs.pydantic.dev/latest/' },
     { t: 'Anthropic — Límites de tasa (rate limits), errores 429 y cabeceras', url: 'https://platform.claude.com/docs/en/api/rate-limits' },
     { t: 'Anthropic — Contar tokens antes de enviar un mensaje', url: 'https://platform.claude.com/docs/en/build-with-claude/token-counting' },
+    { t: 'Claude — Token counting (contar tokens)', url: 'https://platform.claude.com/docs/en/build-with-claude/token-counting' },
+    { t: 'Claude — Pricing (precios y multiplicadores de caché)', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
   ],
   quiz: [
     { q: 'Las APIs de chat son stateless. ¿Qué implica?', opciones: ['Que no guardan logs', 'Que hay que enviar el historial de la conversación en cada llamada', 'Que no se pueden usar en producción', 'Que la respuesta siempre es igual'], correcta: 1, explicacion: 'El modelo solo ve lo que mandás en esa petición. La "memoria" la gestiona tu aplicación. "Que no guardan logs" tienta porque suena parecido, pero stateless habla de la conversación, no de los registros: el proveedor puede guardar logs igual.' },
@@ -2249,6 +2293,11 @@ async def clasificar_todas(resenas):
     { q: 'Recibís errores 429 sin la cabecera retry-after y los reintentos fallan siempre. Descubrís que llegaste al tope de gasto de la cuenta. ¿Qué hacés?', opciones: ['Frenás el proceso y avisás: reintentar no lo va a resolver hasta que cambie el tope', 'Reintentás más rápido', 'Subís la concurrencia', 'Esperás 5 segundos y reintentás para siempre'], correcta: 0, explicacion: 'El 429 por tope de gasto no se resuelve esperando unos segundos. Reintentar para siempre tienta porque funciona con otros 429, pero acá solo gasta tiempo.' },
     { q: 'Pasaste de 100 a 10.000 pedidos por minuto de golpe y aparecen 429 aunque estás por debajo de tu límite. ¿Qué explicación revisás?', opciones: ['Que el modelo está caído', 'Que tu clave expiró', 'Que los límites se reinician cada hora', 'Que una suba brusca de uso también puede dar 429: conviene subir el volumen de a poco'], correcta: 3, explicacion: 'La documentación de Anthropic avisa que un aumento brusco puede limitarte aunque estés bajo tu tope. La clave expirada tienta, pero daría otro error, no un 429.' },
     { q: 'Querés saber si un documento largo entra en el contexto antes de mandarlo, sin pagar una respuesta. ¿Qué usás?', opciones: ['Mandarlo y ver si falla', 'El conteo de tokens de la API, que estima los tokens sin generar respuesta', 'Contar las palabras y multiplicar por 10', 'Partirlo siempre en 100 pedazos'], correcta: 1, explicacion: 'El conteo de tokens te da una estimación sin gastar una llamada completa. Mandarlo y ver si falla tienta por simple, pero gastás una llamada y tiempo.' },
+    { q: 'Querés saber si un contrato de 300 páginas entra en la ventana de contexto antes de mandarlo. ¿Qué hacés?', opciones: ['Usar el endpoint de contar tokens con el mismo modelo y contenido que vas a mandar', 'Mandarlo y ver si da error', 'Contar las palabras y multiplicar por 2', 'Usar la cuenta que hiciste el año pasado con otro modelo'], correcta: 0, explicacion: 'Contar tokens es gratis y usa el formato real del pedido. Mandarlo y ver tienta por rápido, pero si entra pagás la llamada entera solo para enterarte.' },
+    { q: 'Migraste a un modelo nuevo y reutilizás las cuentas de tokens que tenías del modelo anterior para estimar costos. ¿Qué riesgo hay?', opciones: ['Ninguno: un token es un token', 'Que la API rechace el pedido', 'Que el modelo nuevo tenga otro tokenizador y el mismo texto dé otra cantidad de tokens', 'Que el modelo responda en otro idioma'], correcta: 2, explicacion: 'Los tokenizadores cambian entre generaciones. "Un token es un token" tienta, pero cada tokenizador parte el texto distinto.' },
+    { q: 'Tu factura se triplicó este mes y no sabés por qué. ¿Qué te hubiera permitido encontrarlo rápido?', opciones: ['Un modelo más chico', 'Bajar max_tokens', 'Revisar el prompt a ojo', 'Guardar en los logs el bloque usage de cada respuesta, con la función y el usuario'], correcta: 3, explicacion: 'Con el uso real por pedido ves qué cambió y dónde. Revisar el prompt a ojo tienta, pero no te dice cuántos tokens consume ni cuánto se lee de caché.' },
+    { q: 'En tus logs, cache_read_input_tokens pasó de 11.000 a 0 por pedido desde el último deploy. ¿Qué sospechás?', opciones: ['Que algo cambió el principio del prompt (por ejemplo, una fecha) y rompe la caché en cada pedido', 'Que los usuarios escriben menos', 'Que la API está caída', 'Que el modelo responde más corto'], correcta: 0, explicacion: 'La caché funciona por prefijo exacto: cualquier cambio al principio la invalida. Que los usuarios escriban menos tienta, pero eso cambiaría input_tokens, no la lectura de caché.' },
+    { q: 'Tenés los precios por millón de tokens escritos directo en el código de tu función de costo. ¿Qué mejorás?', opciones: ['Nada', 'Redondear los precios', 'Pasarlos a configuración por modelo, porque cambian según el modelo y con el tiempo', 'Borrar la función'], correcta: 2, explicacion: 'Los precios dependen del modelo y se actualizan. Dejarlos así tienta porque funciona hoy, pero al cambiar de modelo tus cuentas quedan mal sin que nadie lo note.' },
   ],
 },
 {
