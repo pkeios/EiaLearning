@@ -186,6 +186,7 @@ window.GLOSARIO = [
   { t: 'Leyes de escala', d: 'Relaciones predecibles entre el rendimiento de un modelo y su tamaño, sus datos de entrenamiento y el cómputo usado.', m: 'llms' },
   { t: 'Chinchilla (regla)', d: 'Resultado de DeepMind (2022): para un cómputo fijo, parámetros y tokens deben crecer juntos; en la práctica, unos 20 tokens por parámetro.', m: 'llms' },
   { t: 'SFT', d: 'Fine-tuning supervisado: seguir entrenando un modelo con ejemplos de "instrucción y respuesta ideal".', m: 'fine-tuning' },
+  { t: 'Model card (ficha del modelo)', d: 'Documento que acompaña a un modelo y describe su uso previsto, entrenamiento, datos, evaluación, limitaciones y licencia.', m: 'fine-tuning' },
   { t: 'Prompt', d: 'El mensaje con instrucciones que le escribís a un modelo de IA.', m: 'prompting' },
   { t: 'System prompt', d: 'Un mensaje especial, aparte de la conversación, con el rol y las reglas que el modelo tiene que seguir siempre. Por ejemplo: "Sos el asistente de soporte de...".', m: 'prompting' },
   { t: 'JSON', d: 'Formato de texto para datos con nombres y valores, como {"nombre": "Ana", "edad": 30}, que cualquier programa sabe leer.', m: 'prompting' },

@@ -3457,6 +3457,7 @@ def test_resumen_sms():
     'Ajustar modelos con refuerzo (GRPO) usando recompensas verificables, y prevenir el hackeo de la recompensa',
     'Ajustar un modelo con preferencias usando DPO: armar pares elegida y rechazada, elegir beta y detectar los fallos típicos',
     'Evaluar un modelo ajustado contra el base con buen prompt en la tarea, el olvido catastrófico y la seguridad antes de publicarlo',
+    'Elegir un modelo abierto revisando licencia, memoria necesaria y ficha del modelo, y confirmarlo con evals propias',
   ],
   lecciones: [
     { titulo: '¿Cuándo hacer fine-tuning?', html: `
@@ -3676,6 +3677,39 @@ Seguridad: rechaza       98%             90%        ← bajó: no se publica tod
       <p><strong>Y siempre, la comparación justa:</strong> el rival del modelo ajustado no es el modelo base pelado, sino el base con tu mejor prompt y ejemplos. Si el ajuste no le gana a eso por un margen que valga el costo de entrenarlo y mantenerlo, no lo uses.</p>
       <p>Por ejemplo, en la tabla de arriba el equipo agregó 200 ejemplos de rechazos correctos al dataset, reentrenó, y la seguridad volvió a 97% sin perder la ganancia en la tarea. Recién ahí lo publicaron.</p>
     ` },
+    { titulo: 'Elegir un modelo abierto: licencia, memoria y la ficha del modelo', html: `
+      <p class="idea">Pensalo así: "gratis para descargar" no quiere decir "libre para cualquier uso", igual que un auto prestado no es tuyo. Antes de construir un producto sobre un modelo abierto hay tres preguntas: ¿me deja usarlo así?, ¿entra en mi hardware? y ¿sirve para mi tarea?</p>
+      <p><strong>1. La licencia: leela antes de escribir código.</strong> Los modelos "abiertos" vienen con licencias muy distintas. Tres ejemplos reales:</p>
+      <table>
+        <tr><th>Modelo</th><th>Licencia</th><th>Qué implica</th></tr>
+        <tr><td>Mistral 7B</td><td>Apache 2.0</td><td>Uso comercial libre, con aviso de la licencia</td></tr>
+        <tr><td>DeepSeek-R1</td><td>MIT</td><td>Muy permisiva: uso comercial y modificación</td></tr>
+        <tr><td>Llama 3</td><td>Licencia propia de Meta</td><td>Uso comercial permitido, pero con condiciones</td></tr>
+      </table>
+      <p>La licencia de Llama 3, por ejemplo, pide mostrar "Built with Meta Llama 3" si distribuís algo que lo use, que un modelo derivado lleve "Llama 3" al principio del nombre, y que las empresas con más de 700 millones de usuarios activos por mes pidan una licencia aparte. Además tiene una política de usos prohibidos. Nada de eso aparece si solo mirás que "se puede descargar". Con dudas, consultalo con quien lleva lo legal.</p>
+      <p><strong>2. La memoria: la cuenta rápida.</strong> Los pesos ocupan aproximadamente <em>parámetros × bytes por parámetro</em>. En 16 bits cada parámetro ocupa 2 bytes; cuantizado a 4 bits, medio byte:</p>
+      <pre><code>BYTES = {"16 bits": 2, "8 bits": 1, "4 bits": 0.5}
+
+def memoria_pesos(params_miles_de_millones, precision):
+    return params_miles_de_millones * BYTES[precision]   # GB, solo los pesos
+
+for p in [8, 70]:
+    fila = "  ".join(f"{k}: {memoria_pesos(p, k):&gt;5.1f} GB" for k in BYTES)
+    print(f"{p:&gt;3}B  {fila}")</code></pre>
+      <pre><code>Salida:
+  8B  16 bits:  16.0 GB  8 bits:   8.0 GB  4 bits:   4.0 GB
+ 70B  16 bits: 140.0 GB  8 bits:  70.0 GB  4 bits:  35.0 GB</code></pre>
+      <p>Eso es <strong>solo los pesos</strong>. Al servir, sumá la KV cache, que crece con el largo del contexto y con la cantidad de pedidos a la vez, más el espacio del propio programa. Una regla prudente es dejar entre un 20% y un 30% de margen, y medirlo con tu carga real.</p>
+      <p><strong>3. La ficha del modelo (model card).</strong> En Hugging Face cada modelo tiene una ficha que, según su documentación, describe para qué sirve, cómo se entrenó, con qué datos, sus limitaciones y sesgos, y cómo se evaluó. Buscá:</p>
+      <ul>
+        <li><strong>Idiomas:</strong> si tu producto es en español, fijate si lo menciona y cómo le va.</li>
+        <li><strong>Largo de contexto</strong> real con el que se entrenó.</li>
+        <li><strong>Versión:</strong> el modelo base completa texto; la versión "Instruct" o "chat" sigue instrucciones. Para un asistente, casi siempre querés la segunda (o ajustar la base vos).</li>
+        <li><strong>Limitaciones declaradas</strong> y el formato de chat que espera.</li>
+      </ul>
+      <p>Los benchmarks de la ficha son un filtro inicial, no una decisión: la decisión la toman tus propias evals.</p>
+      <p>Por ejemplo, una startup construyó su producto sobre un modelo con licencia "solo investigación" porque "estaba en Hugging Face". Al cerrar una ronda de inversión, la revisión legal lo detectó y tuvieron que migrar a otro modelo en dos semanas, rehaciendo el fine-tuning.</p>
+    ` },
   ],
   practica: [
     'Instalá Ollama, corré un modelo abierto de 7-8B y compará calidad y velocidad en 4 bits vs 8 bits con 10 prompts tuyos.',
@@ -3686,6 +3720,7 @@ Seguridad: rechaza       98%             90%        ← bajó: no se publica tod
     'Con TRL, entrená con GRPO un modelo chico para responder problemas de aritmética con un formato fijo, con una recompensa por resultado correcto y otra por formato. Leé 20 respuestas a mitad del entrenamiento buscando trampas, y compará con el modelo base en un conjunto de test aparte.',
     'Armá 200 pares (prompt, elegida, rechazada) para una cualidad concreta, por ejemplo respuestas con pasos numerados frente a respuestas en párrafo. Medí la longitud media de elegidas y rechazadas, entrená con DPO (LoRA sobre un modelo chico con SFT) y compará antes y después con 30 prompts nuevos: cuántas respuestas tienen la cualidad y si cambió la longitud.',
     'Antes de usar un modelo ajustado, armá tres evals: 50 casos nuevos de tu tarea, 30 de tareas generales que tu app necesita y 30 pedidos que el modelo base rechaza bien. Corré el base con tu mejor prompt y el ajustado, y anotá en una tabla las tres tasas de cada uno.',
+    'Elegí 3 modelos abiertos candidatos para una tarea tuya. Para cada uno anotá licencia y sus condiciones, memoria estimada en 16 y 4 bits, idiomas y contexto según la ficha, y su resultado en 20 casos de tus evals. Decidí cuál usarías y por qué.',
   ],
   recursos: [
     { t: 'LoRA (paper)', url: 'https://arxiv.org/abs/2106.09685' },
@@ -3706,6 +3741,8 @@ Seguridad: rechaza       98%             90%        ← bajó: no se publica tod
     { t: 'DPO — Direct Preference Optimization (paper)', url: 'https://arxiv.org/abs/2305.18290' },
     { t: 'Biderman y otros — LoRA Learns Less and Forgets Less', url: 'https://arxiv.org/abs/2405.09673' },
     { t: 'Qi y otros — Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!', url: 'https://arxiv.org/abs/2310.03693' },
+    { t: 'Hugging Face — Model Cards', url: 'https://huggingface.co/docs/hub/model-cards' },
+    { t: 'Meta — Llama 3 Community License', url: 'https://www.llama.com/llama3/license/' },
   ],
   quiz: [
     { q: '¿Qué hace LoRA?', opciones: ['Entrena todos los pesos con menor learning rate', 'Entrena matrices de bajo rango añadidas, con los pesos originales congelados', 'Elimina capas del modelo', 'Cuantiza el modelo a 4 bits'], correcta: 1, explicacion: 'Aprende un "delta" de bajo rango por capa. Mucho menos memoria y almacenamiento que un fine-tuning completo. "Entrena todos los pesos con menor learning rate" tienta porque también suena a ajuste suave, pero es justo lo contrario: LoRA no toca los pesos originales.' },
@@ -3751,6 +3788,11 @@ Seguridad: rechaza       98%             90%        ← bajó: no se publica tod
     { q: 'Necesitás que el modelo aprenda tu tarea pero siga siendo bueno en tareas generales. Según el estudio de 2024, ¿qué método es más prudente?', opciones: ['Ajuste completo con muchas épocas', 'Ajuste completo sin evals', 'LoRA, que aprende algo menos pero conserva mejor el rendimiento fuera de tu dominio', 'Ninguno: es imposible'], correcta: 2, explicacion: 'LoRA olvidó menos que el ajuste completo en ese estudio. El ajuste completo tienta porque aprende más la tarea, pero también arrastra más olvido.' },
     { q: 'Tus datos de fine-tuning son tickets de soporte comunes, sin nada malicioso. ¿Hace falta la eval de seguridad?', opciones: ['No, solo hace falta con datos maliciosos', 'No, el proveedor ya la hace', 'Solo si el modelo es grande', 'Sí: incluso con datos inocentes el ajuste puede degradar la seguridad, aunque menos'], correcta: 3, explicacion: 'El estudio de 2023 encontró degradación también con datos benignos. "Solo con datos maliciosos" tienta porque ahí el efecto es mucho mayor, pero no es el único caso.' },
     { q: 'Tu modelo ajustado le gana al modelo base pelado, pero empata con el base usando tu mejor prompt y ejemplos. ¿Qué hacés?', opciones: ['Publicás el ajustado igual, porque costó entrenarlo', 'Reentrenás con el triple de épocas', 'Te quedás con el base con buen prompt: el ajuste no compensa su costo de entrenamiento y mantenimiento', 'Usás los dos al azar'], correcta: 2, explicacion: 'El rival justo es el base con tu mejor prompt; si empatan, el ajuste solo suma costo. "Costó entrenarlo" tienta, pero ese gasto ya está hecho y no justifica seguir pagando el mantenimiento.' },
+    { q: 'Encontraste un modelo excelente en Hugging Face para tu producto comercial. ¿Qué revisás antes de empezar a construir?', opciones: ['Nada: si se puede descargar, se puede usar', 'La licencia y sus condiciones de uso comercial', 'Solo la cantidad de descargas', 'El color del logo'], correcta: 1, explicacion: 'Hay licencias de solo investigación y otras con condiciones. "Si se descarga, se puede usar" tienta, pero descargar y usar comercialmente son permisos distintos.' },
+    { q: 'Querés servir un modelo de 70 mil millones de parámetros en 16 bits. ¿Cuánta memoria necesitan aproximadamente solo los pesos?', opciones: ['35 GB', '7 GB', '70 GB', '140 GB'], correcta: 3, explicacion: 'Son 2 bytes por parámetro: 70 × 2 = 140 GB. 70 GB tienta porque coincide con el número de parámetros, pero eso sería en 8 bits.' },
+    { q: 'Tenés una GPU de 24 GB y querés un modelo de 8B en 16 bits (16 GB de pesos) con contextos largos y varios pedidos a la vez. ¿Qué te preocupa?', opciones: ['Nada: 16 es menos que 24', 'Que la KV cache crece con el contexto y los pedidos simultáneos y puede no entrar en los 8 GB que quedan', 'Que el modelo sea muy chico', 'Que la licencia lo prohíba'], correcta: 1, explicacion: 'Los pesos no son todo: la KV cache y el programa también ocupan. "16 es menos que 24" tienta, pero con contextos largos el margen se agota rápido.' },
+    { q: 'Vas a hacer fine-tuning de Llama 3 y publicar el modelo resultante. ¿Qué condición de su licencia tenés que cumplir con el nombre?', opciones: ['Ninguna', 'Que no diga Llama en ningún lado', 'Que el nombre empiece con "Llama 3"', 'Que termine con tu nombre'], correcta: 2, explicacion: 'La licencia pide incluir "Llama 3" al principio del nombre del modelo derivado. "Ninguna" tienta porque las licencias abiertas suelen no pedir esto, pero esta es una licencia propia, con condiciones.' },
+    { q: 'Querés armar un asistente que siga instrucciones y en la ficha ves una versión base y una "Instruct". ¿Cuál elegís para empezar?', opciones: ['La Instruct, que ya fue ajustada para seguir instrucciones en formato de chat', 'La base, porque es la original', 'Cualquiera, son iguales', 'La que tenga el archivo más grande'], correcta: 0, explicacion: 'La base completa texto; la Instruct responde pedidos. La base tienta por "original", pero para un asistente tendrías que ajustarla vos.' },
   ],
 },
 {
