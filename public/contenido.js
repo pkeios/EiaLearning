@@ -5665,6 +5665,7 @@ A: A-4512.</code></pre>
     'Construir un agente con herramientas seguro y evaluado, midiendo consistencia, abstención y resistencia a ataques',
     'Construir un extractor de datos de documentos con salida estructurada, evaluado por campo y por documento, con validaciones de negocio y derivación a revisión humana',
     'Comparar contra una línea de base sin LLM y hacer la cuenta de negocio antes de decidir construir con IA',
+    'Publicar una demo usable de un proyecto con Gradio, cuidando claves, costo y claridad para quien la prueba',
   ],
   lecciones: [
     { titulo: 'La ruta de proyectos', html: `
@@ -5918,6 +5919,39 @@ LLM     ahorro  4,080 USD  gasto   80 USD  neto  4,000 USD/mes</code></pre>
       <p><strong>4. Combinar suele ganar:</strong> las reglas resuelven los casos fáciles, rápido y gratis, y el LLM solo los que las reglas no pueden. Así bajás costo y latencia, y la línea de base queda como plan B si la API falla.</p>
       <p>Por ejemplo, un equipo pasó tres meses armando un agente para clasificar facturas por proveedor. Al final probaron una tabla de CUIT a proveedor: resolvía el 93% de los casos. El agente quedó solo para el 7% restante, y el costo bajó a una décima parte.</p>
     ` },
+    { titulo: 'Una demo que cualquiera pueda probar: Gradio y dónde publicarla', html: `
+      <p class="idea">Pensalo así: un portafolio con capturas de pantalla es como un restaurante que solo muestra fotos de los platos. Una demo que se puede usar es dejar probar. Quien evalúa tu proyecto le dedica dos minutos: si en esos dos minutos puede escribir algo y ver tu sistema funcionando, ya tenés su atención.</p>
+      <p><strong>Gradio</strong> es una librería de Python para armar una interfaz web alrededor de una función, sin escribir HTML. Para un asistente, <code>ChatInterface</code> maneja el historial del chat por vos:</p>
+      <pre><code>import gradio as gr
+
+def responder(mensaje, historial):
+    # acá va tu sistema: RAG, agente, extractor...
+    return asistente(mensaje, historial)
+
+demo = gr.ChatInterface(
+    fn=responder,
+    title="Asistente de pólizas",
+    description="Responde sobre las condiciones generales. Cita la sección usada.",
+    examples=["¿Qué cubre el seguro contra robo?", "¿Cuánto tarda un reintegro?"],
+)
+demo.launch()</code></pre>
+      <p>Para algo que no es un chat (un extractor, un clasificador), <code>gr.Interface</code> recibe una función con sus entradas y salidas.</p>
+      <p><strong>Dónde publicarla.</strong> Las condiciones cambian seguido; revisalas antes de elegir. Según la documentación actual:</p>
+      <table>
+        <tr><th>Opción</th><th>Para qué sirve</th><th>Ojo con</th></tr>
+        <tr><td><code>demo.launch(share=True)</code></td><td>Mostrarla rápido desde tu computadora</td><td>El enlace vence a la semana y la demo corre en tu máquina</td></tr>
+        <tr><td>Hugging Face Spaces</td><td>Demo permanente con dirección fija</td><td>Crear un Space de Gradio requiere plan pago, salvo hasta 2 con ZeroGPU en cuentas personales gratuitas; en hardware gratuito se "duerme" si nadie lo usa</td></tr>
+        <tr><td>Un servidor propio o un servicio de deploy</td><td>Control total</td><td>Más trabajo y costo</td></tr>
+      </table>
+      <p><strong>Cuatro reglas para una demo pública:</strong></p>
+      <ol>
+        <li><strong>Las claves nunca en el código.</strong> La documentación de Spaces lo dice tal cual: no escribas claves en la app; cargalas como <em>secrets</em> en la configuración y leelas con <code>os.environ</code>.</li>
+        <li><strong>Ponele tope al gasto.</strong> Una demo abierta la puede usar cualquiera: límite de pedidos por usuario, <code>max_tokens</code> bajo y un tope de gasto en la cuenta del proveedor (lo viste en "Denial of Wallet").</li>
+        <li><strong>Ejemplos listos para tocar.</strong> Los <code>examples</code> le ahorran a quien entra pensar qué escribir, y muestran los casos donde tu sistema brilla.</li>
+        <li><strong>Decí qué hace y qué no.</strong> Una línea arriba: con qué datos funciona, qué limitaciones tiene y un enlace al README con tus evals.</li>
+      </ol>
+      <p>Por ejemplo, una candidata tenía un buen proyecto de RAG, pero solo con capturas en el README. Le agregó una demo con 4 preguntas de ejemplo y un tope de 20 consultas por persona. En las entrevistas siguientes, dos evaluadores le comentaron que la habían probado antes de la llamada.</p>
+    ` },
   ],
   practica: [
     'Elegí uno de los 5 proyectos y terminalo esta semana con README, evals y demo.',
@@ -5930,6 +5964,7 @@ LLM     ahorro  4,080 USD  gasto   80 USD  neto  4,000 USD/mes</code></pre>
     'Hacé el proyecto guiado 2 completo y registrá en resultados.md, para cada versión, pass@1, pass^3, abstención correcta, ataques exitosos y costo por tarea. Explicá en el README qué cambio movió cada métrica.',
     'Hacé el proyecto guiado 3: juntá 40 documentos con gold cargado a mano, medí exactitud por campo y documentos perfectos para 3 versiones, y publicá la tabla en resultados.md con 5 errores analizados.',
     'Elegí una tarea de tu proyecto, armá una línea de base sin LLM en menos de 1 hora y medí su acierto con tus evals. Hacé la cuenta de negocio con tus números y anotá en el README cuánto agrega el LLM por encima de la línea de base.',
+    'Armá una demo con Gradio de uno de tus proyectos, con 3 ejemplos y un tope de 10 pedidos por usuario, con la clave en una variable de entorno. Pedile a 3 personas que la prueben sin explicarles nada y anotá en qué se trabaron.',
   ],
   recursos: [
     { t: 'arXiv — Computation and Language (cs.CL), novedades', url: 'https://arxiv.org/list/cs.CL/recent' },
@@ -5945,6 +5980,8 @@ LLM     ahorro  4,080 USD  gasto   80 USD  neto  4,000 USD/mes</code></pre>
     { t: 'Pydantic — Validators (validaciones propias)', url: 'https://docs.pydantic.dev/latest/concepts/validators/' },
     { t: 'Google — Rules of Machine Learning (regla 1: lanzar sin ML)', url: 'https://developers.google.com/machine-learning/guides/rules-of-ml' },
     { t: 'Anthropic — Building effective agents (cuándo no usar agentes)', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
+    { t: 'Gradio — Quickstart', url: 'https://www.gradio.app/guides/quickstart' },
+    { t: 'Hugging Face — Spaces Overview (hardware, secrets, planes)', url: 'https://huggingface.co/docs/hub/spaces-overview' },
   ],
   quiz: [
     { q: '¿Qué hace destacar un proyecto de portafolio de AI engineering?', opciones: ['Usar el framework de moda', 'Métricas de evaluación, decisiones documentadas y una demo que funciona', 'Que tenga muchas líneas de código', 'Que use el modelo más caro'], correcta: 1, explicacion: 'Muestra criterio: qué medías, qué probaste, por qué elegiste lo que elegiste. El framework de moda tienta porque parece actualizado, pero no dice nada de cómo pensás: cualquiera puede instalarlo.' },
@@ -5997,6 +6034,11 @@ LLM     ahorro  4,080 USD  gasto   80 USD  neto  4,000 USD/mes</code></pre>
     { q: 'Tenés que extraer números de pedido con formato fijo (dos letras, guion, cuatro dígitos) y el error tiene que ser cero. ¿Qué usás?', opciones: ['Un LLM con un buen prompt', 'Una expresión regular, que es exacta, gratis e instantánea', 'Un agente', 'Fine-tuning de un modelo chico'], correcta: 1, explicacion: 'Con formato fijo, una regla no se equivoca. El LLM tienta por flexible, pero acá la flexibilidad no suma y agrega costo y riesgo de error.' },
     { q: 'Tu sistema resuelve con reglas el 93% de los casos y el resto con un LLM. ¿Qué ventaja tiene esta combinación?', opciones: ['Ninguna: conviene todo con el LLM', 'Que el LLM aprende de las reglas', 'Que es más fácil de programar', 'Menos costo y latencia, y las reglas quedan como plan B si la API falla'], correcta: 3, explicacion: 'Lo fácil va por el camino barato y lo difícil por el LLM. Todo con el LLM tienta por uniforme, pero pagás y esperás de más en casos que una regla resuelve.' },
     { q: 'Según la guía de Anthropic sobre agentes, ¿cuándo conviene sumar complejidad a un sistema con LLMs?', opciones: ['Solo cuando hace falta: primero la solución más simple posible', 'Siempre, desde el principio', 'Cuando sale un modelo nuevo', 'Nunca'], correcta: 0, explicacion: 'Primero lo simple y medir. "Siempre desde el principio" tienta para no rehacer después, pero sumás costo, latencia y fallas que quizás no necesitabas.' },
+    { q: 'Tu proyecto de RAG anda bien, pero el README solo tiene capturas. ¿Qué agregás para que un evaluador lo aprecie en dos minutos?', opciones: ['Una demo usable con ejemplos listos para probar', 'Más capturas', 'Un video de 40 minutos', 'El código comentado línea por línea'], correcta: 0, explicacion: 'Probarlo convence más que mirarlo. Un video largo tienta por completo, pero nadie que evalúa muchos candidatos lo mira entero.' },
+    { q: 'Vas a publicar tu demo y la clave de la API está escrita en app.py. ¿Qué hacés?', opciones: ['La dejás, el repo es tuyo', 'La partís en dos variables para disimularla', 'La subís en un archivo aparte del mismo repo', 'La sacás del código y la cargás como secret en la configuración, leyéndola con os.environ'], correcta: 3, explicacion: 'Una clave en el código queda expuesta a cualquiera que lo vea. Partirla tienta como truco, pero se rearma en segundos.' },
+    { q: 'Querés mostrarle tu demo a alguien hoy y la tenés corriendo en tu computadora. ¿Qué es lo más rápido, y qué limitación tiene?', opciones: ['Spaces, sin limitaciones', 'launch(share=True): da un enlace público, pero vence a la semana y depende de tu máquina', 'Mandar el código por mail', 'No se puede'], correcta: 1, explicacion: 'share=True genera un enlace al instante. Spaces tienta por permanente, pero lleva más pasos y hoy crear un Space de Gradio requiere plan pago salvo excepciones.' },
+    { q: 'Tu demo pública usa una API paga. ¿Qué protección no puede faltar?', opciones: ['Un logo', 'Un tema oscuro', 'Un tope de pedidos por usuario y de gasto en la cuenta del proveedor', 'Respuestas más largas'], correcta: 2, explicacion: 'Una demo abierta la puede usar cualquiera, cuantas veces quiera. El diseño tienta como prioridad, pero un solo abuso puede vaciarte la cuenta.' },
+    { q: 'Publicaste tu demo en hardware gratuito de Spaces y alguien dice que tardó mucho en abrir. ¿Qué pasó probablemente?', opciones: ['Que tu modelo es malo', 'Que el enlace venció', 'Que el Space se había dormido por falta de uso y tuvo que arrancar de nuevo', 'Que Gradio no funciona'], correcta: 2, explicacion: 'En hardware gratuito los Spaces se duermen si nadie los usa. Que el enlace venció tienta, pero eso le pasa a share=True, no a un Space.' },
   ],
 },
 ];
