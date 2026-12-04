@@ -1151,6 +1151,7 @@ fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
     'Explicar por qué las conexiones residuales y la normalización permiten entrenar redes profundas, y evitar el error de olvidar model.eval()',
     'Detectar memorización por la brecha entre train y validación, y reducirla con más datos, aumento de datos y regularización',
     'Explicar cómo funciona backpropagation con un grafo de cómputo y la regla de la cadena, y verificar gradientes numéricamente',
+    'Implementar la atención de producto punto escalado con máscara causal y explicar el papel de Q, K, V y de la división por raíz de d',
   ],
   lecciones: [
     { titulo: 'Cómo aprende una red neuronal', video: { id: "jKCQsndqEGQ", t: "¿Qué es una red neuronal? Aprendizaje profundo, capítulo 1 · 3Blue1Brown Español (20:51)" }, html: `
@@ -1501,6 +1502,54 @@ numérico       dy/dw = 0.4576</code></pre>
       <p><strong>La verificación numérica</strong> es una herramienta real: movés un parámetro un poquito y medís cuánto cambia la salida. Si coincide con el gradiente calculado, tu implementación está bien. Así se prueban las capas nuevas antes de entrenar.</p>
       <p>Por ejemplo, un equipo escribió una capa propia y la red no aprendía nada. Una verificación numérica mostró que el gradiente de un peso daba el doble del valor real: habían sumado dos veces el mismo camino. Se arregló en una línea.</p>
     ` },
+    { titulo: 'La atención en 15 líneas: Q, K, V, la máscara y por qué se divide por raíz de d', html: `
+      <p class="idea">Pensalo así: en una reunión, cada persona que va a hablar mira a las demás para decidir a quién prestarle atención: hace una pregunta (Q), cada uno muestra una etiqueta de qué sabe (K) y lo que efectivamente aporta (V). Prestás más atención a quien tiene la etiqueta que mejor responde tu pregunta. Eso es, literalmente, lo que hace una capa de atención.</p>
+      <p>El paper <em>Attention Is All You Need</em> (2017) definió la <strong>atención de producto punto escalado</strong>: softmax(Q·Kᵀ / √d)·V. En código:</p>
+      <pre><code>import numpy as np
+
+def softmax(x):
+    x = x - x.max(axis=-1, keepdims=True)
+    e = np.exp(x)
+    return e / e.sum(axis=-1, keepdims=True)
+
+def atencion(X, Wq, Wk, Wv, causal=True):
+    Q, K, V = X @ Wq, X @ Wk, X @ Wv
+    puntajes = Q @ K.T / np.sqrt(K.shape[1])            # qué tanto le importa cada token a cada otro
+    if causal:
+        puntajes = np.where(np.tril(np.ones_like(puntajes)) == 1, puntajes, -np.inf)
+    pesos = softmax(puntajes)                            # cada fila suma 1
+    return pesos @ V, pesos
+
+rng = np.random.default_rng(0)
+tokens, d = 4, 8                                         # "el gato come pescado"
+X = rng.normal(size=(tokens, d))
+Wq, Wk, Wv = (rng.normal(size=(d, d)) / np.sqrt(d) for _ in range(3))
+salida, pesos = atencion(X, Wq, Wk, Wv)
+print("pesos de atención (fila = token que mira):")
+print(pesos.round(2))
+print("forma de la salida:", salida.shape)
+
+q = rng.normal(size=512); k = rng.normal(size=512)
+print(f"producto punto con d=512: {q @ k:.1f}   escalado por raíz de d: {q @ k / np.sqrt(512):.2f}")</code></pre>
+      <pre><code>Salida:
+pesos de atención (fila = token que mira):
+[[1.   0.   0.   0.  ]
+ [1.   0.   0.   0.  ]
+ [0.31 0.34 0.35 0.  ]
+ [0.22 0.28 0.21 0.29]]
+forma de la salida: (4, 8)
+producto punto con d=512: 22.5   escalado por raíz de d: 0.99</code></pre>
+      <p><strong>Cómo leerlo:</strong></p>
+      <ul>
+        <li><strong>Q, K y V</strong> salen de multiplicar cada token por tres matrices que se aprenden al entrenar.</li>
+        <li><strong>La máscara causal</strong> pone −∞ arriba de la diagonal: el softmax lo convierte en 0, así cada token solo mira a los anteriores y a sí mismo. Por eso la primera fila es [1, 0, 0, 0]: el primer token solo puede mirarse a sí mismo. La segunda casi no mira a sí misma: su puntaje con el primer token era mucho más alto.</li>
+        <li><strong>Cada fila suma 1:</strong> es un reparto de atención. La salida de cada token es un promedio de los V de los demás, ponderado por esos pesos.</li>
+        <li><strong>La forma no cambia:</strong> entran 4 tokens de 8 dimensiones y salen 4 de 8. Por eso se pueden apilar decenas de capas.</li>
+      </ul>
+      <p><strong>¿Por qué dividir por √d?</strong> El paper lo explica: con vectores largos, el producto punto crece (con d = 512 dio 22,5), y valores tan grandes empujan al softmax a dar casi todo a un solo token, donde los gradientes son minúsculos y la red aprende mal. Dividir por √d lo devuelve a una escala razonable (0,99).</p>
+      <p>En un modelo real hay muchas <strong>cabezas</strong> de atención en paralelo (cada una con sus propias Q, K y V, mirando relaciones distintas) y, al generar, se guardan K y V de los tokens anteriores para no recalcularlos: es la KV cache que viste en servir modelos.</p>
+      <p>Por ejemplo, un estudiante implementó la atención sin dividir por √d y su modelo chico no aprendía: la pérdida quedaba plana. Al revisar los pesos de atención vio que casi todas las filas eran [0, 1, 0, 0...]: el softmax estaba saturado. Agregar la división arregló el entrenamiento.</p>
+    ` },
   ],
   practica: [
     'Seguí "Neural Networks: Zero to Hero" de Andrej Karpathy hasta micrograd: implementá backpropagation desde cero.',
@@ -1514,6 +1563,7 @@ numérico       dy/dw = 0.4576</code></pre>
     'Entrená dos versiones de una red de 20 capas lineales con el mismo dataset chico: una sin atajos y otra con conexiones residuales y LayerNorm. Graficá la loss de entrenamiento de las dos durante 20 épocas y anotá cuál baja más y más estable.',
     'Entrená una red sobre un dataset chico con 3 tamaños de entrenamiento y anotá train, test y la brecha. Después, con el tamaño más chico, probá aumento de datos o dropout y medí cuánto se achica la brecha.',
     'Agregá al autograd las operaciones resta y potencia (x**2), verificá cada una con la derivada numérica y entrená una neurona con 20 pasos de descenso de gradiente para que su salida llegue a 0,8. Anotá la salida cada 5 pasos.',
+    'Implementá la atención de la lección y agregale varias cabezas (por ejemplo 2 cabezas de 4 dimensiones cada una). Compará los pesos de atención con y sin dividir por raíz de d usando d = 64, y anotá cuántas filas quedan con un peso mayor a 0,95 en cada caso.',
   ],
   recursos: [
     { t: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html' },
@@ -1538,6 +1588,7 @@ numérico       dy/dw = 0.4576</code></pre>
     { t: 'Srivastava y otros — Dropout: A Simple Way to Prevent Neural Networks from Overfitting (JMLR)', url: 'https://jmlr.org/papers/v15/srivastava14a.html' },
     { t: 'Karpathy — micrograd (autograd mínimo, GitHub)', url: 'https://github.com/karpathy/micrograd' },
     { t: 'PyTorch — A Gentle Introduction to torch.autograd', url: 'https://docs.pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html' },
+    { t: 'Vaswani y otros — Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' },
   ],
   quiz: [
     { q: 'Una red de 10 capas sin funciones de activación no lineales equivale a...', opciones: ['Una red de 10 capas más rápida', 'Una sola transformación lineal', 'Una CNN', 'Un modelo que no se puede entrenar'], correcta: 1, explicacion: 'La composición de funciones lineales es lineal. La no linealidad es lo que da poder expresivo a la profundidad. "Una red de 10 capas más rápida" tienta porque sigue teniendo 10 capas, pero todas juntas colapsan en una sola multiplicación de matrices: la profundidad no agrega nada.' },
@@ -1595,6 +1646,11 @@ numérico       dy/dw = 0.4576</code></pre>
     { q: 'Te olvidás de llamar a zero_grad() en tu bucle de entrenamiento. ¿Qué pasa?', opciones: ['Nada', 'El modelo se borra', 'Los gradientes de cada paso se suman a los anteriores y las actualizaciones salen mal', 'Entrena el doble de rápido'], correcta: 2, explicacion: 'Como los gradientes se acumulan con +=, sin ponerlos en cero se mezclan pasos. "Nada" tienta porque no tira error, y justamente por eso es un bug difícil de ver.' },
     { q: 'Escribiste una capa propia y querés saber si su gradiente está bien. ¿Qué hacés?', opciones: ['Entrenar una semana y ver', 'Mirar el código', 'Preguntarle a un LLM', 'Una verificación numérica: mover un parámetro un poquito y comparar el cambio con el gradiente calculado'], correcta: 3, explicacion: 'La verificación numérica da una respuesta exacta en segundos. Entrenar y ver tienta porque es lo que querés que funcione, pero si falla no sabés por qué.' },
     { q: 'En una multiplicación z = a × b, ¿qué gradiente recibe a?', opciones: ['El mismo de z', 'El gradiente de z multiplicado por b', 'Cero', 'El gradiente de z multiplicado por a'], correcta: 1, explicacion: 'Cada factor recibe el gradiente por el otro factor. "El mismo de z" tienta, pero esa es la regla de la suma, no de la multiplicación.' },
+    { q: 'En la atención, ¿qué representa cada fila de la matriz de pesos después del softmax?', opciones: ['La salida final del modelo', 'Cómo reparte su atención un token entre los demás; por eso suma 1', 'Los embeddings de entrada', 'La pérdida de cada token'], correcta: 1, explicacion: 'Cada fila es un reparto de atención que suma 1. La salida final tienta, pero la salida es pesos por V, no los pesos mismos.' },
+    { q: 'Tu implementación de atención no divide por raíz de d y el modelo no aprende. ¿Qué está pasando probablemente?', opciones: ['Falta la máscara', 'Hay pocos tokens', 'Es normal', 'Los productos punto son muy grandes, el softmax se satura en un solo token y los gradientes se vuelven minúsculos'], correcta: 3, explicacion: 'Es la razón que da el paper para escalar. Que falte la máscara tienta, pero la máscara controla qué tokens se ven, no la escala de los puntajes.' },
+    { q: 'En un modelo que genera texto, ¿para qué sirve la máscara causal?', opciones: ['Para ahorrar memoria', 'Para que cada token solo mire a los anteriores y a sí mismo, sin ver el futuro que todavía no generó', 'Para que todos los tokens se vean entre sí', 'Para normalizar los pesos'], correcta: 1, explicacion: 'Al generar, el futuro no existe todavía, así que tampoco se puede mirar al entrenar. Ahorrar memoria tienta, pero la máscara no reduce el cálculo: solo bloquea posiciones.' },
+    { q: 'Entran a una capa de atención 10 tokens de 768 dimensiones. ¿Qué forma tiene la salida?', opciones: ['10 por 10', '1 por 768', '768 por 768', '10 por 768: la misma que la entrada, y por eso se pueden apilar capas'], correcta: 3, explicacion: 'La matriz de pesos es 10 por 10, pero la salida es pesos por V, que vuelve a tener 768 dimensiones. 10 por 10 tienta porque es la forma de los pesos.' },
+    { q: 'Al generar texto, ¿qué se guarda de los tokens anteriores para no recalcularlo en cada paso?', opciones: ['Las claves K y los valores V: es la KV cache', 'Las consultas Q', 'Los pesos de atención', 'Nada'], correcta: 0, explicacion: 'Los tokens nuevos necesitan comparar su Q con las K y V anteriores, que no cambian. Guardar las Q tienta, pero cada token nuevo trae su propia Q.' },
   ],
 },
 {
