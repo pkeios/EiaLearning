@@ -243,6 +243,7 @@ window.GLOSARIO = [
   { t: 'Cuantización de embeddings', d: 'Guardar los embeddings con menos bits (int8 o binario) para ahorrar memoria y acelerar la búsqueda, normalmente re-puntuando los mejores candidatos con la versión completa.', m: 'rag' },
   { t: 'Matryoshka (embeddings)', d: 'Forma de entrenar embeddings para que las primeras dimensiones tengan la información más importante, de modo que se puedan recortar perdiendo poco.', m: 'rag' },
   { t: 'Interacción tardía', d: 'Forma de comparar consulta y documento usando muchos vectores de cada uno: cada parte de la consulta busca su vector más parecido en el documento y se suman las similitudes (MaxSim). La usan ColBERT y ColPali.', m: 'rag' },
+  { t: 'Abstención (en RAG)', d: 'Que el sistema reconozca cuando la respuesta no está en sus documentos y lo diga, en vez de inventar, usando un umbral de similitud y permiso explícito al modelo.', m: 'rag' },
   { t: 'Agente', d: 'Un LLM que, además de responder, usa herramientas y actúa en varios pasos para cumplir una tarea, como buscar un pedido y después reprogramar la entrega.', m: 'agentes' },
   { t: 'Herramienta', d: 'Una función de tu programa que el modelo puede pedir usar, como buscar un cliente o mandar un mail. La ejecuta tu código, no el modelo.', m: 'agentes' },
   { t: 'Agent Skill', d: 'Carpeta con un archivo SKILL.md (nombre, descripción e instrucciones) y archivos de apoyo que un agente carga solo cuando la tarea lo pide.', m: 'agentes' },

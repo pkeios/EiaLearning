@@ -3215,6 +3215,7 @@ Tenés 30 días para devolverlo[1], salvo que lo hayas comprado en oferta[2].
     'Fusionar resultados de búsqueda léxica y vectorial con Reciprocal Rank Fusion, entendiendo qué premia BM25',
     'Reducir la memoria de un índice vectorial con cuantización int8 y binaria, re-puntuación y embeddings Matryoshka, midiendo cuánto recall se pierde',
     'Construir RAG sobre documentos visuales describiendo tablas y gráficos o indexando páginas como imágenes con interacción tardía',
+    'Detectar preguntas fuera de alcance en un RAG con un umbral calibrado y permiso para abstenerse, midiendo los dos tipos de error',
   ],
   lecciones: [
     { titulo: 'Embeddings y búsqueda semántica', html: `
@@ -3577,6 +3578,40 @@ mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
       <p><strong>No te olvides del final del camino:</strong> si recuperás páginas como imágenes, se las pasás al LLM como imágenes, y el modelo tiene que poder leerlas. Medí las dos cosas por separado: si se recuperó la página correcta (recall@k) y si la respuesta usó bien lo que había en ella.</p>
       <p>Por ejemplo, un equipo indexaba informes financieros extrayendo texto y su recall@5 era 0,58: las preguntas sobre tablas casi nunca encontraban la página. Probaron indexar las páginas como imágenes con un modelo tipo ColPali y el recall@5 en esas preguntas subió a 0,84, a cambio de un índice varias veces más grande.</p>
     ` },
+    { titulo: 'Cuando la respuesta no está: detectar preguntas fuera de alcance y abstenerse', html: `
+      <p class="idea">Pensalo así: un buen empleado de mostrador, cuando le preguntan algo que no sabe, dice "eso no lo manejo, te paso con quien sabe". Uno malo inventa algo para no quedar mal. Un RAG siempre recupera <em>algo</em>, aunque sea irrelevante, y si no le enseñás a reconocerlo, el modelo arma una respuesta con lo que tenga.</p>
+      <p><strong>El problema.</strong> La búsqueda vectorial siempre devuelve los k fragmentos más parecidos, aunque ninguno sirva. Si alguien pregunta por la política de mascotas y tus documentos no hablan de eso, igual llegan al contexto los tres fragmentos "menos lejanos", y el modelo tiene material para improvisar.</p>
+      <p><strong>Dos defensas que se complementan:</strong></p>
+      <ol>
+        <li><strong>Un umbral de similitud</strong> antes de llamar al modelo: si el mejor fragmento está por debajo, no hay base para responder.</li>
+        <li><strong>Permiso explícito para decir "no sé"</strong>. La guía de Anthropic para reducir alucinaciones lo pone primero: darle al modelo permiso explícito para admitir que no sabe. Por ejemplo: "Si la respuesta no está en los documentos, decí que no la encontraste y ofrecé derivar a una persona."</li>
+      </ol>
+      <p><strong>Calibrar el umbral con datos, no a ojo.</strong> Armá preguntas de prueba con respuesta y sin respuesta en tus documentos, y mirá la similitud del mejor fragmento en cada una:</p>
+      <pre><code>import numpy as np
+
+rng = np.random.default_rng(5)
+# similitud del mejor fragmento recuperado, en preguntas de prueba etiquetadas
+con_respuesta = rng.normal(0.72, 0.08, 150).clip(0, 1)   # la respuesta está en los documentos
+sin_respuesta = rng.normal(0.55, 0.08, 50).clip(0, 1)    # preguntas fuera de alcance
+
+for umbral in [0.55, 0.60, 0.65]:
+    responde_bien = np.mean(con_respuesta &gt;= umbral)       # no se abstiene cuando debía responder
+    se_abstiene = np.mean(sin_respuesta &lt; umbral)          # se abstiene cuando no hay respuesta
+    print(f"umbral {umbral:.2f}: responde {responde_bien:.0%} de las que tienen respuesta, "
+          f"se abstiene en {se_abstiene:.0%} de las que no")</code></pre>
+      <pre><code>Salida:
+umbral 0.55: responde 100% de las que tienen respuesta, se abstiene en 56% de las que no
+umbral 0.60: responde 96% de las que tienen respuesta, se abstiene en 74% de las que no
+umbral 0.65: responde 76% de las que tienen respuesta, se abstiene en 84% de las que no</code></pre>
+      <p>(Datos simulados.) Ningún umbral es perfecto: subirlo hace que se abstenga más cuando corresponde, pero también deja sin responder preguntas que sí tenían respuesta. Por eso el umbral solo filtra lo claramente fuera de alcance, y el permiso para decir "no sé" atrapa los casos que pasan el umbral pero igual no tienen respuesta. Los números de similitud dependen del modelo de embeddings: si lo cambiás, recalibrá.</p>
+      <table>
+        <tr><th>Error</th><th>Costo</th><th>Cómo medirlo</th></tr>
+        <tr><td>Responde algo inventado</td><td>Alto: el usuario confía en un dato falso</td><td>Preguntas sin respuesta en tus evals</td></tr>
+        <tr><td>Se abstiene cuando sí sabía</td><td>Medio: el usuario se frustra o pide una persona</td><td>Preguntas con respuesta en tus evals</td></tr>
+      </table>
+      <p>Una abstención útil no es solo "no sé": ofrece un camino (derivar a una persona, sugerir dónde buscar) y registra la pregunta. Esas preguntas sin respuesta son la mejor lista de documentos que te faltan.</p>
+      <p>Por ejemplo, un asistente de una obra social inventaba coberturas cuando le preguntaban por prácticas que no estaban en el reglamento. Con 60 preguntas fuera de alcance en las evals, umbral calibrado y permiso para decir "no lo encontré, te paso con un operador", las respuestas inventadas bajaron de 31% a 4%, y la lista de preguntas sin respuesta guió qué documentos agregar.</p>
+    ` },
   ],
   practica: [
     'Construí un RAG sobre tus propios apuntes (o la documentación de una librería): chunking, embeddings, pgvector o Chroma, y respuestas con citas.',
@@ -3592,6 +3627,7 @@ mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
     'Con 30 preguntas con su documento correcto, medí recall@5 de BM25 solo, de la búsqueda vectorial sola, de la suma directa de puntajes y de RRF con k = 60. Probá también k = 10 y k = 100 y anotá cuánto cambia.',
     'Con 50.000 documentos y 100 preguntas de prueba, medí recall@10 y memoria del índice en float32, int8 y binario con re-puntuación (probá 20 y 100 candidatos). Si tu modelo es Matryoshka, sumá una fila con la mitad de dimensiones.',
     'Tomá 20 páginas de PDFs con tablas o gráficos y escribí 20 preguntas cuya respuesta esté en un elemento visual. Medí recall@3 extrayendo texto y describiendo las tablas con un modelo con visión, y anotá en qué preguntas falla cada camino.',
+    'Agregá a tus evals 30 preguntas cuya respuesta no esté en tus documentos. Medí la similitud del mejor fragmento en esas y en 30 con respuesta, probá 3 umbrales y el permiso para decir no sé en el prompt, y anotá en una tabla cuántas inventa y cuántas abstiene de más.',
   ],
   recursos: [
     { t: 'Paper original de RAG (Lewis et al., 2020)', url: 'https://arxiv.org/abs/2005.11401' },
@@ -3615,6 +3651,7 @@ mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
     { t: 'Kusupati y otros — Matryoshka Representation Learning', url: 'https://arxiv.org/abs/2205.13147' },
     { t: 'Faysse y otros — ColPali: Efficient Document Retrieval with Vision Language Models', url: 'https://arxiv.org/abs/2407.01449' },
     { t: 'Khattab y Zaharia — ColBERT: interacción tardía (paper)', url: 'https://arxiv.org/abs/2004.12832' },
+    { t: 'Claude — Reduce hallucinations (permitir "no sé" y citas)', url: 'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations' },
   ],
   quiz: [
     { q: '¿Qué problema resuelve principalmente RAG?', opciones: ['Hacer el modelo más rápido', 'Dar al modelo conocimiento privado o actualizado sin reentrenarlo', 'Reducir el tamaño del modelo', 'Eliminar la necesidad de prompts'], correcta: 1, explicacion: 'Recupera información relevante en el momento de la consulta y la incluye en el contexto. "Hacer el modelo más rápido" tienta, pero es al revés: RAG suma un paso de búsqueda y más tokens de entrada, así que suele agregar latencia.' },
@@ -3675,6 +3712,11 @@ mejor parche de B para cada parte: [ 0.81  0.15 -0.04]</code></pre>
     { q: 'En MaxSim, ¿cómo se calcula el puntaje de una página?', opciones: ['Promediando todos los vectores', 'Contando palabras en común', 'Cada parte de la consulta busca su parche más parecido y se suman esas similitudes', 'Por el tamaño de la imagen'], correcta: 2, explicacion: 'Así se premia que cada parte de la pregunta encuentre su pedazo. Promediar tienta por simple, pero diluye los detalles que hacen única a la página.' },
     { q: 'Querés usar ColPali sobre un millón de páginas. ¿Qué costo tenés que considerar?', opciones: ['Ninguno', 'Que no funciona con PDFs', 'Que solo sirve en inglés', 'Que muchos vectores por página ocupan mucho más espacio: conviene comprimir o usarlo para reordenar candidatos'], correcta: 3, explicacion: 'La calidad viene a cambio de tamaño. "Ninguno" tienta porque el paper dice que es simple y rápido, pero simple de construir no es lo mismo que liviano de guardar.' },
     { q: 'Tu sistema recupera bien las páginas correctas como imágenes, pero las respuestas siguen siendo malas. ¿Qué revisás?', opciones: ['Si el LLM puede leer bien esas imágenes y usa lo que hay en ellas', 'El índice otra vez', 'La cantidad de páginas', 'Nada, es aleatorio'], correcta: 0, explicacion: 'Recuperar y responder son pasos distintos y se miden por separado. Revisar el índice tienta, pero el recall ya está bien: el problema está después.' },
+    { q: 'Alguien pregunta algo que no está en ningún documento. ¿Qué hace la búsqueda vectorial?', opciones: ['Devuelve igual los fragmentos más parecidos, aunque ninguno sirva', 'No devuelve nada', 'Devuelve un error', 'Busca en internet'], correcta: 0, explicacion: 'Siempre devuelve los k más cercanos. "No devuelve nada" tienta porque sería lo lógico, pero la búsqueda no sabe si lo más cercano es relevante.' },
+    { q: 'Según la guía de Anthropic para reducir alucinaciones, ¿cuál es una de las estrategias básicas?', opciones: ['Subir la temperatura', 'Usar respuestas más largas', 'Quitar los documentos', 'Darle al modelo permiso explícito para decir que no sabe'], correcta: 3, explicacion: 'Permitir la incertidumbre reduce el invento. Respuestas más largas tientan por completas, pero dan más lugar a inventar.' },
+    { q: 'Subiste el umbral de similitud y ahora el asistente se abstiene en preguntas que sí tenían respuesta. ¿Qué pasó?', opciones: ['El índice se rompió', 'El modelo empeoró', 'El umbral alto también deja afuera preguntas válidas: hay que elegirlo midiendo los dos errores', 'Faltan documentos'], correcta: 2, explicacion: 'Es el costo de un umbral alto. Que faltan documentos tienta, pero esas preguntas sí tenían respuesta: el umbral las cortó.' },
+    { q: 'Cambiaste de modelo de embeddings. ¿Qué hacés con el umbral de similitud?', opciones: ['Lo recalibrás con tus preguntas de prueba, porque las similitudes cambian con el modelo', 'Nada', 'Lo duplicás', 'Lo sacás'], correcta: 0, explicacion: 'Cada modelo de embeddings produce similitudes en otra escala. Dejarlo igual tienta, pero un 0,6 en un modelo no significa lo mismo en otro.' },
+    { q: 'Tu asistente se abstiene diciendo solo "no sé". ¿Qué le agregás?', opciones: ['Nada', 'Un chiste', 'Una respuesta inventada por las dudas', 'Un camino a seguir (derivar a una persona, dónde buscar) y registrar la pregunta para saber qué documentos faltan'], correcta: 3, explicacion: 'Una abstención útil ayuda y deja datos para mejorar. Una respuesta "por las dudas" tienta para no frustrar, pero es exactamente el invento que querías evitar.' },
   ],
 },
 {
