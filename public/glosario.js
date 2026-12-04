@@ -290,4 +290,5 @@ window.GLOSARIO = [
   { t: 'Línea de base', d: 'La solución más simple que resuelve una tarea (reglas, una búsqueda, un modelo clásico), medida con las mismas evals, contra la que se compara cualquier solución más compleja.', m: 'proyecto' },
   { t: 'Gradio', d: 'Librería de Python para armar una interfaz web alrededor de una función (un chat, un formulario) sin escribir HTML, muy usada para demos de IA.', m: 'proyecto' },
   { t: 'Prueba técnica para la casa', d: 'Ejercicio que una empresa da a un candidato para resolver en su tiempo, con un plazo. Se evalúan el criterio, la medición y la claridad de la entrega, además de que funcione.', m: 'proyecto' },
+  { t: 'Puerta de evals (eval gate)', d: 'Paso automático de la CI que corre las evals en cada cambio y lo frena si alguna métrica no cumple su umbral acordado.', m: 'proyecto' },
 ];

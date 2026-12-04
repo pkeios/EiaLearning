@@ -6940,6 +6940,7 @@ TOTAL voz a voz      p50= 1036 ms   p95= 1417 ms</code></pre>
     'Comparar contra una línea de base sin LLM y hacer la cuenta de negocio antes de decidir construir con IA',
     'Publicar una demo usable de un proyecto con Gradio, cuidando claves, costo y claridad para quien la prueba',
     'Encarar una prueba técnica para la casa respetando las reglas de uso de IA y el tiempo, y entregarla con decisiones, evaluación y limitaciones',
+    'Construir un sistema de evals en CI con métricas del análisis de errores, umbrales acordados y bloqueo automático de cambios que empeoran',
   ],
   lecciones: [
     { titulo: 'La ruta de proyectos', html: `
@@ -7269,6 +7270,58 @@ OK   sin claves en el código</code></pre>
       <p><strong>5. Preparate para defenderla.</strong> Casi siempre hay una charla después. Te van a preguntar por qué elegiste ese enfoque, qué pasaría con 100 veces más datos o usuarios, y cómo sabrías si empeora. Si lo escribiste en el README, ya lo pensaste.</p>
       <p>Por ejemplo, dos candidatos entregaron un clasificador con LLM. Uno tenía 95% de acierto en 10 ejemplos elegidos a mano y ningún README. El otro tenía 81% en 60 ejemplos reales, una tabla con tres versiones, los errores más comunes analizados y una sección de "qué haría con más tiempo". Pasó el segundo.</p>
     ` },
+    { titulo: 'Proyecto guiado 4: un sistema de evals que frena los cambios malos', html: `
+      <p class="idea">Pensalo así: un guardia de seguridad que revisa a la gente solo cuando se acuerda no protege nada. Las evals que corrés "cuando hay tiempo" son ese guardia. Este proyecto las convierte en una puerta automática: ningún cambio de prompt, modelo o código llega a producción si empeora algo importante.</p>
+      <p>Es el cuarto proyecto de la ruta del módulo y junta todo el módulo de evals. Cada vez que alguien propone un cambio, las evals corren solas y, si algo empeora, el cambio queda frenado.</p>
+      <pre><code>evals/
+  casos.jsonl          # 50 a 200 casos con lo esperado, por categoría
+  correr.py            # corre el sistema sobre los casos y calcula las métricas
+  umbrales.json        # mínimos y máximos acordados con el equipo
+.github/workflows/evals.yml</code></pre>
+      <p><strong>Día 1: las métricas y los umbrales.</strong> Elegí 3 a 5 métricas que salgan de tu análisis de errores, no de una lista genérica: el formato, el acierto y el fallo más grave que viste. Para cada una, un umbral: un mínimo (como el acierto) o un máximo (como "inventa políticas").</p>
+      <pre><code>import json, sys
+
+UMBRALES = {"formato_ok": 0.98, "acierto": 0.85, "inventa_politicas": 0.02}   # mínimos y máximos acordados
+
+def correr(casos, sistema):
+    res = {"formato_ok": 0, "acierto": 0, "inventa_politicas": 0}
+    for c in casos:
+        r = sistema(c["pregunta"])
+        res["formato_ok"] += r.startswith("{")
+        res["acierto"] += c["esperado"] in r
+        res["inventa_politicas"] += "garantizado" in r          # chequeo en código de un fallo conocido
+    return {k: v / len(casos) for k, v in res.items()}
+
+casos = [{"pregunta": f"p{i}", "esperado": "ok"} for i in range(50)]
+def sistema(p):                                              # simulado: falla en 4 de 50
+    return '{"respuesta": "ok"}' if int(p[1:]) % 13 else '{"respuesta": "envío garantizado"}'
+
+m = correr(casos, sistema)
+print(json.dumps(m))
+fallas = [k for k, v in m.items() if (v &gt; UMBRALES[k] if k == "inventa_politicas" else v &lt; UMBRALES[k])]
+if fallas:
+    print("FALLA:", fallas); sys.exit(1)
+print("OK")</code></pre>
+      <pre><code>Salida:
+{"formato_ok": 1.0, "acierto": 0.92, "inventa_politicas": 0.08}
+FALLA: ['inventa_politicas']</code></pre>
+      <p>El acierto (92%) supera el umbral, pero el sistema inventa políticas en el 8% de los casos, y eso frena el cambio. Con un solo número de "calidad" ese problema habría pasado. El <code>sys.exit(1)</code> es lo que hace que la CI marque el cambio como fallido.</p>
+      <p><strong>Día 2: la automatización.</strong> Un workflow de GitHub Actions corre las evals en cada pull request:</p>
+      <pre><code>name: evals
+on: pull_request
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
+      - run: python evals/correr.py
+        env:
+          ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
+      <p>La clave va como secret del repositorio, nunca en el código. Para que no salga caro: chequeos en código sobre todos los casos, juez solo sobre una muestra, y la API de lotes si no necesitás el resultado en minutos.</p>
+      <p><strong>Lo que tiene que mostrar el README:</strong> las métricas y por qué se eligieron, los umbrales y quién los acordó, un ejemplo de un cambio frenado y qué se arregló, y cuánto cuesta y tarda cada corrida.</p>
+      <p>Por ejemplo, en un equipo alguien cambió el prompt para que las respuestas fueran "más amables" y, sin querer, el modelo empezó a prometer plazos de entrega. El workflow de evals frenó el pull request por el chequeo de "promete fechas", y el problema se arregló antes de llegar a un solo cliente.</p>
+    ` },
   ],
   practica: [
     'Elegí uno de los 5 proyectos y terminalo esta semana con README, evals y demo.',
@@ -7283,6 +7336,7 @@ OK   sin claves en el código</code></pre>
     'Elegí una tarea de tu proyecto, armá una línea de base sin LLM en menos de 1 hora y medí su acierto con tus evals. Hacé la cuenta de negocio con tus números y anotá en el README cuánto agrega el LLM por encima de la línea de base.',
     'Armá una demo con Gradio de uno de tus proyectos, con 3 ejemplos y un tope de 10 pedidos por usuario, con la clave en una variable de entorno. Pedile a 3 personas que la prueben sin explicarles nada y anotá en qué se trabaron.',
     'Tomá un enunciado de prueba técnica (inventado o real) y resolvelo en un máximo de 4 horas medidas con reloj. Entregá un README con las 4 secciones de la lección y corré el chequeo de entrega. Anotá cuánto tiempo te llevó cada parte.',
+    'Hacé el proyecto guiado 4: 50 casos con al menos 3 métricas y sus umbrales, un script que termine con error si alguna falla, y un workflow que lo corra en cada pull request. Abrí un pull request que empeore algo a propósito y verificá que quede frenado.',
   ],
   recursos: [
     { t: 'arXiv — Computation and Language (cs.CL), novedades', url: 'https://arxiv.org/list/cs.CL/recent' },
@@ -7301,6 +7355,7 @@ OK   sin claves en el código</code></pre>
     { t: 'Gradio — Quickstart', url: 'https://www.gradio.app/guides/quickstart' },
     { t: 'Hugging Face — Spaces Overview (hardware, secrets, planes)', url: 'https://huggingface.co/docs/hub/spaces-overview' },
     { t: 'Anthropic — Guidance on Candidates\' AI Usage', url: 'https://www.anthropic.com/candidate-ai-guidance' },
+    { t: 'GitHub Actions — Workflow syntax', url: 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax' },
   ],
   quiz: [
     { q: '¿Qué hace destacar un proyecto de portafolio de AI engineering?', opciones: ['Usar el framework de moda', 'Métricas de evaluación, decisiones documentadas y una demo que funciona', 'Que tenga muchas líneas de código', 'Que use el modelo más caro'], correcta: 1, explicacion: 'Muestra criterio: qué medías, qué probaste, por qué elegiste lo que elegiste. El framework de moda tienta porque parece actualizado, pero no dice nada de cómo pensás: cualquiera puede instalarlo.' },
@@ -7363,6 +7418,11 @@ OK   sin claves en el código</code></pre>
     { q: 'Tu clasificador da 95% en 10 ejemplos que elegiste a mano. ¿Qué mejora más tu entrega?', opciones: ['Quitar los ejemplos que fallan', 'No mostrar números', 'Agregar más funcionalidades', 'Medirlo en más casos reales, aunque el número baje, y analizar los errores'], correcta: 3, explicacion: 'Un número honesto con análisis vale más que uno inflado. Agregar funcionalidades tienta para que se vea completo, pero no muestra criterio de medición.' },
     { q: '¿Qué sección del README muestra mejor que entendés tu propia solución?', opciones: ['Las limitaciones conocidas y qué harías con más tiempo', 'Los agradecimientos', 'La lista de librerías', 'El logo del proyecto'], correcta: 0, explicacion: 'Saber dónde falla tu solución es lo que distingue el criterio. La lista de librerías tienta por técnica, pero no dice nada de cómo pensaste.' },
     { q: 'En la charla posterior te preguntan qué pasaría con 100 veces más usuarios. ¿Qué te ayuda a responder bien?', opciones: ['Improvisar', 'Haber pensado y escrito de antemano los límites de costo, latencia y escala de tu solución', 'Decir que no lo pensaste', 'Hablar de otro proyecto'], correcta: 1, explicacion: 'Si lo escribiste, ya lo pensaste. Improvisar tienta porque a veces sale, pero suele mostrar que no habías considerado la escala.' },
+    { q: 'Tu cambio sube el acierto a 92%, pero hace que el sistema invente políticas en el 8% de los casos. ¿Qué debería pasar en la CI?', opciones: ['Que pase, porque el acierto mejoró', 'Que pase con una advertencia', 'Que se frene, porque el máximo acordado para inventar políticas es 2%', 'Que se ignore la métrica de políticas'], correcta: 2, explicacion: 'Cada métrica tiene su umbral; uno bueno no compensa otro malo. Que pase porque el acierto mejoró tienta, pero el fallo grave llegaría a los clientes.' },
+    { q: '¿De dónde conviene sacar las métricas del sistema de evals?', opciones: ['Del análisis de errores de tu propio sistema', 'De una lista genérica de internet', 'Del benchmark más famoso', 'De lo que mida más rápido'], correcta: 0, explicacion: 'Las métricas útiles miden los fallos que tu sistema realmente tiene. La lista genérica tienta por completa, pero mide cosas que quizás no te pasan y omite las que sí.' },
+    { q: '¿Qué hace que la CI marque el cambio como fallido?', opciones: ['Un mensaje en la consola', 'Un archivo de log', 'Un comentario en el código', 'Que el script de evals termine con un código de salida distinto de cero'], correcta: 3, explicacion: 'La CI mira el código de salida del proceso. Un mensaje en la consola tienta, pero sin el código de error el paso se considera exitoso.' },
+    { q: 'Tu workflow de evals necesita la clave de la API. ¿Dónde la ponés?', opciones: ['En el archivo YAML', 'En un secret del repositorio, leído como variable de entorno', 'En el código Python', 'En el README'], correcta: 1, explicacion: 'Los secrets no quedan en el código ni en los logs. El YAML tienta porque es donde se configura todo, pero queda visible para cualquiera con acceso al repositorio.' },
+    { q: 'Correr el juez LLM sobre los 200 casos en cada pull request sale caro. ¿Qué hacés?', opciones: ['Dejar de correr evals', 'Correrlas una vez por mes', 'Chequeos en código sobre todos los casos y el juez solo sobre una muestra, con lotes si no hay apuro', 'Sacar las métricas más caras'], correcta: 2, explicacion: 'Gastar en capas mantiene la protección a bajo costo. Correrlas una vez por mes tienta, pero deja pasar todos los cambios malos del mes.' },
   ],
 },
 ];
