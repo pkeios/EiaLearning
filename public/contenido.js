@@ -3501,6 +3501,7 @@ Seguridad: rechaza       98%             90%        ← bajó: no se publica tod
     'Instrumentar trazas en apps con LLMs y agentes para depurar, optimizar latencia y medir costos',
     'Bajar costo sin perder calidad con routing y cascadas de modelos, calibrados con evals',
     'Calcular el costo por tarea y por usuario, compararlo con el precio y elegir las palancas que bajan el costo',
+    'Definir objetivos de servicio y diseñar tiempos máximos, respaldo, interruptor y degradación ordenada ante fallas del proveedor',
   ],
   lecciones: [
     { titulo: 'Observabilidad y versionado', html: `
@@ -3757,6 +3758,49 @@ Con 1,3 llamadas por tarea (reintentos y pasos extra):
       </ol>
       <p>Medí esto en producción, no en la planilla: registrá tokens y costo por llamada (lo viste en observabilidad), agrupalos por tarea y por usuario, y mirá cada mes el p95 de costo por usuario además del promedio.</p>
     ` },
+    { titulo: 'Cuando el proveedor falla: objetivos de servicio, respaldo e interruptores', html: `
+      <p class="idea">Pensalo así: si se corta la luz en un negocio, no cierra: prende el grupo electrógeno, atiende con lo que puede y avisa a los clientes. Tu app con IA depende de un proveedor que a veces se cae o se pone lento; no puede caerse con él.</p>
+      <p><strong>1. Definir qué es "andar bien".</strong> El libro de SRE de Google propone medir con un <strong>indicador de servicio</strong> (SLI), como el porcentaje de pedidos que salen bien o la latencia p95, y fijar un <strong>objetivo</strong> (SLO) para ese indicador. Por ejemplo: "el 99,5% de los pedidos del mes responde sin error, y el p95 está por debajo de 4 segundos". No conviene exigir 100%: sale carísimo y frena los cambios. Lo que sobra hasta el objetivo es el <strong>presupuesto de error</strong>: mientras no lo gastes, podés seguir sacando cambios; si se agota, frenás y priorizás la estabilidad.</p>
+      <p><strong>2. Las piezas para resistir una falla:</strong></p>
+      <table>
+        <tr><th>Pieza</th><th>Qué hace</th></tr>
+        <tr><td><strong>Tiempo máximo</strong> (timeout)</td><td>Corta el pedido si el proveedor no responde en N segundos, en vez de dejar al usuario esperando para siempre</td></tr>
+        <tr><td><strong>Respaldo</strong> (fallback)</td><td>Si el modelo principal falla, prueba con otro modelo u otro proveedor</td></tr>
+        <tr><td><strong>Interruptor</strong> (circuit breaker)</td><td>Si se acumulan fallas, deja de llamar al proveedor caído por un rato y va directo al respaldo</td></tr>
+        <tr><td><strong>Degradación ordenada</strong></td><td>Si no hay ningún modelo, la app ofrece algo útil sin IA y lo dice con honestidad</td></tr>
+      </table>
+      <p><strong>El interruptor</strong>, como lo describe Martin Fowler: envolvés la llamada en un objeto que cuenta las fallas; cuando pasan un umbral, el interruptor "salta" y las llamadas siguientes vuelven enseguida sin intentar el servicio caído. Cada tanto deja pasar un pedido de prueba, y si sale bien, se vuelve a cerrar.</p>
+      <pre><code>class Interruptor:
+    def __init__(self, umbral=5, espera_s=30):
+        self.fallas, self.umbral, self.espera_s = 0, umbral, espera_s
+        self.abierto_desde = None
+
+    def puede_llamar(self):
+        if self.abierto_desde is None:
+            return True
+        return time.time() - self.abierto_desde &gt; self.espera_s   # deja pasar una prueba
+
+    def registrar(self, salio_bien):
+        if salio_bien:
+            self.fallas, self.abierto_desde = 0, None
+        else:
+            self.fallas += 1
+            if self.fallas &gt;= self.umbral:
+                self.abierto_desde = time.time()
+
+def responder(pedido):
+    if principal.puede_llamar():
+        try:
+            r = llamar(MODELO_PRINCIPAL, pedido, timeout=8)
+            principal.registrar(True)
+            return r
+        except ErrorDelProveedor:
+            principal.registrar(False)
+    return llamar(MODELO_RESPALDO, pedido, timeout=8)</code></pre>
+      <p><strong>Ojo con el respaldo:</strong> el par prompt más modelo es el que funciona. Si el respaldo es otro modelo, pasalo por tus evals con su propio prompt antes de necesitarlo; un respaldo que nunca probaste puede responder peor que no responder.</p>
+      <p><strong>Degradar con honestidad.</strong> Si no hay ningún modelo disponible: mostrá las preguntas frecuentes, ofrecé una búsqueda común o tomá el pedido para responderlo más tarde ("Lo estamos procesando; te avisamos por mail"). Nunca devuelvas una respuesta inventada para disimular la caída.</p>
+      <p>Por ejemplo, un asistente de una aseguradora quedaba colgado 30 segundos cada vez que el proveedor se ponía lento. Con un tiempo máximo de 8 segundos, un interruptor y un modelo de respaldo ya evaluado, durante la siguiente caída los usuarios casi no lo notaron: el 97% de los pedidos salió por el respaldo.</p>
+    ` },
   ],
   practica: [
     'Agregá a tu app un log por llamada (Postgres o Langfuse) con tokens, costo, latencia y versión de prompt. Hacé un dashboard simple.',
@@ -3770,6 +3814,7 @@ Con 1,3 llamadas por tarea (reintentos y pasos extra):
     'Calculá el costo real de tu app con una semana de registros: tokens de entrada, de salida y cacheados por pedido, multiplicados por los precios vigentes. Compará el total con la factura del proveedor, anotá la diferencia y explicá de dónde sale.',
     'Medí la latencia p50, p95 y p99 de tu app con 200 pedidos reales. Con las trazas, identificá qué paso explica la cola (los pedidos del p99), aplicá una mejora concreta y volvé a medir los tres percentiles.',
     'Con los logs de tu app (o 50 llamadas de prueba), calculá el costo promedio por tarea contando reintentos, y el costo por usuario típico y del 5% más intenso. Compará con lo que cobrarías y anotá cuánto bajan los números si activás caché en el system prompt.',
+    'Definí un SLO para tu app (porcentaje de pedidos exitosos y latencia p95). Después simulá una caída del modelo principal haciendo que falle a propósito el 100% de las llamadas durante 2 minutos, y medí con y sin interruptor y respaldo cuántos pedidos salieron bien y cuánto esperaron.',
   ],
   recursos: [
     { t: 'Langfuse (observabilidad open source)', url: 'https://langfuse.com/docs' },
@@ -3784,6 +3829,8 @@ Con 1,3 llamadas por tarea (reintentos y pasos extra):
     { t: 'RouteLLM — Learning to Route LLMs with Preference Data (paper)', url: 'https://arxiv.org/abs/2406.18665' },
     { t: 'FrugalGPT — reducir costo con cascadas de LLMs (paper)', url: 'https://arxiv.org/abs/2305.05176' },
     { t: 'Anthropic — Precios: caché de prompts y procesamiento por lotes', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
+    { t: 'Google — Site Reliability Engineering: Service Level Objectives', url: 'https://sre.google/sre-book/service-level-objectives/' },
+    { t: 'Martin Fowler — CircuitBreaker', url: 'https://martinfowler.com/bliki/CircuitBreaker.html' },
   ],
   quiz: [
     { q: '¿Qué conviene registrar por cada llamada al LLM?', opciones: ['Solo los errores', 'Entrada, salida, modelo, versión de prompt, tokens, costo y latencia', 'Solo el costo mensual', 'Nada, por privacidad'], correcta: 1, explicacion: 'Sin estos datos no podés depurar, optimizar ni comparar versiones. La privacidad se resuelve enmascarando y con retención, no dejando de registrar.' },
@@ -3827,6 +3874,11 @@ Con 1,3 llamadas por tarea (reintentos y pasos extra):
     { q: 'Tenés que resumir 200.000 conversaciones viejas para un informe que se entrega la semana que viene. ¿Qué usás para bajar el costo?', opciones: ['Un modelo más grande', 'Llamadas en tiempo real en paralelo', 'El procesamiento por lotes, que tiene descuento porque no necesita respuesta inmediata', 'Subir la temperatura'], correcta: 2, explicacion: 'Si no hace falta la respuesta al instante, los lotes cuestan la mitad. Las llamadas en paralelo tientan porque terminan antes, pero pagan el precio completo sin necesidad.' },
     { q: 'Tu system prompt fijo tiene 1.500 tokens y se repite en cada llamada. ¿Qué palanca probás primero?', opciones: ['Escribirlo en inglés', 'Borrarlo', 'Pasar a un modelo más grande', 'La caché de prompts: las lecturas cuestan una fracción del precio de entrada'], correcta: 3, explicacion: 'Lo que se repite al principio es ideal para caché. Borrarlo tienta porque ahorra todo, pero perdés las instrucciones que hacen funcionar la app.' },
     { q: 'Calculaste el costo de una tarea con una sola llamada al modelo, pero tu agente a veces reintenta o da pasos extra. ¿Qué corregís?', opciones: ['Contar todas las llamadas que dispara la tarea, incluidos reintentos y pasos del agente', 'Nada, los reintentos son gratis', 'Desactivar los reintentos', 'Usar solo el costo de la salida'], correcta: 0, explicacion: 'Cada reintento y cada paso se cobran: con 1,3 llamadas por tarea el costo sube 30%. "Los reintentos son gratis" tienta porque el usuario no los ve, pero el proveedor los factura.' },
+    { q: 'Cuando tu proveedor se pone lento, los usuarios quedan 30 segundos esperando una respuesta que nunca llega. ¿Qué agregás primero?', opciones: ['Un modelo más grande', 'Más reintentos sin límite', 'Un SLO del 100%', 'Un tiempo máximo por pedido y un modelo de respaldo'], correcta: 3, explicacion: 'Cortar a tiempo y tener a dónde ir evita la espera eterna. Los reintentos sin límite tientan para no perder el pedido, pero alargan la espera y cargan más al proveedor caído.' },
+    { q: 'Tu jefe quiere un SLO de 100% de disponibilidad para el asistente. ¿Qué le explicás?', opciones: ['Que es fácil de cumplir', 'Que conviene un objetivo realista con un presupuesto de error: el 100% sale carísimo y frena los cambios', 'Que los SLO no sirven', 'Que se mide solo una vez por año'], correcta: 1, explicacion: 'El libro de SRE de Google desaconseja exigir 100%. "Es fácil" tienta, pero dependés de un proveedor que también falla.' },
+    { q: 'El proveedor principal falla en 20 pedidos seguidos. ¿Qué hace un interruptor bien armado?', opciones: ['Sigue llamando al proveedor en cada pedido', 'Apaga la app', 'Deja de llamarlo por un rato y va directo al respaldo, probando cada tanto si volvió', 'Borra los pedidos'], correcta: 2, explicacion: 'Al saltar, evita esperar fallas seguras y deja pasar pruebas para volver solo. Seguir llamando tienta por si se recupera, pero cada pedido sufre el timeout completo.' },
+    { q: 'Configuraste como respaldo un modelo de otro proveedor, pero nunca lo probaste con tu prompt. ¿Qué riesgo hay?', opciones: ['Que en la próxima caída responda mucho peor, porque el par prompt más modelo no fue evaluado', 'Ninguno, todos los modelos son iguales', 'Que sea más caro siempre', 'Que borre el historial'], correcta: 0, explicacion: 'Cada modelo responde distinto al mismo prompt; el respaldo se evalúa antes de necesitarlo. "Todos son iguales" tienta, pero lo viste al cambiar de modelo: el par cambia el resultado.' },
+    { q: 'No hay ningún modelo disponible por una caída grande. ¿Qué hace tu app?', opciones: ['Inventa una respuesta genérica para que nadie note la caída', 'Muestra un error técnico en inglés', 'Se queda cargando', 'Ofrece algo útil sin IA, como preguntas frecuentes o tomar el pedido para responder después, y lo dice con honestidad'], correcta: 3, explicacion: 'Degradar con honestidad mantiene la confianza. Inventar una respuesta tienta para disimular, pero puede dar información falsa a un cliente.' },
   ],
 },
 {
