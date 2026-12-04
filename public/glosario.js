@@ -238,6 +238,7 @@ window.GLOSARIO = [
   { t: 'Sandbox', d: 'Un entorno aislado, como una computadora dentro de otra, donde un programa puede ejecutarse sin tocar nada importante.', m: 'seguridad' },
   { t: 'Envenenamiento de datos', d: 'Ataque que mete datos falsos o maliciosos en lo que el modelo aprende o en lo que busca (por ejemplo el índice de un RAG) para cambiar sus respuestas.', m: 'seguridad' },
   { t: 'Puerta trasera (backdoor)', d: 'Comportamiento oculto que un modelo aprendió y que solo aparece cuando recibe una frase gatillo elegida por el atacante.', m: 'seguridad' },
+  { t: 'Manejo inseguro de la salida', d: 'Riesgo de usar lo que escribe un LLM sin validarlo ni escaparlo (en HTML, SQL, rutas o comandos), lo que permite ataques como XSS o inyección SQL.', m: 'seguridad' },
   { t: 'Paper', d: 'Un artículo de investigación científica.', m: 'proyecto' },
   { t: 'Gold (datos de referencia)', d: 'Conjunto de ejemplos con la respuesta correcta cargada a mano, contra el que se mide un sistema.', m: 'proyecto' },
 ];
