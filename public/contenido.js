@@ -6294,6 +6294,7 @@ umbral 2.5s: personas tratadas como contestador  0.1%   contestadores tratados c
     'Construir un extractor de datos de documentos con salida estructurada, evaluado por campo y por documento, con validaciones de negocio y derivación a revisión humana',
     'Comparar contra una línea de base sin LLM y hacer la cuenta de negocio antes de decidir construir con IA',
     'Publicar una demo usable de un proyecto con Gradio, cuidando claves, costo y claridad para quien la prueba',
+    'Encarar una prueba técnica para la casa respetando las reglas de uso de IA y el tiempo, y entregarla con decisiones, evaluación y limitaciones',
   ],
   lecciones: [
     { titulo: 'La ruta de proyectos', html: `
@@ -6580,6 +6581,49 @@ demo.launch()</code></pre>
       </ol>
       <p>Por ejemplo, una candidata tenía un buen proyecto de RAG, pero solo con capturas en el README. Le agregó una demo con 4 preguntas de ejemplo y un tope de 20 consultas por persona. En las entrevistas siguientes, dos evaluadores le comentaron que la habían probado antes de la llamada.</p>
     ` },
+    { titulo: 'La prueba técnica para la casa: qué evalúan y cómo entregarla', html: `
+      <p class="idea">Pensalo así: en una prueba de cocina para un restaurante no te evalúan solo por si el plato sale rico, sino por cómo organizás la mesada, qué decidís cuando falta un ingrediente y si podés explicar por qué lo hiciste así. En una prueba técnica de AI engineering pasa lo mismo: el código importa, pero el criterio importa más.</p>
+      <p><strong>1. Leé las reglas sobre el uso de IA antes de empezar.</strong> Cada empresa tiene las suyas, y cambian. Como ejemplo, la guía de Anthropic para candidatos alienta usar Claude para preparar la postulación y las entrevistas, pero pide hacer las pruebas para la casa <strong>sin</strong> Claude salvo que indiquen lo contrario, y las entrevistas en vivo sin asistencia de IA. Otras empresas permiten o incluso esperan que uses asistentes. Si no está claro, preguntá por escrito: es mucho mejor que adivinar.</p>
+      <p><strong>2. Qué suelen mirar en una prueba de AI engineering:</strong></p>
+      <table>
+        <tr><th>Lo que ven</th><th>Cómo mostrarlo</th></tr>
+        <tr><td>Que funcione</td><td>Instrucciones para correrlo en dos comandos, y que funcionen en una máquina limpia</td></tr>
+        <tr><td>Criterio</td><td>Una sección de decisiones: qué elegiste, qué descartaste y por qué</td></tr>
+        <tr><td>Medición</td><td>Un conjunto de evaluación chico pero honesto, con números, aunque sean modestos</td></tr>
+        <tr><td>Honestidad</td><td>Limitaciones conocidas y qué harías con más tiempo</td></tr>
+        <tr><td>Cuidado</td><td>Tests básicos, sin claves en el código, manejo de errores de la API</td></tr>
+      </table>
+      <p><strong>3. Respetá el tiempo.</strong> Si dicen "4 horas", no entregues algo de 20 horas: dice que no sabés priorizar y es injusto con otros candidatos. Hacé lo más importante bien y escribí lo que quedó afuera.</p>
+      <p><strong>4. Revisá antes de mandar.</strong> Un chequeo automático mínimo de la entrega:</p>
+      <pre><code>from pathlib import Path
+
+def revisar(carpeta):
+    raiz = Path(carpeta)
+    readme = (raiz / "README.md").read_text(encoding="utf8") if (raiz / "README.md").exists() else ""
+    chequeos = {
+        "README con cómo correrlo": "## Cómo correrlo" in readme,
+        "decisiones explicadas": "## Decisiones" in readme,
+        "resultados con números": "## Resultados" in readme,
+        "limitaciones y próximos pasos": "## Limitaciones" in readme,
+        "tests": any(raiz.glob("tests/test_*.py")),
+        "sin claves en el código": not any("sk-" in p.read_text(encoding="utf8", errors="ignore")
+                                         for p in raiz.rglob("*.py")),
+    }
+    for nombre, ok in chequeos.items():
+        print(f"{'OK ' if ok else 'FALTA'}  {nombre}")
+
+revisar("entrega")</code></pre>
+      <pre><code>Salida:
+OK   README con cómo correrlo
+OK   decisiones explicadas
+OK   resultados con números
+FALTA  limitaciones y próximos pasos
+OK   tests
+OK   sin claves en el código</code></pre>
+      <p>Faltaba la sección de limitaciones: justo la que muestra que entendés dónde falla tu solución.</p>
+      <p><strong>5. Preparate para defenderla.</strong> Casi siempre hay una charla después. Te van a preguntar por qué elegiste ese enfoque, qué pasaría con 100 veces más datos o usuarios, y cómo sabrías si empeora. Si lo escribiste en el README, ya lo pensaste.</p>
+      <p>Por ejemplo, dos candidatos entregaron un clasificador con LLM. Uno tenía 95% de acierto en 10 ejemplos elegidos a mano y ningún README. El otro tenía 81% en 60 ejemplos reales, una tabla con tres versiones, los errores más comunes analizados y una sección de "qué haría con más tiempo". Pasó el segundo.</p>
+    ` },
   ],
   practica: [
     'Elegí uno de los 5 proyectos y terminalo esta semana con README, evals y demo.',
@@ -6593,6 +6637,7 @@ demo.launch()</code></pre>
     'Hacé el proyecto guiado 3: juntá 40 documentos con gold cargado a mano, medí exactitud por campo y documentos perfectos para 3 versiones, y publicá la tabla en resultados.md con 5 errores analizados.',
     'Elegí una tarea de tu proyecto, armá una línea de base sin LLM en menos de 1 hora y medí su acierto con tus evals. Hacé la cuenta de negocio con tus números y anotá en el README cuánto agrega el LLM por encima de la línea de base.',
     'Armá una demo con Gradio de uno de tus proyectos, con 3 ejemplos y un tope de 10 pedidos por usuario, con la clave en una variable de entorno. Pedile a 3 personas que la prueben sin explicarles nada y anotá en qué se trabaron.',
+    'Tomá un enunciado de prueba técnica (inventado o real) y resolvelo en un máximo de 4 horas medidas con reloj. Entregá un README con las 4 secciones de la lección y corré el chequeo de entrega. Anotá cuánto tiempo te llevó cada parte.',
   ],
   recursos: [
     { t: 'arXiv — Computation and Language (cs.CL), novedades', url: 'https://arxiv.org/list/cs.CL/recent' },
@@ -6610,6 +6655,7 @@ demo.launch()</code></pre>
     { t: 'Anthropic — Building effective agents (cuándo no usar agentes)', url: 'https://www.anthropic.com/engineering/building-effective-agents' },
     { t: 'Gradio — Quickstart', url: 'https://www.gradio.app/guides/quickstart' },
     { t: 'Hugging Face — Spaces Overview (hardware, secrets, planes)', url: 'https://huggingface.co/docs/hub/spaces-overview' },
+    { t: 'Anthropic — Guidance on Candidates\' AI Usage', url: 'https://www.anthropic.com/candidate-ai-guidance' },
   ],
   quiz: [
     { q: '¿Qué hace destacar un proyecto de portafolio de AI engineering?', opciones: ['Usar el framework de moda', 'Métricas de evaluación, decisiones documentadas y una demo que funciona', 'Que tenga muchas líneas de código', 'Que use el modelo más caro'], correcta: 1, explicacion: 'Muestra criterio: qué medías, qué probaste, por qué elegiste lo que elegiste. El framework de moda tienta porque parece actualizado, pero no dice nada de cómo pensás: cualquiera puede instalarlo.' },
@@ -6667,6 +6713,11 @@ demo.launch()</code></pre>
     { q: 'Querés mostrarle tu demo a alguien hoy y la tenés corriendo en tu computadora. ¿Qué es lo más rápido, y qué limitación tiene?', opciones: ['Spaces, sin limitaciones', 'launch(share=True): da un enlace público, pero vence a la semana y depende de tu máquina', 'Mandar el código por mail', 'No se puede'], correcta: 1, explicacion: 'share=True genera un enlace al instante. Spaces tienta por permanente, pero lleva más pasos y hoy crear un Space de Gradio requiere plan pago salvo excepciones.' },
     { q: 'Tu demo pública usa una API paga. ¿Qué protección no puede faltar?', opciones: ['Un logo', 'Un tema oscuro', 'Un tope de pedidos por usuario y de gasto en la cuenta del proveedor', 'Respuestas más largas'], correcta: 2, explicacion: 'Una demo abierta la puede usar cualquiera, cuantas veces quiera. El diseño tienta como prioridad, pero un solo abuso puede vaciarte la cuenta.' },
     { q: 'Publicaste tu demo en hardware gratuito de Spaces y alguien dice que tardó mucho en abrir. ¿Qué pasó probablemente?', opciones: ['Que tu modelo es malo', 'Que el enlace venció', 'Que el Space se había dormido por falta de uso y tuvo que arrancar de nuevo', 'Que Gradio no funciona'], correcta: 2, explicacion: 'En hardware gratuito los Spaces se duermen si nadie los usa. Que el enlace venció tienta, pero eso le pasa a share=True, no a un Space.' },
+    { q: 'Te mandan una prueba técnica y no dice nada sobre usar asistentes de IA. ¿Qué hacés?', opciones: ['Usarlos, total no está prohibido', 'No usarlos y no decir nada', 'Preguntar por escrito qué está permitido antes de empezar', 'Usarlos y no mencionarlo'], correcta: 2, explicacion: 'Las reglas cambian entre empresas y adivinar puede descalificarte. Usarlos porque "no está prohibido" tienta, pero algunas empresas lo piden explícitamente en otro lugar del proceso.' },
+    { q: 'La prueba dice "dedicale unas 4 horas". Tenés tiempo libre y querés impresionar. ¿Qué hacés?', opciones: ['Dedicarle 20 horas', 'Hacer lo más importante bien en ese tiempo y escribir qué harías con más', 'Entregar algo a medias en 1 hora', 'Pedir una semana más'], correcta: 1, explicacion: 'Respetar el tiempo muestra que sabés priorizar. Dedicarle 20 horas tienta para impresionar, pero sugiere que no podés acotar un problema.' },
+    { q: 'Tu clasificador da 95% en 10 ejemplos que elegiste a mano. ¿Qué mejora más tu entrega?', opciones: ['Quitar los ejemplos que fallan', 'No mostrar números', 'Agregar más funcionalidades', 'Medirlo en más casos reales, aunque el número baje, y analizar los errores'], correcta: 3, explicacion: 'Un número honesto con análisis vale más que uno inflado. Agregar funcionalidades tienta para que se vea completo, pero no muestra criterio de medición.' },
+    { q: '¿Qué sección del README muestra mejor que entendés tu propia solución?', opciones: ['Las limitaciones conocidas y qué harías con más tiempo', 'Los agradecimientos', 'La lista de librerías', 'El logo del proyecto'], correcta: 0, explicacion: 'Saber dónde falla tu solución es lo que distingue el criterio. La lista de librerías tienta por técnica, pero no dice nada de cómo pensaste.' },
+    { q: 'En la charla posterior te preguntan qué pasaría con 100 veces más usuarios. ¿Qué te ayuda a responder bien?', opciones: ['Improvisar', 'Haber pensado y escrito de antemano los límites de costo, latencia y escala de tu solución', 'Decir que no lo pensaste', 'Hablar de otro proyecto'], correcta: 1, explicacion: 'Si lo escribiste, ya lo pensaste. Improvisar tienta porque a veces sale, pero suele mostrar que no habías considerado la escala.' },
   ],
 },
 ];

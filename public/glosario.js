@@ -276,4 +276,5 @@ window.GLOSARIO = [
   { t: 'Gold (datos de referencia)', d: 'Conjunto de ejemplos con la respuesta correcta cargada a mano, contra el que se mide un sistema.', m: 'proyecto' },
   { t: 'Línea de base', d: 'La solución más simple que resuelve una tarea (reglas, una búsqueda, un modelo clásico), medida con las mismas evals, contra la que se compara cualquier solución más compleja.', m: 'proyecto' },
   { t: 'Gradio', d: 'Librería de Python para armar una interfaz web alrededor de una función (un chat, un formulario) sin escribir HTML, muy usada para demos de IA.', m: 'proyecto' },
+  { t: 'Prueba técnica para la casa', d: 'Ejercicio que una empresa da a un candidato para resolver en su tiempo, con un plazo. Se evalúan el criterio, la medición y la claridad de la entrega, además de que funcione.', m: 'proyecto' },
 ];
