@@ -481,6 +481,7 @@ producto   1.0  0.0
     'Construir y evaluar sistemas de recomendación por contenido y colaborativos',
     'Explicar qué columnas usa un modelo tabular con importancia por permutación y SHAP, y usarlas para detectar fugas y sesgos',
     'Comprobar si las probabilidades de un modelo son confiables con curvas de calibración y el Brier, y calibrarlas cuando se usan para decidir',
+    'Detectar comportamientos raros sin etiquetas con Isolation Forest, eligiendo umbral y columnas y revisando las falsas alarmas',
   ],
   lecciones: [
     { titulo: 'Qué es aprender a partir de datos', html: `
@@ -935,6 +936,41 @@ calibrado     AUC=0.817  Brier=0.164
       <p>La regresión logística suele salir bien calibrada por sí sola; árboles, boosting, SVM y Naive Bayes conviene revisarlos siempre.</p>
       <p>Por ejemplo, un modelo de fraude decía "40%" en muchas transacciones, y el equipo las revisaba todas pensando que 4 de cada 10 eran fraude. La curva de calibración mostró que en ese grupo el fraude real era del 9%. Al calibrar, el umbral de revisión se recalculó y la carga de trabajo bajó a la mitad sin perder casos.</p>
     ` },
+    { titulo: 'Detectar lo raro sin etiquetas: detección de anomalías', html: `
+      <p class="idea">Pensalo así: un guardia de seguridad no tiene una lista de todos los ladrones posibles, pero sí sabe cómo se comporta la gente normal. Le llama la atención quien hace algo distinto. La detección de anomalías hace eso con los datos: aprende cómo es lo normal y marca lo que se aparta.</p>
+      <p>Sirve cuando no tenés ejemplos etiquetados de lo que buscás (fraude nuevo, fallas raras, abuso de tu API) o cuando son tan pocos que no alcanzan para entrenar un clasificador. En una app con LLMs, típicamente: usuarios que hacen miles de pedidos de golpe, prompts gigantes, costos que se disparan.</p>
+      <p><strong>Isolation Forest</strong> es uno de los métodos más usados. La idea, según la documentación de scikit-learn: se arman árboles que parten los datos al azar, y como lo raro está lejos del resto, queda aislado con <strong>pocos cortes</strong>. El promedio de cortes necesarios en muchos árboles es el puntaje de "normalidad".</p>
+      <pre><code>import numpy as np
+from sklearn.ensemble import IsolationForest
+
+rng = np.random.default_rng(0)
+# por usuario y día: [pedidos a la API, tokens promedio por pedido (miles)]
+normales = np.column_stack([rng.normal(40, 10, 500), rng.normal(2.0, 0.5, 500)])
+raros = np.array([[900, 2.1], [35, 45.0], [600, 30.0]])   # ráfaga, prompts gigantes, ambas
+X = np.vstack([normales, raros])
+
+modelo = IsolationForest(contamination=0.01, random_state=0).fit(X)
+etiqueta = modelo.predict(X)            # 1 normal, -1 anomalía
+puntaje = modelo.score_samples(X)       # más bajo = más raro
+for i in np.argsort(puntaje)[:5]:
+    print(f"fila {i:&gt;3}  pedidos={X[i,0]:6.0f}  tokens={X[i,1]:5.1f}k  {'ANOMALÍA' if etiqueta[i] == -1 else 'normal'}")</code></pre>
+      <pre><code>Salida:
+fila 502  pedidos=   600  tokens= 30.0k  ANOMALÍA
+fila 501  pedidos=    35  tokens= 45.0k  ANOMALÍA
+fila 500  pedidos=   900  tokens=  2.1k  ANOMALÍA
+fila 478  pedidos=     1  tokens=  2.4k  ANOMALÍA
+fila 279  pedidos=    54  tokens=  3.2k  ANOMALÍA</code></pre>
+      <p><strong>Lo que muestra:</strong> encontró los tres casos raros que plantamos, incluido el de 35 pedidos con prompts gigantes, que un límite simple de "más de 500 pedidos" no habría visto. Pero también marcó dos usuarios normales (1 pedido en el día, o un poco más de tokens). ¿Por qué? Porque <code>contamination=0.01</code> le dice que el 1% de los datos son anomalías, y con 503 filas eso son 5: el umbral se ajusta para marcar esa cantidad.</p>
+      <table>
+        <tr><th>Decisión</th><th>Qué tener en cuenta</th></tr>
+        <tr><td><code>contamination</code></td><td>Define cuántos marca. Si no sabés la proporción real, usá el puntaje y elegí el umbral mirando casos.</td></tr>
+        <tr><td>Columnas</td><td>Elegí las que reflejan el comportamiento que te preocupa; una columna irrelevante agrega ruido.</td></tr>
+        <tr><td>Qué hacer con lo marcado</td><td>Revisión humana o una alerta, no un bloqueo automático: siempre habrá falsas alarmas.</td></tr>
+        <tr><td>Cambios con el tiempo</td><td>Lo normal cambia (un lanzamiento, una campaña): reentrená con datos recientes.</td></tr>
+      </table>
+      <p><strong>Cuándo alcanza con reglas:</strong> si sabés exactamente qué es raro ("más de 1.000 pedidos por hora"), una regla es más simple y explicable. La detección de anomalías rinde cuando lo raro es una <em>combinación</em> de cosas o algo que todavía no imaginaste.</p>
+      <p>Por ejemplo, una plataforma con un asistente de código tenía topes por usuario, pero igual le llegó una factura inesperada. Un Isolation Forest sobre pedidos, tokens y horario marcó 12 cuentas que hacían pocos pedidos, siempre de madrugada y con contextos enormes: alguien estaba usando cuentas gratuitas para procesar documentos en lote.</p>
+    ` },
   ],
   practica: [
     'Con scikit-learn y el dataset Titanic (o cualquiera de Kaggle), entrená una regresión logística y un random forest. Compará accuracy, precision, recall y F1 en test.',
@@ -946,6 +982,7 @@ calibrado     AUC=0.817  Brier=0.164
     'Con un dataset de calificaciones como MovieLens, armá un recomendador por contenido con embeddings de las descripciones y uno colaborativo simple. Separá las últimas interacciones de cada usuario como test y compará precision@10 y la diversidad de lo que recomienda cada uno.',
     'Entrená un gradient boosting en un dataset tabular, calculá la importancia por permutación en test con 10 repeticiones y comparala con la importancia por impureza del modelo. Anotá las 3 columnas principales de cada método y explicá en dos líneas por qué difieren.',
     'Entrená un clasificador (por ejemplo un gradient boosting) y graficá o imprimí su curva de calibración en test con 10 grupos. Calibralo con sigmoid y con isotonic, y anotá en una tabla el AUC y el Brier de las 3 versiones.',
+    'Armá una tabla de tus logs por usuario y día con 3 columnas (pedidos, tokens promedio, costo). Entrená un Isolation Forest, revisá los 20 casos con puntaje más bajo y anotá cuántos eran realmente raros y cuántos falsas alarmas.',
   ],
   recursos: [
     { t: 'Guía de usuario de scikit-learn', url: 'https://scikit-learn.org/stable/user_guide.html' },
@@ -965,6 +1002,7 @@ calibrado     AUC=0.817  Brier=0.164
     { t: 'scikit-learn — Permutation feature importance', url: 'https://scikit-learn.org/stable/modules/permutation_importance.html' },
     { t: 'Lundberg y Lee — A Unified Approach to Interpreting Model Predictions (SHAP)', url: 'https://arxiv.org/abs/1705.07874' },
     { t: 'scikit-learn — Probability calibration', url: 'https://scikit-learn.org/stable/modules/calibration.html' },
+    { t: 'scikit-learn — Novelty and Outlier Detection (Isolation Forest)', url: 'https://scikit-learn.org/stable/modules/outlier_detection.html' },
   ],
   quiz: [
     { q: 'Tu modelo tiene 99% de accuracy en train y 70% en test. ¿Qué pasa probablemente?', opciones: ['Underfitting', 'Overfitting', 'Data leakage en train', 'El modelo es perfecto'], correcta: 1, explicacion: 'Gran diferencia entre train y test es la firma del overfitting: memorizó en lugar de generalizar. Underfitting tienta porque el 70% parece bajo, pero con underfitting el modelo también rendiría mal en train, y acá tiene 99%.' },
@@ -1020,6 +1058,11 @@ calibrado     AUC=0.817  Brier=0.164
     { q: 'Solo usás tu modelo para ordenar una lista de clientes por riesgo y llamar primero a los de arriba. ¿Necesitás calibrarlo?', opciones: ['Sí, siempre', 'No hace falta para ordenar: alcanza con que el orden sea bueno (un buen AUC)', 'Sí, con isotonic', 'Solo si el modelo es una regresión logística'], correcta: 1, explicacion: 'Para ordenar importa el orden, no el número. "Sí, siempre" tienta por prolijo, pero si nunca usás el valor de la probabilidad, calibrar no cambia tus decisiones.' },
     { q: 'Tenés 300 ejemplos para calibrar un modelo. ¿Qué método elegís?', opciones: ['Isotonic, porque es más flexible', 'Ninguno', 'Cualquiera, da igual', 'Sigmoid, porque isotonic tiende a sobreajustar con pocos datos'], correcta: 3, explicacion: 'Con datasets chicos, scikit-learn advierte que isotonic sobreajusta. Isotonic tienta por flexible, pero esa flexibilidad es justo el problema con pocos datos.' },
     { q: 'Querés decidir revisar las transacciones con "más de 30% de riesgo de fraude". ¿Qué verificás antes?', opciones: ['Solo el AUC', 'La matriz de confusión con umbral 0,5', 'La curva de calibración en datos de test, para saber si "30%" significa realmente 30%', 'La cantidad de árboles'], correcta: 2, explicacion: 'Un umbral en probabilidad solo tiene sentido si la probabilidad es confiable. El AUC tienta porque es la métrica conocida, pero no dice nada de si los números son ciertos.' },
+    { q: 'Querés detectar abuso de tu API, pero no tenés ejemplos etiquetados de abuso. ¿Qué enfoque usás?', opciones: ['Detección de anomalías: aprender cómo es lo normal y marcar lo que se aparta', 'Un clasificador supervisado', 'Nada, sin etiquetas no se puede', 'Un LLM que lea todos los logs'], correcta: 0, explicacion: 'La detección de anomalías no necesita etiquetas de lo raro. El clasificador supervisado tienta porque es lo más conocido, pero sin ejemplos de abuso no tiene de qué aprender.' },
+    { q: '¿Por qué Isolation Forest marca como raro a un punto que queda aislado con pocos cortes al azar?', opciones: ['Porque tiene más columnas', 'Porque está lejos del resto, y para separarlo alcanzan pocos cortes; lo normal está rodeado de otros puntos', 'Porque es el más grande', 'Porque está primero en la tabla'], correcta: 1, explicacion: 'Lo aislado se separa rápido. "Es el más grande" tienta, pero un valor chico y fuera de lo común también se aísla rápido.' },
+    { q: 'Tu Isolation Forest con contamination=0.01 marcó 5 usuarios en 500, y 2 parecen normales. ¿Qué pasa?', opciones: ['El modelo está roto', 'Hay que borrar esos 2 usuarios', 'Hay que agregar más árboles', 'contamination le dice qué proporción marcar, así que siempre marca alrededor del 1% aunque no haya tantos raros'], correcta: 3, explicacion: 'El umbral se ajusta para marcar esa proporción. Pensar que el modelo está roto tienta, pero hizo exactamente lo que se le pidió.' },
+    { q: 'El modelo marca un usuario como anomalía. ¿Qué hacés?', opciones: ['Mandarlo a revisión o generar una alerta, porque siempre hay falsas alarmas', 'Bloquearlo automáticamente', 'Ignorarlo', 'Borrar sus datos'], correcta: 0, explicacion: 'Una anomalía es algo distinto, no necesariamente algo malo. Bloquear automáticamente tienta por seguro, pero castigarías a usuarios legítimos que solo usan el producto distinto.' },
+    { q: 'Sabés exactamente que un problema es "más de 1.000 pedidos por hora". ¿Qué usás?', opciones: ['Isolation Forest', 'Una regla simple con ese umbral: más clara y fácil de explicar', 'Un modelo de deep learning', 'Un LLM juez'], correcta: 1, explicacion: 'Si sabés qué buscar, una regla alcanza. Isolation Forest tienta por más sofisticado, pero rinde cuando lo raro es una combinación o algo que no anticipaste.' },
   ],
 },
 {
