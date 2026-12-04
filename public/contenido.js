@@ -3188,6 +3188,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     'Leer benchmarks públicos (contaminación, saturación, ruido) y usarlos solo para preseleccionar modelos antes de tus evals',
     'Evaluar conversaciones de varios turnos: aprobar la conversación entera, anotar el primer fallo y probar con usuarios simulados o con pruebas N-1',
     'Escribir evaluadores en código por función y escenario, correrlos en cada cambio y reusarlos como controles en producción',
+    'Hacer análisis de errores con codificación abierta y axial, anotando el primer fallo y leyendo hasta la saturación',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -3485,6 +3486,43 @@ def test_resumen_sms():
       <p><strong>El límite:</strong> el código no puede juzgar si una respuesta fue amable o si el razonamiento es correcto. Para eso está el nivel 2. Pero conviene cubrir con código todo lo que se pueda, porque es gratis, rápido y nunca cambia de opinión.</p>
       <p>Por ejemplo, un equipo usaba solo un LLM juez y cada corrida de evals tardaba 20 minutos y costaba 8 dólares, así que la corrían una vez por semana. Pasaron a código 6 de sus 9 criterios: esa parte corre en 40 segundos en cada cambio, y el juez quedó solo para tono y razonamiento.</p>
     ` },
+    { titulo: 'Análisis de errores a fondo: codificación abierta, axial y saturación', html: `
+      <p class="idea">Pensalo así: un médico no arranca con una lista cerrada de enfermedades y marca casillas. Primero escucha y anota síntomas con sus palabras; después los agrupa en diagnósticos. Si empezás con categorías inventadas de antemano, solo vas a encontrar los fallos que ya imaginabas.</p>
+      <p>Ya viste que las evals empiezan leyendo trazas. Hamel Husain y Shreya Shankar, en su guía de preguntas frecuentes sobre evals, toman un método de la investigación cualitativa para hacerlo bien. Tiene dos pasos:</p>
+      <p><strong>1. Codificación abierta.</strong> Leés cada traza y escribís una nota libre de qué salió mal, con tus palabras, sin categorías previas. Dos reglas prácticas de la guía:</p>
+      <ul>
+        <li><strong>Anotá el primer fallo de la cadena.</strong> Si el agente no buscó el pedido y por eso inventó el estado, el fallo a anotar es "no buscó el pedido": lo otro es consecuencia.</li>
+        <li><strong>Que decida una persona experta.</strong> Recomiendan un "dictador benevolente": alguien que conoce a los usuarios y toma las decisiones de calidad, escuchando a otros. Evita discusiones eternas sobre qué cuenta como fallo.</li>
+      </ul>
+      <p><strong>2. Codificación axial.</strong> Agrupás las notas en una <strong>taxonomía de fallos</strong>: categorías que juntan notas parecidas. La guía la llama el paso más importante. Después contás:</p>
+      <pre><code>from collections import Counter
+
+notas = {  # traza: nota libre (codificación abierta) del primer fallo
+    "t01": "no buscó el pedido, inventó el estado",
+    "t02": "respondió en inglés",
+    "t03": "inventó plazo de devolución de 60 días",
+    "t04": "no buscó el pedido, asumió que llegó",
+    "t05": "tono frío con cliente enojado",
+    "t06": "inventó una promoción",
+    "t07": "no buscó el pedido antes de responder",
+}
+categoria = {  # codificación axial: cada nota a una categoría
+    "t01": "no usa la herramienta", "t04": "no usa la herramienta", "t07": "no usa la herramienta",
+    "t03": "inventa políticas", "t06": "inventa políticas",
+    "t02": "idioma", "t05": "tono",
+}
+for cat, n in Counter(categoria.values()).most_common():
+    print(f"{cat:&lt;22} {n}  ({n / len(notas):.0%})")</code></pre>
+      <pre><code>Salida:
+no usa la herramienta  3  (43%)
+inventa políticas      2  (29%)
+idioma                 1  (14%)
+tono                   1  (14%)</code></pre>
+      <p>El conteo te dice por dónde empezar: acá, que el agente consulte el pedido antes de responder. Y cada categoría frecuente se convierte en una eval (en código si se puede, con un juez si no).</p>
+      <p><strong>3. ¿Cuántas trazas leer?</strong> La guía recomienda al menos 100, y seguir hasta llegar a la <strong>saturación teórica</strong>: cuando leer trazas nuevas ya no muestra fallos nuevos ni cambia las categorías. Si en las últimas 20 aparecen fallos que no habías visto, todavía no terminaste.</p>
+      <p><strong>¿Y el LLM?</strong> Puede ayudar, pero no reemplazarte: después de codificar vos 30 a 50 trazas, un LLM puede proponer agrupaciones de tus notas, que aceptás o corregís. Lo que no conviene es pedirle que lea las trazas y encuentre los fallos por vos: se pierde justamente lo que hace valioso el ejercicio, que vos entiendas cómo falla tu producto.</p>
+      <p>Por ejemplo, un equipo arrancó con 5 categorías elegidas en una reunión ("alucinación", "tono", etc.). Al hacer codificación abierta sobre 120 trazas, la categoría más grande resultó ser una que nadie había listado: el asistente respondía bien, pero sobre otro producto con nombre parecido.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -3498,6 +3536,7 @@ def test_resumen_sms():
     'Elegí 2 modelos y buscá su posición en un benchmark público parecido a tu tarea. Después corré 50 casos de tu propio dataset con los dos, calculá el acierto con su error estándar y anotá si el orden de tu eval coincide con el del ranking.',
     'Tomá 10 conversaciones de varios turnos de tu bot (reales o simuladas), poné aprobado o desaprobado a cada una y anotá el primer fallo de las desaprobadas. Después armá 5 pruebas N-1 con esos fallos y medí cuántas pasan antes y después de tu arreglo.',
     'Elegí una función de tu app, dividila en 3 escenarios y escribí al menos 2 chequeos en código por escenario. Corrélos contra 20 respuestas reales y anotá cuántos fallos atraparon y cuánto tardó la corrida.',
+    'Leé 100 trazas de tu sistema y escribí una nota libre del primer fallo de cada una. Agrupalas en categorías, contá cuántas hay de cada una y anotá en qué traza dejaron de aparecer categorías nuevas.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -3516,6 +3555,7 @@ def test_resumen_sms():
     { t: 'Cheng y otros — A Survey on Data Contamination for Large Language Models', url: 'https://arxiv.org/abs/2502.14425' },
     { t: 'Hamel Husain — Evals FAQ: cómo depurar conversaciones de varios turnos', url: 'https://hamel.dev/blog/posts/evals-faq/how-do-i-debug-multi-turn-conversation-traces.html' },
     { t: 'Hamel Husain — Your AI Product Needs Evals (niveles de evaluación y unit tests)', url: 'https://hamel.dev/blog/posts/evals/' },
+    { t: 'Hamel Husain y Shreya Shankar — LLM Evals: Frequently Asked Questions', url: 'https://hamel.dev/blog/posts/evals-faq/' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -3564,6 +3604,11 @@ def test_resumen_sms():
     { q: 'Según Hamel Husain, ¿con qué frecuencia conviene correr cada nivel de evaluación?', opciones: ['Todos una vez por año', 'Solo el nivel 3', 'Nivel 1 en cada cambio de código, nivel 2 cada tanto y nivel 3 después de cambios grandes del producto', 'Todos en cada cambio'], correcta: 2, explicacion: 'Cada nivel cuesta distinto, y eso marca el ritmo. Todos en cada cambio tienta por exhaustivo, pero las pruebas A/B y las revisiones humanas no se pueden repetir así de seguido.' },
     { q: 'En producción, a veces el modelo devuelve el JSON sin el número de caso. Ya tenés un chequeo para eso en tus tests. ¿Qué hacés?', opciones: ['Nada: los chequeos son solo para tests', 'Correr el mismo chequeo sobre cada respuesta real y, si falla, reintentar pasando el error como pista o derivar a una persona', 'Cambiar de modelo', 'Borrar el campo del esquema'], correcta: 1, explicacion: 'Las mismas funciones sirven como control en producción. "Solo para tests" tienta porque así se usan casi siempre, pero dejás pasar al usuario un error que ya sabés detectar.' },
     { q: 'Querés medir si el asistente fue amable con un cliente enojado. ¿Lo resolvés con un chequeo en código?', opciones: ['Sí, contando signos de exclamación', 'Sí, con una expresión regular de palabras amables', 'Sí, midiendo el largo', 'No: es un criterio de juicio; va al nivel 2, con un LLM juez calibrado o una persona'], correcta: 3, explicacion: 'El código no puede juzgar el tono. Una lista de palabras amables tienta por barata, pero una respuesta puede tener esas palabras y ser fría o inútil.' },
+    { q: 'Vas a empezar el análisis de errores y tu equipo propone definir 5 categorías de fallo en una reunión antes de leer trazas. ¿Qué le advertís?', opciones: ['Que es la mejor forma de empezar', 'Que hay que definir 20 en vez de 5', 'Que conviene primero escribir notas libres sobre las trazas y armar las categorías después, para no perder fallos que nadie imaginó', 'Que las categorías no hacen falta'], correcta: 2, explicacion: 'Las categorías previas solo encuentran lo que ya esperabas. Definir más categorías tienta para cubrir todo, pero el problema es definirlas antes de mirar.' },
+    { q: 'En una traza, el agente no consultó el pedido y por eso le dijo al cliente un estado inventado. ¿Qué anotás?', opciones: ['Que inventó el estado', 'Las dos cosas como fallos independientes', 'Nada, es un caso raro', 'Que no consultó el pedido: el primer fallo de la cadena'], correcta: 3, explicacion: 'Lo inventado es consecuencia de no consultar. Anotar que inventó tienta porque es lo que ve el cliente, pero arreglarlo no ataca la causa.' },
+    { q: 'Leíste 100 trazas y en las últimas 20 aparecieron 3 tipos de fallo nuevos. ¿Qué hacés?', opciones: ['Terminar: ya leíste 100', 'Seguir leyendo: todavía no llegaste a la saturación', 'Borrar esos 3 tipos', 'Empezar de cero'], correcta: 1, explicacion: 'Si siguen apareciendo fallos nuevos, no alcanzaste la saturación. Terminar en 100 tienta porque es el número recomendado, pero es un mínimo, no una meta.' },
+    { q: 'Querés ahorrar tiempo en el análisis de errores con un LLM. ¿Qué uso es el recomendado?', opciones: ['Que lea todas las trazas y te diga los fallos', 'Que decida qué es un fallo', 'No usarlo nunca', 'Que proponga agrupaciones de tus notas después de que vos codificaste 30 a 50 trazas'], correcta: 3, explicacion: 'Agrupar tus notas acelera sin perder tu comprensión. Que lea todo por vos tienta por rápido, pero perdés lo más valioso: entender cómo falla tu producto.' },
+    { q: 'Tres personas del equipo no se ponen de acuerdo sobre si una respuesta cuenta como fallo. ¿Qué recomienda la guía?', opciones: ['Que decida una persona experta que conoce a los usuarios (un dictador benevolente), escuchando a los demás', 'Votar cada caso', 'Descartar los casos dudosos', 'Pedirle al modelo que decida'], correcta: 0, explicacion: 'Un responsable con criterio de dominio mantiene la definición coherente. Votar tienta por democrático, pero lleva a criterios que cambian según quién vote ese día.' },
   ],
 },
 {

@@ -232,6 +232,8 @@ window.GLOSARIO = [
   { t: 'LMArena (Chatbot Arena)', d: 'Ranking de modelos armado con votos de personas que comparan dos respuestas anónimas y eligen la mejor. Mide preferencia general, no una tarea concreta.', m: 'evals' },
   { t: 'Prueba N-1', d: 'Forma de evaluar un chatbot: le das los primeros N-1 turnos de una conversación real, tal como pasaron, y evaluás solo su respuesta en el turno N.', m: 'evals' },
   { t: 'Evaluador en código', d: 'Chequeo escrito como programa (un assert) que verifica algo exacto de una respuesta: formato, campos, largo o contenido prohibido. Es rápido, gratis y determinista.', m: 'evals' },
+  { t: 'Codificación abierta y axial', d: 'Método de análisis de errores: primero se escriben notas libres sobre qué falló en cada traza (abierta) y después se agrupan en categorías de fallo (axial) para contarlas.', m: 'evals' },
+  { t: 'Saturación teórica', d: 'Punto del análisis de errores en el que leer trazas nuevas ya no revela tipos de fallo nuevos. Indica que podés dejar de leer.', m: 'evals' },
   { t: 'Producción', d: 'Cuando una app ya la usan personas reales, a diferencia de las pruebas.', m: 'produccion' },
   { t: 'Deploy', d: 'Publicar una versión nueva de una app para que la usen los usuarios.', m: 'produccion' },
   { t: 'Logs', d: 'El registro escrito de lo que va pasando en una app, para poder revisarlo después.', m: 'produccion' },
