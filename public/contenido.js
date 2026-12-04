@@ -2907,6 +2907,7 @@ Intento 2: (con la reflexión en el contexto) los tests pasan</code></pre>
     'Construir y validar un juez LLM: sesgos conocidos, etiquetas binarias con crítica y medición del acuerdo con un experto',
     'Leer benchmarks públicos (contaminación, saturación, ruido) y usarlos solo para preseleccionar modelos antes de tus evals',
     'Evaluar conversaciones de varios turnos: aprobar la conversación entera, anotar el primer fallo y probar con usuarios simulados o con pruebas N-1',
+    'Escribir evaluadores en código por función y escenario, correrlos en cada cambio y reusarlos como controles en producción',
   ],
   lecciones: [
     { titulo: 'Por qué las evals son la habilidad número uno', html: `
@@ -3175,6 +3176,35 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
       <p><strong>Registrá para poder reconstruir.</strong> Cada conversación necesita un id de sesión, y cada mensaje su posición y su origen (el usuario, el bot, qué herramienta o qué agente). Sin eso no podés volver a armar la conversación para encontrar el primer fallo.</p>
       <p>Por ejemplo, un bot de una tienda tenía 78% de conversaciones aprobadas. Al anotar el primer fallo de las desaprobadas, la mitad empezaba igual: el bot no guardaba la provincia que el cliente decía al principio y después cotizaba mal el envío. Agregar casos N-1 con ese patrón y arreglar el prompt subió la tasa a 90%.</p>
     ` },
+    { titulo: 'Evaluadores en código: el primer nivel, rápido y barato', html: `
+      <p class="idea">Pensalo así: antes de que un corrector humano lea un examen, alguien chequea lo obvio: que tenga nombre, que estén todas las hojas, que no esté en blanco. Eso no requiere criterio, y atrapa un montón de errores. En evals, esos chequeos son programas cortos que corren en milisegundos.</p>
+      <p>Viste que hay evaluaciones por código, por LLM juez y por humanos. Hamel Husain las ordena por <strong>niveles</strong> según su costo: nivel 1, pruebas en código (como los <code>assert</code> de pytest); nivel 2, evaluación con modelo y con humanos; nivel 3, pruebas A/B. Su recomendación de ritmo: el nivel 1 en <strong>cada cambio</strong> de código, el nivel 2 cada tanto y el nivel 3 solo después de cambios grandes del producto.</p>
+      <p><strong>Qué se puede chequear con código</strong> (mucho más de lo que parece):</p>
+      <table>
+        <tr><th>Chequeo</th><th>Ejemplo</th></tr>
+        <tr><td>Formato</td><td>Es un JSON válido y tiene todos los campos del esquema</td></tr>
+        <tr><td>Contenido obligatorio</td><td>La respuesta de un reclamo incluye el número de caso</td></tr>
+        <tr><td>Contenido prohibido</td><td>No aparece un número de tarjeta, una URL externa ni la palabra "garantizado"</td></tr>
+        <tr><td>Largo</td><td>Un resumen para SMS tiene menos de 160 caracteres</td></tr>
+        <tr><td>Citas</td><td>Cada documento citado existe entre los que se recuperaron</td></tr>
+        <tr><td>Datos</td><td>El monto que dice la respuesta coincide con el de la base de datos</td></tr>
+        <tr><td>Herramientas</td><td>El agente llamó a la herramienta correcta con un id válido</td></tr>
+      </table>
+      <p><strong>Organizalos por función y escenario.</strong> Partí tu producto en funciones (por ejemplo, "buscar pedidos") y cada función en escenarios ("encuentra un pedido", "no encuentra ninguno", "el id es inválido"). Para cada escenario escribís entradas de prueba y sus chequeos:</p>
+      <pre><code>def test_busca_pedido_inexistente():
+    r = asistente("¿Dónde está mi pedido Z-0000?")
+    assert r.herramienta == "buscar_pedido"
+    assert "no encontré" in r.texto.lower()          # no inventa un estado
+    assert not re.search(r"llega el \\d", r.texto)     # no promete fechas
+
+def test_resumen_sms():
+    r = asistente.resumir(ticket_largo)
+    assert len(r.texto) &lt;= 160</code></pre>
+      <p>Cada vez que en producción aparece un fallo nuevo, sumás el escenario: en el ejemplo de Hamel, el equipo llegó a tener cientos de estas pruebas, actualizadas con los fallos que iban viendo.</p>
+      <p><strong>El mismo chequeo sirve en producción.</strong> Además de la prueba, podés correr el chequeo sobre cada respuesta real: si falla (por ejemplo, el JSON vino roto o falta el número de caso), reintentás pasándole al modelo el error como pista, o derivás a una persona. Escribilos una vez como funciones y usalos en los dos lugares.</p>
+      <p><strong>El límite:</strong> el código no puede juzgar si una respuesta fue amable o si el razonamiento es correcto. Para eso está el nivel 2. Pero conviene cubrir con código todo lo que se pueda, porque es gratis, rápido y nunca cambia de opinión.</p>
+      <p>Por ejemplo, un equipo usaba solo un LLM juez y cada corrida de evals tardaba 20 minutos y costaba 8 dólares, así que la corrían una vez por semana. Pasaron a código 6 de sus 9 criterios: esa parte corre en 40 segundos en cada cambio, y el juez quedó solo para tono y razonamiento.</p>
+    ` },
   ],
   practica: [
     'Tomá tu RAG o chatbot, revisá 50 respuestas a mano y armá una taxonomía de errores con su frecuencia.',
@@ -3187,6 +3217,7 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     'Construí un juez LLM para una cualidad de tu app (por ejemplo, "responde exactamente lo que se preguntó"). Etiquetá con críticas 30 casos para el prompt y otros 60 aparte (al menos 20 que fallen). Medí las tasas de verdaderos positivos y negativos, probá el sesgo de posición evaluando pares en los dos órdenes y anotá cuántas iteraciones del prompt necesitaste.',
     'Elegí 2 modelos y buscá su posición en un benchmark público parecido a tu tarea. Después corré 50 casos de tu propio dataset con los dos, calculá el acierto con su error estándar y anotá si el orden de tu eval coincide con el del ranking.',
     'Tomá 10 conversaciones de varios turnos de tu bot (reales o simuladas), poné aprobado o desaprobado a cada una y anotá el primer fallo de las desaprobadas. Después armá 5 pruebas N-1 con esos fallos y medí cuántas pasan antes y después de tu arreglo.',
+    'Elegí una función de tu app, dividila en 3 escenarios y escribí al menos 2 chequeos en código por escenario. Corrélos contra 20 respuestas reales y anotá cuántos fallos atraparon y cuánto tardó la corrida.',
   ],
   recursos: [
     { t: 'Hamel Husain — Your AI Product Needs Evals', url: 'https://hamel.dev/blog/posts/evals/' },
@@ -3204,6 +3235,7 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     { t: 'OpenAI — Introducing SWE-bench Verified', url: 'https://openai.com/index/introducing-swe-bench-verified/' },
     { t: 'Cheng y otros — A Survey on Data Contamination for Large Language Models', url: 'https://arxiv.org/abs/2502.14425' },
     { t: 'Hamel Husain — Evals FAQ: cómo depurar conversaciones de varios turnos', url: 'https://hamel.dev/blog/posts/evals-faq/how-do-i-debug-multi-turn-conversation-traces.html' },
+    { t: 'Hamel Husain — Your AI Product Needs Evals (niveles de evaluación y unit tests)', url: 'https://hamel.dev/blog/posts/evals/' },
   ],
   quiz: [
     { q: '¿Cuál es el primer paso recomendado para crear evals útiles?', opciones: ['Elegir una métrica genérica como BLEU', 'Leer trazas reales y hacer análisis de errores', 'Comprar una herramienta de evals', 'Pedirle al modelo que se evalúe solo'], correcta: 1, explicacion: 'Las métricas útiles salen de los fallos que realmente ocurren en tu sistema, no de una lista genérica. BLEU tienta porque es una métrica conocida y automática, pero mide coincidencia de palabras con una referencia, no si tu sistema hace lo que el usuario necesita.' },
@@ -3247,6 +3279,11 @@ Modelo B: 90% de acierto (±2%) · USD 0,40 por millón de tokens · 0,4 s
     { q: 'Tu bot da mal la política de devoluciones en el turno 4 de una charla. ¿Qué probás para simplificar?', opciones: ['Alargar la conversación a 10 turnos', 'Cambiar de modelo', 'Preguntarlo directo en un solo turno: si falla igual, es un problema de conocimiento y no de la conversación', 'Borrar los turnos 1 a 3 del historial en producción'], correcta: 2, explicacion: 'Reproducirlo en un turno separa la falta de conocimiento del problema de contexto. Cambiar de modelo tienta como arreglo rápido, pero todavía no sabés dónde está el error.' },
     { q: 'Querés comparar dos versiones del prompt sobre exactamente el mismo contexto de conversaciones reales. ¿Qué método usás?', opciones: ['Usuarios simulados nuevos para cada versión', 'Preguntas de un solo turno inventadas', 'Leer conversaciones al azar', 'Pruebas N-1: los primeros N-1 turnos reales fijos y evaluar la respuesta del turno N'], correcta: 3, explicacion: 'Con los turnos anteriores fijos, las dos versiones responden al mismo contexto. Los usuarios simulados tientan porque generan muchas charlas, pero cada una toma otro camino y la comparación se ensucia.' },
     { q: 'Un usuario reporta que el bot olvidó en el turno 8 un dato que le dio en el turno 2, y no podés reconstruir la conversación. ¿Qué te faltó registrar?', opciones: ['El costo de cada llamada', 'Un id de sesión y, en cada mensaje, su posición y su origen', 'La temperatura del modelo', 'Solo la última respuesta'], correcta: 1, explicacion: 'Con id de sesión, posición y origen podés volver a armar la charla completa y encontrar el primer fallo. El costo tienta porque también se registra, pero no te dice qué pasó en la conversación.' },
+    { q: 'Querés verificar que cada respuesta de tu asistente sea un JSON válido con todos los campos. ¿Qué usás?', opciones: ['Un chequeo en código que valide el esquema', 'Un LLM juez', 'Una encuesta a los usuarios', 'Un test A/B'], correcta: 0, explicacion: 'El formato es algo exacto: lo comprueba un programa en milisegundos y sin costo. El LLM juez tienta porque es flexible, pero es más caro, más lento y puede equivocarse en algo que el código resuelve seguro.' },
+    { q: 'Tu suite de evals usa solo un LLM juez, tarda 20 minutos y la corrés una vez por semana. ¿Qué cambio te da más velocidad?', opciones: ['Usar un juez más grande', 'Pasar a chequeos en código todos los criterios que se puedan medir así y correrlos en cada cambio', 'Correrla una vez por mes', 'Sacar los criterios difíciles'], correcta: 1, explicacion: 'El código es rápido y gratis, así que puede correr en cada cambio. El juez más grande tienta por calidad, pero tarda todavía más.' },
+    { q: 'Según Hamel Husain, ¿con qué frecuencia conviene correr cada nivel de evaluación?', opciones: ['Todos una vez por año', 'Solo el nivel 3', 'Nivel 1 en cada cambio de código, nivel 2 cada tanto y nivel 3 después de cambios grandes del producto', 'Todos en cada cambio'], correcta: 2, explicacion: 'Cada nivel cuesta distinto, y eso marca el ritmo. Todos en cada cambio tienta por exhaustivo, pero las pruebas A/B y las revisiones humanas no se pueden repetir así de seguido.' },
+    { q: 'En producción, a veces el modelo devuelve el JSON sin el número de caso. Ya tenés un chequeo para eso en tus tests. ¿Qué hacés?', opciones: ['Nada: los chequeos son solo para tests', 'Correr el mismo chequeo sobre cada respuesta real y, si falla, reintentar pasando el error como pista o derivar a una persona', 'Cambiar de modelo', 'Borrar el campo del esquema'], correcta: 1, explicacion: 'Las mismas funciones sirven como control en producción. "Solo para tests" tienta porque así se usan casi siempre, pero dejás pasar al usuario un error que ya sabés detectar.' },
+    { q: 'Querés medir si el asistente fue amable con un cliente enojado. ¿Lo resolvés con un chequeo en código?', opciones: ['Sí, contando signos de exclamación', 'Sí, con una expresión regular de palabras amables', 'Sí, midiendo el largo', 'No: es un criterio de juicio; va al nivel 2, con un LLM juez calibrado o una persona'], correcta: 3, explicacion: 'El código no puede juzgar el tono. Una lista de palabras amables tienta por barata, pero una respuesta puede tener esas palabras y ser fría o inútil.' },
   ],
 },
 {
