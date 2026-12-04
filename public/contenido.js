@@ -2075,6 +2075,7 @@ confianza 80%:  sin castigo, adivinar vale +0.8   con castigo, adivinar vale +0.
     'Elegir, balancear y ordenar ejemplos few-shot, seleccionarlos por parecido y usar auto-consistencia cuando conviene',
     'Escribir prompts para modelos con razonamiento: objetivo y criterio de verificación en vez de pasos dictados, y el esfuerzo como control de profundidad',
     'Controlar idioma, variante regional y registro en las respuestas, y medirlos con chequeos en código',
+    'Escribir prompts de resumen orientados a un lector y una decisión, y medir fidelidad y cobertura en vez de solo parecido de palabras',
   ],
   lecciones: [
     { titulo: 'Las técnicas que realmente funcionan', video: { id: "T9aRN5JkmL8", t: "AI prompt engineering: a deep dive · Anthropic, en inglés (1:16:43)" }, html: `
@@ -2366,6 +2367,50 @@ sin marcas  El reintegro se pide desde la app.</code></pre>
       <p><strong>4. Las evals, en el idioma real.</strong> Si tus usuarios escriben en español con errores de tipeo y sin tildes, tus casos de prueba tienen que ser así. Traducir evals del inglés deja afuera justamente esos casos.</p>
       <p>Por ejemplo, un banco de Chile lanzó un asistente con un prompt escrito en "español neutro". Los clientes se quejaban de que sonaba extranjero: decía "ordenador" y trataba de "tú" en un banco donde todos usaban "usted". Fijaron el registro y el vocabulario en el prompt y sumaron un chequeo en código: las respuestas con registro equivocado bajaron de 23% a 2%.</p>
     ` },
+    { titulo: 'Resumir bien: para quién, qué no puede faltar y cómo medirlo', html: `
+      <p class="idea">Pensalo así: si te piden "resumí esta reunión", el resumen para el jefe (decisiones y plazos) no es el mismo que para el equipo técnico (tareas y responsables). "Resumí" a secas obliga al modelo a adivinar, y suele elegir un resumen genérico que no le sirve a nadie.</p>
+      <p><strong>1. Decí para quién y para qué.</strong> El resumen es una herramienta para una decisión. Un prompt útil indica el lector, el uso y el formato:</p>
+      <pre><code>Resumí este contrato para el gerente de compras, que tiene que decidir
+si lo renueva. Extraé, en este orden: plazo, precio, condiciones de
+rescisión y penalidades. Si un dato no está en el documento, escribí
+"no figura". Citá la cláusula de cada dato. Máximo 150 palabras.</code></pre>
+      <p>La guía de Anthropic para resumir documentos legales recomienda justamente eso: definir qué detalles extraer y pedirlos de forma estructurada, en vez de un resumen libre.</p>
+      <p><strong>2. Documentos que no entran: meta-resumen.</strong> La misma guía describe el patrón para documentos muy largos: partir el texto en pedazos, resumir cada uno extrayendo los mismos detalles, y después pedir un resumen que combine esos resúmenes parciales. El riesgo es perder un dato que estaba en un solo pedazo, por eso conviene pedir que cada resumen parcial conserve la referencia a su sección.</p>
+      <p><strong>3. Cómo medir un resumen.</strong> La guía menciona métricas como ROUGE y BLEU (que comparan las palabras con un resumen de referencia escrito por un experto) y la evaluación con un LLM juez. ROUGE y BLEU premian repetir palabras, no acertar los hechos. Dos chequeos más útiles:</p>
+      <ul>
+        <li><strong>Fidelidad:</strong> cada afirmación del resumen está en el documento. Lo revisa un juez afirmación por afirmación, como en RAG.</li>
+        <li><strong>Cobertura:</strong> están los puntos que un experto dice que no pueden faltar. Se puede chequear en código:</li>
+      </ul>
+      <pre><code>puntos_clave = {                       # lo que un experto dice que no puede faltar
+    "plazo": ["36 meses", "tres años"],
+    "rescisión": ["preaviso", "rescindir"],
+    "precio": ["usd", "dólares"],
+    "penalidad": ["penalidad", "multa"],
+}
+
+def cobertura(resumen):
+    texto = resumen.lower()
+    presentes = [p for p, variantes in puntos_clave.items() if any(v in texto for v in variantes)]
+    faltan = sorted(set(puntos_clave) - set(presentes))
+    return len(presentes) / len(puntos_clave), faltan
+
+r1 = "Contrato por 36 meses a 1.200 USD mensuales. Se puede rescindir con 60 días de preaviso."
+r2 = "Es un contrato de servicios entre dos empresas, con condiciones habituales de pago."
+for nombre, r in [("resumen 1", r1), ("resumen 2", r2)]:
+    c, faltan = cobertura(r)
+    print(f"{nombre}: cobertura {c:.0%}  falta: {faltan}")</code></pre>
+      <pre><code>Salida:
+resumen 1: cobertura 75%  falta: ['penalidad']
+resumen 2: cobertura 0%  falta: ['penalidad', 'plazo', 'precio', 'rescisión']</code></pre>
+      <p>El resumen 2 es fluido, correcto y no sirve para nada: no tiene ni un dato. Un juez que solo mide fidelidad lo aprobaría. Y al resumen 1 le falta la penalidad, justo lo que puede cambiar la decisión de renovar. Con una lista de palabras la cobertura es aproximada; para casos más finos, un juez puede revisar punto por punto.</p>
+      <table>
+        <tr><th>Mide</th><th>Detecta</th></tr>
+        <tr><td>Fidelidad</td><td>Datos inventados o cambiados</td></tr>
+        <tr><td>Cobertura</td><td>Datos importantes que faltan</td></tr>
+        <tr><td>Largo y formato</td><td>Resúmenes que no se pueden leer en el tiempo disponible</td></tr>
+      </table>
+      <p>Por ejemplo, un estudio jurídico pedía "resumí este contrato" y los abogados igual leían el documento completo, porque no confiaban. Pasaron a un resumen estructurado con 8 campos, cita de cláusula y "no figura" cuando faltaba algo. La cobertura medida subió de 60% a 95% y los abogados empezaron a leer solo las cláusulas citadas.</p>
+    ` },
   ],
   practica: [
     'Elegí una tarea real (resumir mails, clasificar gastos). Escribí 20 casos de prueba con la respuesta esperada y medí 3 versiones de prompt.',
@@ -2380,6 +2425,7 @@ sin marcas  El reintegro se pide desde la app.</code></pre>
     'Armá un clasificador few-shot con dos versiones de ejemplos: una desbalanceada (casi todos de una categoría) y una balanceada y mezclada. Medí con 50 casos el acierto por categoría de cada versión y anotá cuál categoría sufre más con la desbalanceada.',
     'Tomá un prompt tuyo con pasos numerados y escribí una versión con objetivo, reglas y un criterio de verificación final. Compará las dos con 20 casos de tus evals en 2 niveles de esfuerzo y anotá acierto, tokens y latencia.',
     'Escribí en tu system prompt la variante, el tratamiento y el formato de números que espera tu público. Corré 50 casos de tus evals antes y después, medí con un chequeo en código el porcentaje de respuestas con registro equivocado o mezclado, y anotá los dos números.',
+    'Elegí 10 documentos de tu trabajo y escribí con alguien que los use la lista de 5 puntos que un resumen no puede omitir. Compará un prompt de "resumí esto" con uno estructurado para ese lector, y medí cobertura y fidelidad de los 2 en una tabla.',
   ],
   recursos: [
     { t: 'Anthropic — Guía de prompt engineering', url: 'https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview' },
@@ -2399,6 +2445,7 @@ sin marcas  El reintegro se pide desde la app.</code></pre>
     { t: 'Claude — Prompting best practices (pensamiento y agentes)', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/extended-thinking-tips' },
     { t: 'Claude — Effort (niveles de esfuerzo)', url: 'https://platform.claude.com/docs/en/build-with-claude/effort' },
     { t: 'Claude — Multilingual support (rendimiento por idioma y buenas prácticas)', url: 'https://platform.claude.com/docs/en/build-with-claude/multilingual-support' },
+    { t: 'Claude — Legal summarization (guía de casos de uso)', url: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/legal-summarization' },
   ],
   quiz: [
     { q: '¿Qué es few-shot prompting?', opciones: ['Hacer pocas llamadas a la API', 'Incluir ejemplos de entrada y salida en el prompt', 'Usar un modelo pequeño', 'Limitar los tokens de salida'], correcta: 1, explicacion: 'Mostrar ejemplos es la forma más efectiva de transmitir formato, tono y criterios. "Pocas llamadas a la API" tienta por el nombre, pero "shot" se refiere a ejemplos dentro del prompt, no a llamadas.' },
@@ -2456,6 +2503,11 @@ sin marcas  El reintegro se pide desde la app.</code></pre>
     { q: 'Según Anthropic, ¿cómo rinden sus modelos en español comparado con inglés en Global-MMLU?', opciones: ['Alrededor del 50%', 'Alrededor del 75%', 'Mejor que en inglés', 'Entre 98% y casi 100% del puntaje en inglés, según el modelo'], correcta: 3, explicacion: 'En español la diferencia es mínima. 75% tienta porque es lo que pasa con idiomas con pocos datos en modelos chicos, pero no con el español.' },
     { q: 'Querés armar evals para tu asistente en español. ¿De dónde salen los mejores casos?', opciones: ['De mensajes reales de tus usuarios en español, con sus errores de tipeo y modismos', 'Traduciendo un dataset del inglés', 'Escribiéndolos en inglés', 'Pidiéndole al modelo que invente preguntas perfectas'], correcta: 0, explicacion: 'Los casos reales incluyen la forma en que la gente escribe de verdad. Traducir del inglés tienta por rápido, pero deja afuera modismos, faltas y temas locales.' },
     { q: 'Un banco tiene clientes que esperan trato de "usted" y el asistente los tutea. ¿Qué cambiás primero?', opciones: ['El modelo', 'Fijar el tratamiento y el vocabulario en el system prompt y medirlo con un chequeo', 'La temperatura', 'El idioma a inglés'], correcta: 1, explicacion: 'El registro se controla con instrucciones claras y se verifica con un chequeo. Cambiar de modelo tienta, pero cualquier modelo va a elegir su propio registro si no se lo indicás.' },
+    { q: 'Le pedís al modelo "resumí este informe" y el resultado es correcto pero no le sirve al director. ¿Qué cambiás?', opciones: ['Pedir un resumen más largo', 'Bajar la temperatura', 'Indicar para quién es, para qué decisión, qué datos extraer y en qué formato', 'Usar otro modelo'], correcta: 2, explicacion: 'Sin lector ni propósito, el modelo hace un resumen genérico. Uno más largo tienta, pero sin foco solo agrega más texto que no sirve.' },
+    { q: 'Tu resumen de un contrato tiene 100% de fidelidad según el juez, pero no menciona el precio ni el plazo. ¿Qué te faltó medir?', opciones: ['La cobertura de los puntos que no pueden faltar', 'El largo', 'El ROUGE', 'La temperatura'], correcta: 0, explicacion: 'Fidelidad mide lo que dice; cobertura mide lo que falta. ROUGE tienta como métrica estándar, pero premia parecido de palabras, no que estén los datos clave.' },
+    { q: 'Tenés que resumir un documento que no entra en el contexto. ¿Qué patrón describe la guía de Anthropic?', opciones: ['Resumir solo la primera parte', 'Cortar el documento por la mitad y quedarte con una', 'Meta-resumen: resumir cada pedazo extrayendo los mismos detalles y después combinar los resúmenes', 'Pedirle al modelo que lea más rápido'], correcta: 2, explicacion: 'Partir, resumir con el mismo criterio y combinar. Resumir solo la primera parte tienta por simple, pero perdés todo lo que viene después.' },
+    { q: 'Querés que un resumen no invente datos que falten en el documento. ¿Qué instrucción agregás?', opciones: ['"Sé preciso"', '"No te equivoques"', '"Usá pocas palabras"', '"Si un dato no está en el documento, escribí: no figura"'], correcta: 3, explicacion: 'Una salida explícita para lo que falta evita que el modelo rellene. "Sé preciso" tienta, pero no le dice qué hacer cuando el dato no existe.' },
+    { q: '¿Por qué ROUGE o BLEU no alcanzan para evaluar un resumen de un contrato?', opciones: ['Porque son lentos', 'Porque solo sirven en inglés', 'Porque premian repetir palabras de un resumen de referencia, no acertar los hechos ni cubrir los datos clave', 'Porque necesitan GPU'], correcta: 2, explicacion: 'Un resumen puede compartir muchas palabras con la referencia y tener un número mal. Que solo sirvan en inglés tienta, pero el problema es lo que miden, no el idioma.' },
   ],
 },
 {

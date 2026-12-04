@@ -212,6 +212,7 @@ window.GLOSARIO = [
   { t: 'Auto-consistencia', d: 'Técnica que genera varias respuestas con razonamiento para la misma pregunta y se queda con la más votada. Sirve cuando hay una sola respuesta correcta.', m: 'prompting' },
   { t: 'Esfuerzo (effort)', d: 'Parámetro de la API que regula cuánto trabajo pone el modelo en una respuesta, incluido cuánto piensa: más bajo es más rápido y barato, más alto rinde mejor en tareas complejas.', m: 'prompting' },
   { t: 'Registro (del lenguaje)', d: 'Grado de formalidad y forma de trato de un texto: vos, tú o usted, vocabulario cotidiano o técnico. En un asistente conviene fijarlo en el prompt y verificarlo.', m: 'prompting' },
+  { t: 'Cobertura (de un resumen)', d: 'Proporción de los puntos que no pueden faltar (definidos por alguien que usa el resumen) que efectivamente aparecen en él. Complementa a la fidelidad.', m: 'prompting' },
   { t: 'API', d: 'La "ventanilla" por la que un programa le pide cosas a otro servicio por internet. Por ejemplo, tu programa le manda una pregunta a Claude y recibe la respuesta.', m: 'apis' },
   { t: 'API key', d: 'Contraseña larga que identifica tu cuenta ante una API. Quien la tenga puede gastar a tu nombre: nunca la publiques ni la subas a GitHub.', m: 'apis' },
   { t: 'SDK', d: 'Librería que ofrece un proveedor para usar su API más fácil, sin armar los pedidos a mano.', m: 'apis' },
